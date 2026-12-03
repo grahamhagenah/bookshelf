@@ -7,6 +7,7 @@ import {
   getFunnel,
   getHealth,
   getLending,
+  getNearLimit,
   getRevenue,
   summarizeGroups,
 } from "./admin.server";
@@ -210,4 +211,42 @@ test("demo visits count the demos someone looked around, of all those started", 
   const after = await getHealth();
   expect(after.demosToday - before.demosToday).toBe(2);
   expect(after.demosExploredToday - before.demosExploredToday).toBe(1);
+});
+
+test("shelves close to the free limit: by shelf, its own limit, none on Plus", async () => {
+  const books = (userId: string, count: number) =>
+    prisma.book.createMany({
+      data: Array.from({ length: count }, (_, i) => ({ title: `Book ${i}`, author: "Someone", body: "", cover: "", userId })),
+    });
+  // On their own: 80 of 100, and one at the limit
+  const filling = await makeUser("Filling");
+  await books(filling.id, 80);
+  const full = await makeUser("Full");
+  await books(full.id, 100);
+  // Not yet: 50 of 100
+  const early = await makeUser("Early");
+  await books(early.id, 50);
+  // On Plus: no limit to be near
+  const paying = await makeUser("Paying");
+  await prisma.user.update({ where: { id: paying.id }, data: { plan: "plus" } });
+  await books(paying.id, 95);
+  // A shared shelf holds 200: 90 + 60 is 150, three quarters
+  const household = await prisma.household.create({ data: {} });
+  const ann = await makeUser("Ann");
+  const bo = await makeUser("Bo");
+  await prisma.user.updateMany({ where: { id: { in: [ann.id, bo.id] } }, data: { householdId: household.id } });
+  await books(ann.id, 90);
+  await books(bo.id, 60);
+
+  const near = await getNearLimit();
+  const shelf = (userId: string) => near.shelves.find((s) => s.id === userId);
+  expect(shelf(full.id)).toMatchObject({ books: 100, limit: 100 });
+  expect(shelf(filling.id)).toMatchObject({ books: 80, limit: 100 });
+  expect(shelf(ann.id)).toMatchObject({ names: ["Ann Reader", "Bo Reader"], books: 150, limit: 200 });
+  expect(shelf(early.id)).toBeUndefined();
+  expect(shelf(paying.id)).toBeUndefined();
+  // Fullest first
+  const order = near.shelves.map((s) => s.id);
+  expect(order.indexOf(full.id)).toBeLessThan(order.indexOf(filling.id));
+  expect(near.atLimit).toBeGreaterThanOrEqual(1);
 });

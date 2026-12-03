@@ -2,6 +2,7 @@
 import { prisma } from "~/db.server";
 import { sendNewSignupEmail, sendSignupSummaryEmail } from "~/email.server";
 import type { Prisma } from "~/generated/prisma/client";
+import { freeBookLimit } from "~/plan";
 
 // Everything the admin dashboard shows. Demo sandboxes are left out of
 // every number: only real accounts (demoGroup null) count.
@@ -392,6 +393,53 @@ export async function getRevenue() {
       endsAt: user.planEndsAt,
       pastDue: user.subscriptionStatus === "past_due",
     })),
+  };
+}
+
+// Free shelves filling up: where the next Plus subscribers come from. A
+// shelf is one person's, or a household's shared between them, and its
+// limit is its own (100, or 200 shared); one on Plus, paid or gifted, has
+// none. Closest to the limit first.
+export const NEAR_LIMIT_SHARE = 0.7;
+
+export async function getNearLimit() {
+  const people = await prisma.user.findMany({
+    where: real,
+    select: {
+      id: true,
+      firstname: true,
+      surname: true,
+      email: true,
+      plan: true,
+      householdId: true,
+      _count: { select: { books: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  const shelves = new Map<string, typeof people>();
+  for (const person of people) {
+    const key = person.householdId ?? person.id;
+    shelves.set(key, [...(shelves.get(key) ?? []), person]);
+  }
+  const near = [...shelves.values()]
+    .filter((members) => members.every((member) => member.plan !== "plus"))
+    .map((members) => {
+      const limit = freeBookLimit(members.length > 1);
+      const books = members.reduce((sum, member) => sum + member._count.books, 0);
+      return {
+        id: members[0].id,
+        names: members.map((member) => `${member.firstname} ${member.surname}`),
+        email: members[0].email,
+        books,
+        limit,
+      };
+    })
+    .filter((shelf) => shelf.books >= shelf.limit * NEAR_LIMIT_SHARE)
+    .sort((a, b) => b.books / b.limit - a.books / a.limit);
+  return {
+    count: near.length,
+    atLimit: near.filter((shelf) => shelf.books >= shelf.limit).length,
+    shelves: near.slice(0, 10),
   };
 }
 

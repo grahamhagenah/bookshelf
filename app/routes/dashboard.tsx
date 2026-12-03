@@ -24,7 +24,9 @@ import {
   getGroupStats,
   getHealth,
   getLending,
+  getNearLimit,
   getRevenue,
+  NEAR_LIMIT_SHARE,
   setPlan,
   getAdminEmailChoices,
   isSignupEmailChoice,
@@ -83,10 +85,11 @@ async function requireAdmin(request: Request) {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireAdmin(request);
-  const [health, revenue, funnel, feedback, lending, users, quality, emailChoices, groups] =
+  const [health, revenue, nearLimit, funnel, feedback, lending, users, quality, emailChoices, groups] =
     await Promise.all([
       getHealth(),
       getRevenue(),
+      getNearLimit(),
       getFunnel(),
       getFeedback(),
       getLending(),
@@ -100,6 +103,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     emailChoices,
     health,
     revenue,
+    nearLimit,
     funnel,
     feedback,
     lending,
@@ -418,7 +422,7 @@ function DollarIcon({ size = 24 }: { size?: number }) {
 }
 
 // Who pays for Stacks Plus and what it comes to; gifts are Plus without pay
-function Plus({ revenue }: { revenue: Data["revenue"] }) {
+function Plus({ revenue, nearLimit }: { revenue: Data["revenue"]; nearLimit: Data["nearLimit"] }) {
   const split = [
     revenue.monthly ? `${revenue.monthly} monthly` : null,
     revenue.yearly ? `${revenue.yearly} yearly` : null,
@@ -509,6 +513,42 @@ function Plus({ revenue }: { revenue: Data["revenue"] }) {
         <p className={`mt-4 text-sm ${mutedClass}`}>
           Nobody&apos;s on Plus yet.
         </p>
+      )}
+
+      {/* Where the next subscribers come from: free shelves filling up */}
+      <h3 className="mt-8 text-sm font-semibold text-stone-900 dark:text-stone-100">
+        Close to the free limit{" "}
+        <span className={`font-normal ${mutedClass}`}>
+          {nearLimit.count}
+          {nearLimit.atLimit ? ` · ${nearLimit.atLimit} at it` : ""}
+        </span>
+      </h3>
+      <p className={`mt-1 text-sm ${mutedClass}`}>
+        Free shelves at {Math.round(NEAR_LIMIT_SHARE * 100)}% or more of their limit (100 books, 200 shared), fullest
+        first.
+      </p>
+      {nearLimit.shelves.length ? (
+        <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
+          {nearLimit.shelves.map((shelf) => (
+            <li key={shelf.id} className="flex items-baseline justify-between gap-4 py-2.5">
+              <span className="min-w-0">
+                <span className="font-medium text-stone-900 dark:text-stone-100">{shelf.names.join(" & ")}</span>
+                <span className={`block truncate ${mutedClass}`}>{shelf.email}</span>
+              </span>
+              <span
+                className={`flex-shrink-0 tabular-nums ${
+                  shelf.books >= shelf.limit
+                    ? "font-medium text-amber-700 dark:text-amber-400"
+                    : "text-stone-800 dark:text-stone-200"
+                }`}
+              >
+                {shelf.books} of {shelf.limit}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={`mt-2 text-sm ${mutedClass}`}>No free shelf is close yet.</p>
       )}
     </section>
   );
@@ -1557,6 +1597,7 @@ export default function Dashboard() {
     userId,
     health,
     revenue,
+    nearLimit,
     funnel,
     feedback,
     lending,
@@ -1591,7 +1632,7 @@ export default function Dashboard() {
           <DataQuality quality={quality} />
         </>
       ) : tab === "plus" ? (
-        <Plus revenue={revenue} />
+        <Plus revenue={revenue} nearLimit={nearLimit} />
       ) : (
         <>
           <Feedback feedback={feedback} />
