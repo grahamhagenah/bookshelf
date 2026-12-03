@@ -6,6 +6,9 @@ export const SHARE_PROMPT_COOKIE = "share-prompt=dismissed";
 // The same for the welcome steps on a new account's home page
 export const WELCOME_COOKIE = "welcome=dismissed";
 
+// And for the check-out desk's question to teachers
+export const CLASSROOM_ASK_COOKIE = "classroom-ask=dismissed";
+
 function hasCookie(request: Request, cookie: string) {
   return (request.headers.get("Cookie") ?? "").split(/;\s*/).includes(cookie);
 }
@@ -16,6 +19,10 @@ export function sharePromptDismissed(request: Request) {
 
 export function welcomeDismissed(request: Request) {
   return hasCookie(request, WELCOME_COOKIE);
+}
+
+export function classroomAskDismissed(request: Request) {
+  return hasCookie(request, CLASSROOM_ASK_COOKIE);
 }
 
 // A year-long cookie that puts a prompt away for good

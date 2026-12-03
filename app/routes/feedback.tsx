@@ -21,14 +21,22 @@ export const meta: MetaFunction = () =>
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await getUserId(request);
   // The page they came from, to go back to and to say where it was about
-  const from = safeRedirect(pageUrl(request).searchParams.get("from"), "/");
-  return data({ signedIn: Boolean(userId), from, token: formToken() });
+  const url = pageUrl(request);
+  const from = safeRedirect(url.searchParams.get("from"), "/");
+  // From the check-out desk's question to teachers
+  const classroom = url.searchParams.get("topic") === "classroom";
+  return data({ signedIn: Boolean(userId), from, classroom, token: formToken() });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const userId = (await getUserId(request)) ?? null;
   const form = await request.formData();
-  const body = String(form.get("body") ?? "").trim();
+  const written = String(form.get("body") ?? "").trim();
+  // Said with the note, so it stands out among the rest
+  const body =
+    written && form.get("topic") === "classroom"
+      ? `Classroom: ${written}${form.get("chat") ? "\n\n(Happy to chat about it by email.)" : ""}`
+      : written;
   const email = String(form.get("email") ?? "").trim();
   if (!body) return data({ sent: false, error: "Write a few words first." }, { status: 400 });
 
@@ -66,7 +74,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function Feedback() {
-  const { signedIn, from, token } = useLoaderData<typeof loader>();
+  const { signedIn, from, classroom, token } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const sending = useNavigation().state === "submitting";
 
@@ -90,14 +98,18 @@ export default function Feedback() {
 
   return (
     <main className="mx-auto w-full max-w-lg px-4 py-12 md:py-16">
-      <h1 className="text-2xl font-semibold text-stone-900 dark:text-stone-50">Send feedback</h1>
+      <h1 className="text-2xl font-semibold text-stone-900 dark:text-stone-50">
+        {classroom ? "Stacks in the classroom" : "Send feedback"}
+      </h1>
       <p className="mt-2 text-stone-600 dark:text-stone-300">
-        Something confusing, broken, or missing? An idea for what Stacks should do next? Tell
-        me, in as many or as few words as you like.
+        {classroom
+          ? "What do you teach, and how do you lend your books now? What would make the check-out desk work better for your class? As many or as few words as you like."
+          : "Something confusing, broken, or missing? An idea for what Stacks should do next? Tell me, in as many or as few words as you like."}
       </p>
 
       <Form method="post" className="mt-6 space-y-4">
         <input type="hidden" name="from" value={from} />
+        {classroom ? <input type="hidden" name="topic" value="classroom" /> : null}
         <input type="hidden" name="t" value={token} />
         {/* Hidden from people, irresistible to bots */}
         <div className="hidden" aria-hidden="true">
@@ -116,7 +128,7 @@ export default function Feedback() {
             rows={6}
             required
             maxLength={FEEDBACK_MAX_LENGTH}
-            placeholder="What's on your mind?"
+            placeholder={classroom ? "I teach 4th grade and…" : "What's on your mind?"}
             aria-invalid={actionData?.error ? true : undefined}
             aria-describedby="feedback-error"
             className="w-full rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2 leading-relaxed text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
@@ -136,6 +148,12 @@ export default function Feedback() {
             />
           </div>
         )}
+        {classroom ? (
+          <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
+            <input type="checkbox" name="chat" className="h-4 w-4 rounded border-stone-300 dark:border-stone-600" />
+            I&apos;m happy to chat about it by email
+          </label>
+        ) : null}
         {actionData?.error ? (
           <p id="feedback-error" className="text-sm text-rose-700 dark:text-rose-400">
             {actionData.error}
