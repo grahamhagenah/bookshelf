@@ -87,3 +87,38 @@ test("a scanned book not on the shelf is added at the desk, ready to lend", asyn
   expect(unknown.body.error).toMatch(/doesn't know that ISBN/);
   vi.unstubAllGlobals();
 });
+
+test("the desk asks a teacher what they need once there are names, until they put it away", async () => {
+  const dana = await makeUser("Dana");
+  await makeBook(dana.id, "Wonder");
+  const asked = async (cookie?: string) =>
+    (
+      (await bodyOf(
+        await loader(
+          routeArgs(
+            new Request("http://localhost/checkout", {
+              headers: { Cookie: [await cookieFor(dana.id), cookie].filter(Boolean).join("; ") },
+            }),
+          ),
+        ),
+      )) as { askClassroom: boolean }
+    ).askClassroom;
+
+  // Not before anyone's on the list
+  expect(await asked()).toBe(false);
+  await post(dana.id, { intent: "addNames", names: "Theo Park" });
+  expect(await asked()).toBe(true);
+
+  const dismissed = await action(
+    routeArgs(
+      new Request("http://localhost/checkout", {
+        method: "POST",
+        headers: { Cookie: await cookieFor(dana.id) },
+        body: new URLSearchParams({ intent: "dismissAsk" }),
+      }),
+    ),
+  );
+  const setCookie = (dismissed as { init?: ResponseInit }).init?.headers as Record<string, string>;
+  expect(setCookie["Set-Cookie"]).toMatch(/^classroom-ask=dismissed;/);
+  expect(await asked("classroom-ask=dismissed")).toBe(false);
+});

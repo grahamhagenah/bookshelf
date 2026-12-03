@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { data, Form, Link, redirect, useActionData, useLoaderData, useLocation, useNavigate, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useActionData, useFetcher, useLoaderData, useLocation, useNavigate, useNavigation } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { CameraView, useBarcodeCamera } from "~/components/barcode-camera";
@@ -17,6 +17,7 @@ import { addBookByIsbn } from "~/models/scan.server";
 import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
+import { CLASSROOM_ASK_COOKIE, classroomAskDismissed, dismissCookie } from "~/share-prompt.server";
 import type { LoaderData } from "~/utils";
 
 // The check-out desk: a quick way to lend books from your shelf, one after
@@ -42,7 +43,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     query ? findOnShelf(userId, query) : null,
     shelfBookCount(userId),
   ]);
-  return data({ query, names, out, found, bookCount, weekChoices: LOAN_WEEKS });
+  return data({
+    query,
+    names,
+    out,
+    found,
+    bookCount,
+    weekChoices: LOAN_WEEKS,
+    // Someone using the desk for real, with names on their list, is asked
+    // what a classroom needs, until they put the question away
+    askClassroom: names.length > 0 && !classroomAskDismissed(request),
+  });
 };
 
 const plural = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
@@ -58,6 +69,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return typeof value === "string" ? value : "";
   };
   const weeks = loanWeeks(form.get("weeks"));
+
+  if (intent === "dismissAsk") {
+    // Nothing to say: the page reloads without the question
+    return data(null, { headers: { "Set-Cookie": dismissCookie(CLASSROOM_ASK_COOKIE) } });
+  }
 
   if (intent === "lend") {
     const bookIds = form.getAll("bookId").filter((id): id is string => typeof id === "string");
@@ -307,7 +323,7 @@ function Found({
 }
 
 export default function Checkout() {
-  const { query, names, out, found, bookCount, weekChoices } = useLoaderData<typeof loader>();
+  const { query, names, out, found, bookCount, weekChoices, askClassroom } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const navigate = useNavigate();
@@ -348,6 +364,7 @@ export default function Checkout() {
           little libraries. Scan a book and tap a name to lend it; scan it again when it comes
           back. Names need no email and get nothing from Stacks; reminders come to you.
         </p>
+        {askClassroom ? <ClassroomAsk /> : null}
 
         {bookCount === 0 ? (
           // Nothing to scan yet: books first
@@ -576,6 +593,44 @@ export default function Checkout() {
         </Form>
       </section>
     </Layout>
+  );
+}
+
+// A question for the teachers and librarians using the desk: what would
+// make it work for them. Put away for good once dismissed.
+function ClassroomAsk() {
+  const fetcher = useFetcher();
+  // Gone the moment it's dismissed, while the page reloads without it
+  if (fetcher.state !== "idle") return null;
+  return (
+    <aside
+      aria-label="Tell me what you need"
+      className="mt-4 flex max-w-xl items-start gap-3 rounded-lg border border-stone-200 dark:border-stone-800 px-4 py-3 text-sm"
+    >
+      <p className="min-w-0 flex-1 text-pretty text-stone-600 dark:text-stone-300">
+        <strong className="font-semibold text-stone-900 dark:text-stone-100">Using Stacks in a classroom?</strong>{" "}
+        I&apos;m building the check-out desk for teachers and librarians. Tell me what would make it work
+        better for you.{" "}
+        <Link
+          to="/feedback?topic=classroom&from=/checkout"
+          className="font-medium text-stone-900 dark:text-stone-100 underline decoration-stone-300 dark:decoration-stone-600 underline-offset-2 hover:decoration-current"
+        >
+          Send a note
+        </Link>
+      </p>
+      <fetcher.Form method="post" action="/checkout">
+        <button
+          type="submit"
+          name="intent"
+          value="dismissAsk"
+          aria-label="Dismiss"
+          title="Dismiss"
+          className="-mr-1 flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </fetcher.Form>
+    </aside>
   );
 }
 
