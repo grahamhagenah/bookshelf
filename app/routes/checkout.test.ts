@@ -53,3 +53,37 @@ test("scan, lend to a new name, and they're on the list; scan again and take it 
     body: { error: "Add their name." },
   });
 });
+
+test("a scanned book not on the shelf is added at the desk, ready to lend", async () => {
+  const dana = await makeUser("Dana");
+  const isbn = `978${String(Math.random()).slice(2, 12)}`;
+  const key = `/works/OL${crypto.randomUUID().slice(0, 8)}W`;
+  vi.stubGlobal("fetch", async () =>
+    new Response(JSON.stringify({ docs: [{ key, title: "Frindle", author_name: ["Andrew Clements"], isbn: [isbn] }] }), {
+      status: 200,
+    }),
+  );
+
+  const added = await action(
+    routeArgs(
+      new Request("http://localhost/checkout", {
+        method: "POST",
+        headers: { Cookie: await cookieFor(dana.id) },
+        body: new URLSearchParams({ intent: "add", isbn }),
+      }),
+    ),
+  );
+  // Back to the desk with it found
+  expect(added).toBeInstanceOf(Response);
+  expect((added as Response).headers.get("Location")).toBe(`/checkout?q=${isbn}`);
+  expect(await prisma.book.findFirst({ where: { userId: dana.id, isbn }, select: { title: true } })).toEqual({
+    title: "Frindle",
+  });
+
+  // One Open Library doesn't know says where to go instead
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ docs: [] }), { status: 200 }));
+  const unknown = await post(dana.id, { intent: "add", isbn: `978${String(Math.random()).slice(2, 12)}` });
+  expect(unknown.status).toBe(400);
+  expect(unknown.body.error).toMatch(/doesn't know that ISBN/);
+  vi.unstubAllGlobals();
+});
