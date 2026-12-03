@@ -159,10 +159,11 @@ export async function getNotificationHistory(userId: string, limit = 10) {
 }
 
 // A word from Stacks to everyone with a real account, as a notification
-// each. Demo sandboxes are left out; they reset anyway.
+// each. Demo sandboxes are left out; they reset anyway. So are people lent
+// to by name only, who can't sign in to read it.
 export async function createAnnouncement(senderId: User["id"], message: string) {
   const people = await prisma.user.findMany({
-    where: { demoGroup: null, invitedAt: null },
+    where: { demoGroup: null, invitedAt: null, nameOnly: false },
     select: { id: true },
   });
   await prisma.$transaction(
