@@ -44,7 +44,7 @@ test("what a public page needs to render is open too", () => {
     "/assets/root-ABC123.js",
     "/assets/tailwind-XYZ.css",
     "/covers/b/id/8793546-M.jpg",
-    "/og-image.png",
+    "/og-card.png",
     "/favicon.svg",
     "/icon-192.png",
   ]) {
