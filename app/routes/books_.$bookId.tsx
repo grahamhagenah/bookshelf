@@ -1372,15 +1372,7 @@ function LendToFriend({
                 </Link>{" "}
                 first.
               </>
-            ) : null}{" "}
-            Lending to a class?{" "}
-            <Link
-              to="/checkout"
-              className="text-stone-800 dark:text-stone-200 underline underline-offset-2"
-            >
-              Use the check-out desk
-            </Link>
-            .
+            ) : null}
           </p>
         </>
       ) : null}
@@ -1428,6 +1420,17 @@ function LendToFriend({
           to lend to them in one tap.
         </p>
       ) : null}
+      {/* The same loans, quicker one after another */}
+      <p className="text-xs text-stone-500 dark:text-stone-400">
+        Lending lots of books, like a classroom?{" "}
+        <Link
+          to="/checkout"
+          className="text-stone-800 dark:text-stone-200 underline underline-offset-2"
+        >
+          Use the check-out desk
+        </Link>
+        .
+      </p>
     </Form>
   );
 }

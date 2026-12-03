@@ -97,8 +97,13 @@ export default function CoverPlaceholder({
         <span className="absolute inset-y-0 left-0 w-[5cqw] bg-black/[0.06] dark:bg-black/25" />
         <span className="absolute inset-y-0 left-[5cqw] w-px bg-white/40 dark:bg-white/[0.06]" />
 
+        {/* Under 3rem wide no title sets cleanly, so it's the first
+            letter, as a compact tile has */}
+        <span className="absolute inset-0 flex items-center justify-center font-serif text-[max(10px,45cqw)] font-semibold leading-none opacity-80 @[3rem]:hidden">
+          {title.trim().charAt(0).toUpperCase()}
+        </span>
         <div
-          className={`flex h-full flex-col justify-between pt-[10cqw] pl-[14cqw] pr-[9cqw] ${
+          className={`hidden h-full flex-col justify-between pt-[10cqw] pl-[14cqw] pr-[9cqw] @[3rem]:flex ${
             roomBelow ? "pb-[calc(10cqw+2.5rem)]" : "pb-[10cqw]"
           }`}
         >

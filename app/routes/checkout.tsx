@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { data, Form, Link, useActionData, useLoaderData, useLocation, useNavigate, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useActionData, useLoaderData, useLocation, useNavigate, useNavigation } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { CameraView, useBarcodeCamera } from "~/components/barcode-camera";
@@ -9,17 +9,20 @@ import { CameraIcon, CheckoutIcon } from "~/components/icons";
 import Layout from "~/components/layout";
 import { primaryButton, quietButton, sectionHeading, textField } from "~/components/ui";
 import { dueText } from "~/due";
+import { isbnForms } from "~/isbn";
 import { LOAN_WEEKS, loanWeeks } from "~/models/book.server";
 import { checkIn, checkOut, findOnShelf, loansOut, shelfBookCount } from "~/models/checkout.server";
 import { addNames, findOrAddName, NAME_LIST_MAX, nameList, readNames, removeName } from "~/models/name-list.server";
+import { addBookByIsbn } from "~/models/scan.server";
 import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 import type { LoaderData } from "~/utils";
 
-// The check-out desk: scan a book and tap a name to lend it, scan it again
-// when it comes back. Made for a classroom, where the borrowers are names
-// on a list rather than friends on Stacks.
+// The check-out desk: a quick way to lend books from your shelf, one after
+// another. Scan a book and tap a name to lend it, scan it again when it
+// comes back. Made for a classroom, where the borrowers are names on a list
+// rather than friends on Stacks. Its loans are the same as any other.
 
 export const meta: MetaFunction = () => seo({ title: "Check-out desk", noindex: true });
 
@@ -67,6 +70,27 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       done: `${lent.title} is out to ${fullName(lent.person)}, ${dueText(lent.dueDate ?? new Date())}.`,
       weeks,
     });
+  }
+
+  // A scanned book that isn't on the shelf yet: added, then found again,
+  // ready to lend
+  if (intent === "add") {
+    const isbn = text("isbn");
+    const { result } = await addBookByIsbn(userId, isbn);
+    if ("added" in result || "alreadyExists" in result) {
+      return redirect(`/checkout?q=${encodeURIComponent(isbn)}`);
+    }
+    return data(
+      {
+        error:
+          "limit" in result
+            ? "Your shelf is full on the free plan. Upgrade to add more books."
+            : result.error === "Not on Open Library"
+              ? "Open Library doesn't know that ISBN. Add the book from Search instead."
+              : "Open Library didn't answer. Try again in a moment.",
+      },
+      { status: 400 },
+    );
   }
 
   if (intent === "return") {
@@ -167,6 +191,9 @@ function Found({
 }) {
   const [first] = copies;
   const [filter, setFilter] = useState("");
+  // While a loan is saving, the names can't be tapped again: on slow Wi-Fi
+  // a second tap would lend a class set's next copy too
+  const lending = useNavigation().formData?.get("intent") === "lend";
   const typed = filter.trim().toLowerCase();
   const shown = typed ? names.filter((person) => fullName(person).toLowerCase().includes(typed)) : names;
   const here = copies.filter((copy) => !copy.borrower);
@@ -185,6 +212,22 @@ function Found({
           {copies.length > 1 ? ` · ${here.length} of ${copies.length} copies here` : ""}
         </p>
 
+        {/* Who has the copies that are out, first: scanning a book that's
+            come back is half the desk's work, and on a phone the names
+            below can run long */}
+        {out.length ? (
+          <ul className="mt-3 space-y-2">
+            {out.map((copy) => (
+              <li key={copy.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <p className="text-sm text-stone-700 dark:text-stone-300">
+                  With <strong className="font-semibold">{copy.borrower ? fullName(copy.borrower) : ""}</strong>,{" "}
+                  <Late dueDate={copy.dueDate} />
+                </p>
+                <TakeBack copy={copy} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {here.length ? (
           <div className="mt-3">
             <p className="text-sm font-medium text-stone-700 dark:text-stone-300">
@@ -212,7 +255,14 @@ function Found({
                 {shown.map((person) => {
                   const has = outCounts.get(person.id) ?? 0;
                   return (
-                    <button key={person.id} type="submit" name="personId" value={person.id} className={chip}>
+                    <button
+                      key={person.id}
+                      type="submit"
+                      name="personId"
+                      value={person.id}
+                      disabled={lending}
+                      className={`${chip} disabled:cursor-wait disabled:opacity-60`}
+                    >
                       {fullName(person)}
                       {has ? (
                         <span className={`ml-1.5 text-xs ${muted}`}>
@@ -240,26 +290,17 @@ function Found({
                 placeholder={names.length ? "Someone else" : "Their name"}
                 className={`${textField} py-1.5 text-sm`}
               />
-              <button type="submit" className={`${primaryButton("md")} whitespace-nowrap`}>
-                Lend it
+              <button
+                type="submit"
+                disabled={lending}
+                className={`${primaryButton("md")} whitespace-nowrap disabled:cursor-wait disabled:opacity-60`}
+              >
+                {lending ? "Lending…" : "Lend it"}
               </button>
             </Form>
           </div>
         ) : null}
 
-        {out.length ? (
-          <ul className="mt-3 space-y-2">
-            {out.map((copy) => (
-              <li key={copy.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <p className="text-sm text-stone-700 dark:text-stone-300">
-                  With <strong className="font-semibold">{copy.borrower ? fullName(copy.borrower) : ""}</strong>,{" "}
-                  <Late dueDate={copy.dueDate} />
-                </p>
-                <TakeBack copy={copy} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </div>
     </li>
   );
@@ -272,6 +313,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const location = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const namesRef = useRef<HTMLFormElement>(null);
   const [camera, setCamera] = useState(false);
   const [weeks, setWeeks] = useState(DESK_WEEKS);
   const busy = navigation.state !== "idle";
@@ -284,6 +326,13 @@ export default function Checkout() {
     if (!camera && window.matchMedia("(pointer: fine)").matches) inputRef.current?.select();
   }, [location.key, camera]);
 
+  // Names that went on the list leave the box, so they aren't added twice;
+  // after an error they stay, to fix
+  const namesAdded = result && "about" in result && "done" in result;
+  useEffect(() => {
+    if (namesAdded) namesRef.current?.reset();
+  }, [location.key, namesAdded]);
+
   const groups = found ? byBook(found) : [];
   const outByPerson = new Map<string, number>();
   for (const copy of out) {
@@ -295,8 +344,9 @@ export default function Checkout() {
       <section>
         <h2 className={sectionHeading}>Check-out desk</h2>
         <p className={`mt-1 max-w-xl text-pretty ${muted}`}>
-          Scan a book and tap a name to lend it. Scan it again when it comes back. Names need no
-          email and get nothing from Stacks; reminders come to you.
+          A quick way to lend books from your shelf, one after another, made for classrooms and
+          little libraries. Scan a book and tap a name to lend it; scan it again when it comes
+          back. Names need no email and get nothing from Stacks; reminders come to you.
         </p>
 
         {bookCount === 0 ? (
@@ -389,6 +439,22 @@ export default function Checkout() {
                   <Found key={copies[0].id} copies={copies} names={names} weeks={weeks} outCounts={outByPerson} />
                 ))}
               </ul>
+            ) : isbnForms(query).length ? (
+              // A scanned book that isn't on the shelf: added here, without
+              // leaving the desk, and then it's ready to lend
+              <Form
+                method="post"
+                action={`/checkout?q=${encodeURIComponent(query)}`}
+                preventScrollReset
+                className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2"
+              >
+                <input type="hidden" name="intent" value="add" />
+                <input type="hidden" name="isbn" value={query} />
+                <p className={`text-sm ${muted}`}>That book isn&apos;t on your shelf yet.</p>
+                <button type="submit" disabled={busy} className={`${quietButton("md")} disabled:cursor-wait disabled:opacity-60`}>
+                  {busy ? "Adding…" : "Add it to my shelf"}
+                </button>
+              </Form>
             ) : (
               <p className={`mt-4 text-sm ${muted}`}>
                 Nothing on your shelf matches &ldquo;{query}&rdquo;.{" "}
@@ -396,7 +462,7 @@ export default function Checkout() {
                   to={`/search?q=${encodeURIComponent(query)}`}
                   className="font-medium text-forest-700 dark:text-forest-400 underline underline-offset-2"
                 >
-                  Add it to your shelf
+                  Find it to add
                 </Link>
               </p>
             )
@@ -490,7 +556,7 @@ export default function Checkout() {
             ))}
           </ul>
         ) : null}
-        <Form method="post" action="/checkout" preventScrollReset className="mt-4 max-w-md">
+        <Form ref={namesRef} method="post" action="/checkout" preventScrollReset className="mt-4 max-w-md">
           <input type="hidden" name="intent" value="addNames" />
           <label className="block text-sm font-medium text-stone-700 dark:text-stone-300" htmlFor="names">
             Add names
