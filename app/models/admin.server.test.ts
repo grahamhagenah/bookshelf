@@ -12,6 +12,7 @@ import {
 } from "./admin.server";
 import { lendBook } from "./book.server";
 import { markDemoExplored } from "./demo.server";
+import { findOrAddName } from "./name-list.server";
 import { createFriendship, deleteUsers } from "./user.server";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,6 +35,21 @@ test("health counts real accounts and leaves demo sandboxes out", async () => {
   expect(after.signupsPerDay).toHaveLength(30);
   expect(after.signupsPerDay.at(-1)!.count - before.signupsPerDay.at(-1)!.count).toBe(2);
   expect(after.loansPerDay.at(-1)!.count - before.loansPerDay.at(-1)!.count).toBe(1);
+});
+
+test("people lent to by name only aren't sign-ups, but their loans still count", async () => {
+  const before = await getHealth();
+  const teacher = await makeUser("Teacher");
+  const book = await makeBook(teacher.id, "Holes");
+  const student = await findOrAddName(teacher.id, "Tara Lee");
+  await lendBook(book.id, student!.id);
+
+  const after = await getHealth();
+  // Only the teacher signed up
+  expect(after.users - before.users).toBe(1);
+  expect(after.signupsPerDay.at(-1)!.count - before.signupsPerDay.at(-1)!.count).toBe(1);
+  expect(after.onLoan - before.onLoan).toBe(1);
+  expect((await getAdminUsers()).some((u) => u.id === student!.id)).toBe(false);
 });
 
 test("lending lists overdue loans, most overdue first", async () => {

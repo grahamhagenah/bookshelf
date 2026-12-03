@@ -7,8 +7,10 @@ import type { Prisma } from "~/generated/prisma/client";
 // every number: only real accounts (demoGroup null) count.
 
 const DAY = 24 * 60 * 60 * 1000;
-// Accounts still waiting to be claimed from a loan email aren't anyone's yet
-const real = { demoGroup: null, invitedAt: null } as const;
+// Accounts still waiting to be claimed from a loan email aren't anyone's yet,
+// and people lent to by name only are names in someone's records, not
+// people who signed up. Loans to them still count, as their lenders' loans.
+const real = { demoGroup: null, invitedAt: null, nameOnly: false } as const;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
 
 // "2026-10-21" for a date, in UTC, to bucket things by day
