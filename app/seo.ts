@@ -38,7 +38,7 @@ export const PUBLIC_PAGES = [
 const PUBLIC_ASSETS = [
   "/assets/",
   "/covers/",
-  "/og-image.png",
+  "/og-card.png",
   "/favicon",
   "/icon-",
   "/apple-touch-icon.png",
@@ -79,7 +79,7 @@ export function seo({
   title,
   description = DEFAULT_DESCRIPTION,
   path,
-  image = `${SITE_URL}/og-image.png`,
+  image = `${SITE_URL}/og-card.png`,
   noindex = false,
 }: {
   title?: string;

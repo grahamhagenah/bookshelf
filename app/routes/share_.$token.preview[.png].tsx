@@ -92,7 +92,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       .filter((tile) => tile !== null)
       .slice(0, MAX_COVERS);
     // Nothing to show: fall back to the site's own card
-    if (tiles.length === 0) return redirect("/og-image.png");
+    if (tiles.length === 0) return redirect("/og-card.png");
 
     const rowWidth = tiles.length * COVER_WIDTH + (tiles.length - 1) * GAP;
     const left = Math.round((WIDTH - rowWidth) / 2);
