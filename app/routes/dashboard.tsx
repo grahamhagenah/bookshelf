@@ -26,7 +26,6 @@ import {
   getLending,
   getNearLimit,
   getRevenue,
-  NEAR_LIMIT_SHARE,
   setPlan,
   getAdminEmailChoices,
   isSignupEmailChoice,
@@ -46,6 +45,7 @@ import {
   createAnnouncement,
   getAnnouncementRecipients,
 } from "~/models/user.server";
+import { NEAR_LIMIT_SHARE } from "~/plan";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 import { type LoaderData, validateEmail } from "~/utils";

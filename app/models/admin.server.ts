@@ -2,7 +2,7 @@
 import { prisma } from "~/db.server";
 import { sendNewSignupEmail, sendSignupSummaryEmail } from "~/email.server";
 import type { Prisma } from "~/generated/prisma/client";
-import { freeBookLimit } from "~/plan";
+import { NEAR_LIMIT_SHARE, freeBookLimit } from "~/plan";
 
 // Everything the admin dashboard shows. Demo sandboxes are left out of
 // every number: only real accounts (demoGroup null) count.
@@ -400,7 +400,6 @@ export async function getRevenue() {
 // shelf is one person's, or a household's shared between them, and its
 // limit is its own (100, or 200 shared); one on Plus, paid or gifted, has
 // none. Closest to the limit first.
-export const NEAR_LIMIT_SHARE = 0.7;
 
 export async function getNearLimit() {
   const people = await prisma.user.findMany({

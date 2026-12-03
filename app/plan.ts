@@ -7,6 +7,10 @@ export const FREE_LIMITS = { books: 100, sharedBooks: 200 };
 export const freeBookLimit = (shared: boolean) =>
   shared ? FREE_LIMITS.sharedBooks : FREE_LIMITS.books;
 
+// How full a free shelf is before the dashboard counts it as close to
+// the limit
+export const NEAR_LIMIT_SHARE = 0.7;
+
 export const PLUS_PRICES = { monthly: 3, yearly: 24 };
 
 // What someone sees when they reach a limit
