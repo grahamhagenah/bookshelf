@@ -1,0 +1,78 @@
+import { data, Link, useLoaderData } from "react-router";
+import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import invariant from "tiny-invariant";
+
+import Library from "~/components/library";
+import { getBookListItems } from "~/models/book.server";
+import { shelfIds } from "~/models/household.server";
+import { getLoveCounts } from "~/models/note.server";
+import { getUserById, isUserAdmin } from "~/models/user.server";
+import { seo } from "~/seo";
+import { requireUserId } from "~/session.server";
+
+// The admin's look at someone's shelf, from the dashboard's People, to
+// help with a problem or check how their books came out of Open Library.
+// What a friend would see: the books and what's out, not their notes,
+// read marks or the books' own pages.
+
+export const meta: MetaFunction = () => seo({ title: "Shelf · Admin", noindex: true });
+
+export const handle = {
+  breadcrumbs: (data: { name?: string } | undefined) => [
+    { label: "Admin Dashboard", href: "/dashboard?tab=people" },
+    { label: data?.name ?? "Shelf" },
+  ],
+};
+
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
+  const adminId = await requireUserId(request);
+  if (!(await isUserAdmin(adminId))) throw new Response("Forbidden", { status: 403 });
+  invariant(params.userId, "userId not found");
+
+  const user = await getUserById(params.userId);
+  if (!user) throw new Response("Not Found", { status: 404 });
+
+  // Their shelf includes their household's books, as their friends see it
+  const ids = await shelfIds(user.id);
+  const books = await getBookListItems(ids);
+  const loveCounts = await getLoveCounts(books.map((book) => book.id));
+  return data({
+    name: `${user.firstname} ${user.surname}`,
+    email: user.email,
+    joined: user.createdAt,
+    shared: ids.length > 1,
+    bookListItems: books.map((book) => ({ ...book, loveCount: loveCounts.get(book.id) ?? 0 })),
+  });
+};
+
+export default function AdminShelf() {
+  const { name, email, joined, shared, bookListItems } = useLoaderData<typeof loader>();
+  return (
+    <Library
+      bookListItems={bookListItems}
+      ownerName={name}
+      linkBooks={false}
+      header={
+        <div className="mb-6">
+          <Link
+            to="/dashboard?tab=people"
+            className="text-sm text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
+          >
+            ← People
+          </Link>
+          <h1 className="mt-2 text-xl font-semibold text-stone-900 dark:text-stone-50">{name}&rsquo;s shelf</h1>
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            {email} · joined{" "}
+            {new Date(joined).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} ·{" "}
+            {bookListItems.length} {bookListItems.length === 1 ? "book" : "books"}
+            {shared ? " · a shared shelf" : ""}
+          </p>
+          <p className="mt-3 rounded-lg border border-dashed border-stone-300 dark:border-stone-700 px-3 py-2 text-sm text-stone-600 dark:text-stone-300">
+            Admin view: what their friends see. Their notes, read marks and the books&rsquo; own pages
+            stay private.
+          </p>
+        </div>
+      }
+    />
+  );
+}
