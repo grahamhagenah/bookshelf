@@ -810,6 +810,66 @@ export async function sendAnnouncementEmail({
   });
 }
 
+// ---- A new shelf that stopped short: the quick ways to fill it ----
+
+export function renderShelfNudge({
+  toUserId,
+  toName,
+  bookCount,
+}: {
+  toUserId?: string;
+  toName: string;
+  bookCount: number;
+}) {
+  const add = `${APP_URL}/search`;
+  const importLink = `${APP_URL}/import`;
+  const subject = "Your shelf on Stacks";
+  const sofar =
+    bookCount === 0
+      ? "Your shelf on Stacks is still empty."
+      : `You've got ${plural(bookCount, "book")} on your shelf so far.`;
+  const html = layout({
+    preheader: "Two quick ways to add the rest of your books.",
+    content: `
+        ${paragraph(`Hi ${esc(toName)},`)}
+        ${paragraph(`${sofar} Two quick ways to add the rest:`)}
+        ${paragraph(`<strong style="color: ${ink};">Scan them.</strong> On your phone, stand in front of a shelf and scan the barcodes one after another. A shelf takes a few minutes.`)}
+        ${paragraph(`<strong style="color: ${ink};">Import them.</strong> If you keep a list on Goodreads or StoryGraph, <a href="${importLink}" style="color: ${green};">bring it over in one go</a>.`)}
+        ${paragraph("Once your books are on, friends can see what you own and ask to borrow, and you can keep track of who has what.")}
+        ${button(add, "Add books")}
+        <p style="margin: 24px 0 0; font-size: 15px; line-height: 1.55; color: ${body};">Graham, who makes Stacks</p>`,
+    footer: optOutFooter(toUserId, "requests", "Stop email notifications"),
+  });
+  const text = `Hi ${toName},
+
+${sofar} Two quick ways to add the rest:
+
+Scan them. On your phone, stand in front of a shelf and scan the barcodes one after another. A shelf takes a few minutes.
+
+Import them. If you keep a list on Goodreads or StoryGraph, bring it over in one go: ${importLink}
+
+Once your books are on, friends can see what you own and ask to borrow, and you can keep track of who has what.
+
+Add books: ${add}
+
+Graham, who makes Stacks
+
+${optOutText(toUserId, "requests", "Stop email notifications")}`;
+  return { subject, html, text };
+}
+
+export async function sendShelfNudgeEmail({
+  toEmail,
+  ...details
+}: Parameters<typeof renderShelfNudge>[0] & { toEmail: string; toUserId: string }) {
+  if (isDemoEmail(toEmail)) return { success: false, error: "Demo account" };
+  return send({
+    to: toEmail,
+    ...renderShelfNudge(details),
+    headers: optOutHeaders(details.toUserId, "requests"),
+  });
+}
+
 // ---- A note to the admins when someone sends feedback ----
 
 const ADMIN_FOOTER =
