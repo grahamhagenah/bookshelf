@@ -119,15 +119,6 @@ const sections: {
             <Link to="/pricing" className={link}>
               see pricing
             </Link>
-            . Stacks is also{" "}
-            <a
-              href="https://github.com/grahamhagenah/bookshelf"
-              target="_blank"
-              rel="noreferrer"
-              className={link}
-            >
-              open source
-            </a>
             . Book details and covers come from{" "}
             <a
               href="https://openlibrary.org"
@@ -449,15 +440,6 @@ export default function Faq() {
         <Link to="/feedback?from=/faq" className={link}>
           Send feedback
         </Link>
-        , or find the code and an issue tracker on{" "}
-        <a
-          href="https://github.com/grahamhagenah/bookshelf"
-          target="_blank"
-          rel="noreferrer"
-          className={link}
-        >
-          GitHub
-        </a>
         .
       </p>
     </main>

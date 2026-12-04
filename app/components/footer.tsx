@@ -62,9 +62,6 @@ export default function Footer() {
             <li>
               <a href="https://openlibrary.org" target="_blank" rel="noreferrer" className={linkClass}>Open Library</a>
             </li>
-            <li>
-              <a href="https://github.com/grahamhagenah/bookshelf" target="_blank" rel="noreferrer" className={linkClass}>Source code</a>
-            </li>
           </ul>
         </nav>
       </div>
