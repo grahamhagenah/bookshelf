@@ -26,7 +26,7 @@ export default function Notifications() {
       title="Alerts"
       aria-current={here ? "page" : undefined}
       // Named like the page links once the header has room for their names
-      className={`inline-flex flex-col md:flex-row items-center justify-end md:justify-center gap-0.5 md:gap-1.5 pb-1 md:pb-0 w-11 h-11 md:w-9 md:h-9 lg:w-auto lg:px-2.5 rounded-full lg:rounded-md whitespace-nowrap text-[15px] transition-colors ${
+      className={`inline-flex flex-col lg:flex-row items-center justify-end lg:justify-center gap-0.5 lg:gap-1.5 pb-1 lg:pb-0 w-11 h-11 md:w-auto md:px-1.5 lg:h-9 lg:px-2.5 rounded-full md:rounded-md whitespace-nowrap text-[15px] transition-colors ${
         here
           ? hereIcon
           : "text-stone-600 dark:text-stone-300 md:text-stone-700 md:dark:text-stone-200 hover:text-stone-900 dark:hover:text-white"
@@ -35,12 +35,12 @@ export default function Notifications() {
       {/* A dot on the bell's corner while there's something new; how
           many is read out, not shown */}
       <span className="relative inline-flex">
-        {/* A size up on phones, where it's a thumb target. On wider
-            screens, drawn like the page links beside it: their color and
-            thin lines (1.2 of 24 at 20px, then 1.5 at 18px beside the name) */}
+        {/* A size up on phones, where it's a thumb target, in the phone
+            icons' line weight. On wider screens, drawn like the page links
+            beside it: 18px, at their 1.5 */}
         <BellIcon
           size={22}
-          className="[stroke-width:1.75] md:h-5 md:w-5 md:[stroke-width:1.2] lg:size-[18px] lg:[stroke-width:1.5]"
+          className="[stroke-width:1.75] md:size-[18px] md:[stroke-width:1.5]"
         />
         {notificationCount > 0 ? (
           <span
