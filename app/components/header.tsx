@@ -13,11 +13,13 @@ interface RootLoaderData {
   } | null;
 }
 
-// A nav link's name: read out always, shown once the header has room
-const label = "sr-only lg:not-sr-only";
+// A nav link's name: small under its icon on a tablet, as on a phone, and
+// beside it once the header has room
+const label =
+  "text-[10px] leading-none font-medium tracking-tight lg:text-[15px] lg:leading-normal lg:font-normal lg:tracking-normal";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[15px] transition-colors ${
+  `inline-flex h-11 lg:h-9 flex-col lg:flex-row items-center justify-end lg:justify-center gap-0.5 lg:gap-1.5 pb-1 lg:pb-0 whitespace-nowrap rounded-md px-1.5 lg:px-2.5 text-[15px] transition-colors ${
     isActive
       ? hereIcon
       : "text-stone-700 dark:text-stone-200 hover:text-stone-900 dark:hover:text-white"
@@ -58,10 +60,10 @@ export default function Header() {
         </div>
         <div className="ml-4 flex items-center gap-1 md:gap-2 flex-shrink-0">
           {/* Your shelf, and what your friends are up to, are what you come
-              back for, so on wider screens they get labeled links of their
-              own; phones keep the icons */}
+              back for, so on wider screens they get links of their own,
+              named under the icon on a tablet and beside it from lg */}
           {user ? (
-            // Icons alone until there's room for the names beside them
+            // Names under the icons until there's room for them beside
             <nav
               aria-label="Main"
               className="hidden md:flex items-center gap-1"
