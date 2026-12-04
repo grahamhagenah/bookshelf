@@ -127,6 +127,34 @@ interface LibraryProps {
   // Browsing, how many books show before a "Show all" button; a search or
   // filter always looks through all of them
   preview?: number;
+  // Whether each cover opens the book's page; not for the admin's look at
+  // someone's shelf, whose book pages hold their notes and loans
+  linkBooks?: boolean;
+}
+
+// A book in the grid: a link to its page, or just the book
+function BookTile({
+  to,
+  linked,
+  className,
+  title,
+  children,
+}: {
+  to: string;
+  linked: boolean;
+  className: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return linked ? (
+    <NavLink to={to} className={className} title={title}>
+      {children}
+    </NavLink>
+  ) : (
+    <div className={className} title={title}>
+      {children}
+    </div>
+  );
 }
 
 // A "Show all" that reveals only a handful more isn't worth the click
@@ -171,6 +199,7 @@ export default function Library({
   shownAbove = [],
   shelfHeading,
   preview,
+  linkBooks = true,
 }: LibraryProps) {
   // Set on the account page, and the same on every shelf you look at
   const viewer = useOptionalUser();
@@ -364,7 +393,8 @@ export default function Library({
           <ol className={`grid gap-3 sm:gap-4 ${grid.columns}`}>
             {gridBooks.map((book, index) => (
               <li key={book.id}>
-                <NavLink
+                <BookTile
+                  linked={linkBooks}
                   to={`/books/${book.id}`}
                   className="group block"
                   // The whole title, and who wrote it, when the line under
@@ -426,7 +456,7 @@ export default function Library({
                       </span>
                     ) : null}
                   </span>
-                </NavLink>
+                </BookTile>
               </li>
             ))}
           </ol>

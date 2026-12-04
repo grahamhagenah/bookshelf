@@ -88,9 +88,10 @@ export default function Privacy() {
             the books on your shelf. You can turn the link off in Settings.
           </li>
           <li>
-            <strong className={strong}>Stacks&apos; admin</strong> can see account details to help
-            with problems and keep the service running, and doesn&apos;t look further than that
-            needs.
+            <strong className={strong}>Stacks&apos; admin</strong> can see account details, and
+            your shelf as a friend would see it, to help with problems, check that book details
+            came through right, and keep the service running. Your notes and read marks aren&apos;t
+            part of that, and the admin doesn&apos;t look further than the job needs.
           </li>
         </ul>
       </GuideSection>

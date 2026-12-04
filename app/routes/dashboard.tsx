@@ -1358,9 +1358,13 @@ function UserRow({ user, isYou }: { user: AdminUser; isYou: boolean }) {
         className={`grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 py-3 text-sm ${userColumns}`}
       >
         <span className="min-w-0">
-          <span className="font-medium text-stone-900 dark:text-stone-100">
+          {/* Their shelf, as their friends see it */}
+          <Link
+            to={`/dashboard/users/${user.id}`}
+            className="font-medium text-stone-900 dark:text-stone-100 underline-offset-2 hover:underline"
+          >
             {user.name}
-          </span>
+          </Link>
           {user.isAdmin ? (
             <span className="ml-2 rounded px-1.5 py-0.5 text-xs font-medium bg-forest-600/10 text-forest-700 dark:bg-forest-400/15 dark:text-forest-400">
               Admin
@@ -1424,6 +1428,14 @@ function UserRow({ user, isYou }: { user: AdminUser; isYou: boolean }) {
               {user.friendNames.join(", ")}
             </p>
           ) : null}
+          <p>
+            <Link
+              to={`/dashboard/users/${user.id}`}
+              className="font-medium text-stone-900 dark:text-stone-100 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:decoration-current"
+            >
+              View their shelf →
+            </Link>
+          </p>
           <EditUser user={user} isYou={isYou} />
         </div>
       ) : null}
