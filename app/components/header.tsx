@@ -4,7 +4,7 @@ import { BookIcon, FeedIcon, GroupIcon, ShelfIcon } from "./icons";
 import PositionedMenu from "./menu";
 import Notifications from "./notifications";
 import Search from "./search";
-import { hereIcon, primaryButton } from "./ui";
+import { hereIcon, phoneTab, phoneTabIcon, phoneTabLabel, primaryButton } from "./ui";
 import Wordmark from "./wordmark";
 
 interface RootLoaderData {
@@ -123,13 +123,14 @@ export default function Header() {
               aria-label="Borrow"
               title="Borrow"
               aria-current={pathname === "/friends/books" ? "page" : undefined}
-              className={`md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full transition-colors ${
+              className={`md:hidden ${phoneTab} ${
                 pathname === "/friends/books"
                   ? hereIcon
                   : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
               }`}
             >
-              <ShelfIcon size={24} />
+              <ShelfIcon size={22} className={phoneTabIcon} />
+              <span aria-hidden="true" className={phoneTabLabel}>Borrow</span>
             </Link>
           ) : null}
           {user ? (
@@ -138,13 +139,14 @@ export default function Header() {
               aria-label="Feed"
               title="Feed"
               aria-current={pathname === "/feed" ? "page" : undefined}
-              className={`md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full transition-colors ${
+              className={`md:hidden ${phoneTab} ${
                 pathname === "/feed"
                   ? hereIcon
                   : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
               }`}
             >
-              <FeedIcon size={24} />
+              <FeedIcon size={22} className={phoneTabIcon} />
+              <span aria-hidden="true" className={phoneTabLabel}>Feed</span>
             </Link>
           ) : null}
           {user ? <Notifications /> : null}

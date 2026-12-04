@@ -26,3 +26,13 @@ export const sectionHeading = "text-lg font-semibold text-stone-900 dark:text-st
 // green instead
 export const hereIcon =
   "relative text-stone-900 dark:text-stone-100 [&_svg]:text-forest-600 dark:[&_svg]:text-forest-400 md:[&_svg]:text-current dark:md:[&_svg]:text-current md:after:absolute md:after:inset-x-2.5 md:after:-bottom-[7px] md:after:h-0.5 md:after:rounded-full md:after:bg-forest-600 dark:md:after:bg-forest-400";
+
+// On phones the header's icons carry their names in small type under
+// them, in the same 44px square, so nobody has to guess what one is. The
+// names sit on one line along the foot, whatever the picture above
+export const phoneTab =
+  "inline-flex flex-col items-center justify-end gap-0.5 pb-1 w-11 h-11 rounded-full transition-colors";
+export const phoneTabLabel = "text-[10px] leading-none font-medium tracking-tight md:hidden";
+// And one line weight for all of their icons, a little heavier than the
+// wider screens' 1.5, for their size
+export const phoneTabIcon = "[stroke-width:1.75]";
