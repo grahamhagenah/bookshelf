@@ -47,6 +47,7 @@ import {
 } from "~/models/user.server";
 import { NEAR_LIMIT_SHARE } from "~/plan";
 import { seo } from "~/seo";
+import { getServerStats } from "~/server-stats.server";
 import { requireUserId } from "~/session.server";
 import { type LoaderData, validateEmail } from "~/utils";
 
@@ -85,7 +86,7 @@ async function requireAdmin(request: Request) {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireAdmin(request);
-  const [health, revenue, nearLimit, funnel, feedback, lending, users, quality, emailChoices, groups] =
+  const [health, revenue, nearLimit, funnel, feedback, lending, users, quality, emailChoices, groups, server] =
     await Promise.all([
       getHealth(),
       getRevenue(),
@@ -97,6 +98,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       getDataQuality(),
       getAdminEmailChoices(userId),
       getGroupStats(),
+      getServerStats(),
     ]);
   return data({
     userId,
@@ -110,6 +112,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     users,
     quality,
     groups,
+    server,
   });
 };
 
@@ -622,6 +625,76 @@ function Health({ health }: { health: Data["health"] }) {
 }
 
 // Whether groups are catching on
+// When the server's numbers call for doing something: more memory past
+// 80% of it or with swap in real use, a bigger disk past 70%, and a look
+// at what's busy when the CPU stays near full
+const SERVER_LIMITS = { memory: 0.8, swapMb: 64, disk: 0.7, load: 90 };
+
+const megabytes = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+
+function upFor(seconds: number) {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  if (days) return `${days}d ${hours}h`;
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
+
+// The machine itself: whether it needs more memory or disk yet. Read when
+// the page loads, from the server's own view of itself
+function Server({ server }: { server: Data["server"] }) {
+  const memoryShare = server.memory.usedMb / Math.max(1, server.memory.totalMb);
+  const diskShare = server.disk ? server.disk.usedMb / Math.max(1, server.disk.totalMb) : 0;
+  const memoryTight = memoryShare >= SERVER_LIMITS.memory || server.swap.usedMb >= SERVER_LIMITS.swapMb;
+  const diskTight = diskShare >= SERVER_LIMITS.disk;
+  const busy = server.load >= SERVER_LIMITS.load;
+  return (
+    <section aria-labelledby="server">
+      <h2 id="server" className={sectionHeading}>
+        Server
+      </h2>
+      <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat
+          label="Memory"
+          value={`${Math.round(memoryShare * 100)}%`}
+          note={
+            memoryTight
+              ? "Time to add memory"
+              : `${megabytes(server.memory.usedMb)} of ${megabytes(server.memory.totalMb)}${server.swap.usedMb ? ` · ${megabytes(server.swap.usedMb)} swapped` : ""}`
+          }
+          noteClass={memoryTight ? warnText : mutedClass}
+        />
+        <Stat
+          label="Disk"
+          value={server.disk ? `${Math.round(diskShare * 100)}%` : "–"}
+          note={
+            !server.disk
+              ? "Couldn't read the disk"
+              : diskTight
+                ? "Time for a bigger volume"
+                : `${megabytes(server.disk.usedMb)} of ${megabytes(server.disk.totalMb)}`
+          }
+          noteClass={diskTight ? warnText : mutedClass}
+        />
+        <Stat
+          label="CPU"
+          value={`${server.load}%`}
+          note={busy ? "Busy: worth a look" : "over the last minute"}
+          noteClass={busy ? warnText : mutedClass}
+        />
+        <Stat label="Up for" value={upFor(server.upSeconds)} note="since the last deploy or restart" />
+      </dl>
+      <p className={`mt-3 text-sm ${mutedClass}`}>
+        Right now, as of this page loading: {megabytes(server.memory.usedMb)} of{" "}
+        {megabytes(server.memory.totalMb)} memory
+        {server.disk ? `, ${megabytes(server.disk.usedMb)} of ${megabytes(server.disk.totalMb)} disk` : ""}. A
+        short &ldquo;up for&rdquo; with no deploy behind it means it has been restarting. Fly&apos;s own Metrics
+        page shows these over time.
+      </p>
+    </section>
+  );
+}
+
 function Groups({ groups }: { groups: Data["groups"] }) {
   return (
     <section aria-labelledby="groups">
@@ -1617,6 +1690,7 @@ export default function Dashboard() {
     quality,
     emailChoices,
     groups,
+    server,
   } = useLoaderData<typeof loader>();
   const tab = useDashboardTab();
   const openFeedback = feedback.filter((item) => !item.done).length;
@@ -1635,6 +1709,7 @@ export default function Dashboard() {
           <Health health={health} />
           <Funnel funnel={funnel} />
           <Groups groups={groups} />
+          <Server server={server} />
         </>
       ) : tab === "people" ? (
         <People users={users} userId={userId} />
