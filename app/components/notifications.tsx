@@ -1,7 +1,7 @@
 import { Link, useLocation, useMatches } from "react-router";
 
 import { BellIcon } from "./icons";
-import { hereIcon } from "./ui";
+import { hereIcon, phoneTabLabel } from "./ui";
 
 interface RootLoaderData {
   user: {
@@ -26,7 +26,7 @@ export default function Notifications() {
       title="Alerts"
       aria-current={here ? "page" : undefined}
       // Named like the page links once the header has room for their names
-      className={`inline-flex items-center justify-center gap-1.5 w-11 h-11 md:w-9 md:h-9 lg:w-auto lg:px-2.5 rounded-full lg:rounded-md whitespace-nowrap text-[15px] transition-colors ${
+      className={`inline-flex flex-col md:flex-row items-center justify-end md:justify-center gap-0.5 md:gap-1.5 pb-1 md:pb-0 w-11 h-11 md:w-9 md:h-9 lg:w-auto lg:px-2.5 rounded-full lg:rounded-md whitespace-nowrap text-[15px] transition-colors ${
         here
           ? hereIcon
           : "text-stone-600 dark:text-stone-300 md:text-stone-700 md:dark:text-stone-200 hover:text-stone-900 dark:hover:text-white"
@@ -39,8 +39,8 @@ export default function Notifications() {
             screens, drawn like the page links beside it: their color and
             thin lines (1.2 of 24 at 20px, then 1.5 at 18px beside the name) */}
         <BellIcon
-          size={24}
-          className="md:h-5 md:w-5 md:[stroke-width:1.2] lg:size-[18px] lg:[stroke-width:1.5]"
+          size={22}
+          className="[stroke-width:1.75] md:h-5 md:w-5 md:[stroke-width:1.2] lg:size-[18px] lg:[stroke-width:1.5]"
         />
         {notificationCount > 0 ? (
           <span
@@ -49,6 +49,7 @@ export default function Notifications() {
           />
         ) : null}
       </span>
+      <span aria-hidden="true" className={phoneTabLabel}>Alerts</span>
       <span className="sr-only lg:not-sr-only">Alerts</span>
     </Link>
   );
