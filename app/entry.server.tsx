@@ -11,6 +11,22 @@ import { ServerRouter } from "react-router";
 // Library, so this has to outlast that.
 export const streamTimeout = 15_000;
 
+// What every page tells the browser, to close off the common tricks:
+// HTTPS only from here on (production only, where there's HTTPS), never
+// shown inside another site's frame (clickjacking), no guessing at file
+// types, only the site's own address passed on to links it opens, and
+// the camera for barcode scanning but nothing else of the device's
+function setSecurityHeaders(headers: Headers) {
+  if (process.env.NODE_ENV === "production") {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()");
+}
+
 // Crawlers get the whole page at once; people get it as it's ready
 export default function handleRequest(
   request: Request,
@@ -24,6 +40,7 @@ export default function handleRequest(
       const body = new PassThrough();
 
       responseHeaders.set("Content-Type", "text/html");
+      setSecurityHeaders(responseHeaders);
 
       resolve(
         new Response(createReadableStreamFromReadable(body), {

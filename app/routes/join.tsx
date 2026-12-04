@@ -3,6 +3,7 @@ import { data, Form, Link, redirect, useActionData, useLoaderData, useSearchPara
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { primaryButton, textField } from "~/components/ui";
+import { clientIp } from "~/feedback-guard.server";
 import { notifyAdminsOfSignup } from "~/models/admin.server";
 import { getInviter } from "~/models/friend.server";
 import { getGroupByToken } from "~/models/group.server";
@@ -15,6 +16,7 @@ import {
   getUserByShareToken,
 } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
+import { signupByIp } from "~/rate-limit.server";
 import { seo } from "~/seo";
 import { createUserSession, getUserId } from "~/session.server";
 import {
@@ -74,6 +76,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         },
       },
       { status: 400 },
+    );
+  }
+
+  // A handful of new accounts from one address in an hour, at most
+  const ip = clientIp(request) ?? "unknown";
+  if (signupByIp.blocked(ip)) {
+    return data(
+      {
+        errors: {
+          firstname: null,
+          surname: null,
+          email: null,
+          password: "Too many new accounts from here lately. Try again in an hour.",
+        },
+      },
+      { status: 429 },
     );
   }
 
@@ -180,6 +198,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const user = await createUser(email, password, firstname, surname);
+  signupByIp.hit(ip);
   await sendVerification(user.id);
 
   // Joined from a shared shelf: ask its owner to be friends straight away.

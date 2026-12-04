@@ -4,7 +4,9 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 
 import DemoButton from "~/components/demo-button";
 import { primaryButton, textField } from "~/components/ui";
+import { clientIp } from "~/feedback-guard.server";
 import { verifyLogin } from "~/models/user.server";
+import { loginByEmail, loginByIp } from "~/rate-limit.server";
 import { seo } from "~/seo";
 import { createUserSession, getUserId } from "~/session.server";
 import { safeRedirect, validateEmail } from "~/utils";
@@ -45,14 +47,33 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // Normalize email for consistent lookup
   const normalizedEmail = email.toLowerCase().trim();
+
+  // Too many wrong passwords lately, for this account or from here: a
+  // pause before any more guesses are checked
+  const ip = clientIp(request) ?? "unknown";
+  if (loginByEmail.blocked(normalizedEmail) || loginByIp.blocked(ip)) {
+    return data(
+      {
+        errors: {
+          email: null,
+          password: "Too many tries. Wait 15 minutes, or reset your password.",
+        },
+      },
+      { status: 429 },
+    );
+  }
+
   const user = await verifyLogin(normalizedEmail, password);
 
   if (!user) {
+    loginByEmail.hit(normalizedEmail);
+    loginByIp.hit(ip);
     return data(
       { errors: { email: "Invalid email or password", password: null } },
       { status: 400 },
     );
   }
+  loginByEmail.clear(normalizedEmail);
 
   return createUserSession({
     redirectTo,
