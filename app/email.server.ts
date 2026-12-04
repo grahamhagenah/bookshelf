@@ -1,7 +1,6 @@
 import { Resend } from "resend";
 
 import { groupPath } from "~/group-links";
-import wordmark from "~/images/wordmark.png?url";
 import type { Digest } from "~/models/digest.server";
 import type { EmailKind } from "~/models/user.server";
 import { unsubscribeUrl } from "~/unsubscribe.server";
@@ -45,8 +44,13 @@ const plural = (n: number, word: string) =>
 // The preheader is the line inboxes show beside the subject.
 // The wordmark, linking home: a picture, since mail clients don't load
 // the serif. It's drawn at twice this size, 150 by 45, for sharp screens.
+// From public/, at an address that stays put: imported, the build inlined
+// it (it's under Vite's 4 KB limit) and the address came out as the site
+// followed by raw image data, which no mail client could show. A hashed
+// asset would also vanish from under old emails at the next deploy.
+const WORDMARK = `${APP_URL}/wordmark.png`;
 const brand = (width: number, margin = "0") => `
-      <a href="${APP_URL}" style="display: inline-block; margin: ${margin};"><img src="${APP_URL}${wordmark}" width="${width}" height="${Math.round((width * 45) / 150)}" alt="Stacks" style="display: block; border: 0;"></a>`;
+      <a href="${APP_URL}" style="display: inline-block; margin: ${margin};"><img src="${WORDMARK}" width="${width}" height="${Math.round((width * 45) / 150)}" alt="Stacks" style="display: block; border: 0;"></a>`;
 
 function layout({
   preheader,
