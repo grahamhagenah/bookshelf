@@ -13,6 +13,7 @@ import { sharePromptDismissed } from "~/share-prompt.server";
 import stylesheet from "~/styles/tailwind.css?url";
 import { themeOf } from "~/utils";
 
+import Analytics from "./components/analytics";
 import Breadcrumbs from "./components/breadcrumbs";
 import DemoBanner from "./components/demo-banner";
 import ErrorPage from "./components/error-page";
@@ -196,6 +197,8 @@ export default function App() {
         <Footer />
         <ScrollRestoration />
         <Scripts />
+        {/* Visits, on the live site only */}
+        {import.meta.env.PROD ? <Analytics /> : null}
       </body>
     </html>
   );
