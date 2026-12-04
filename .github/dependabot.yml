@@ -1,0 +1,26 @@
+# Keeping libraries up to date. Security fixes come as soon as GitHub
+# knows of them (Dependabot security updates, turned on in the repository's
+# settings); routine updates come once a week, minor and patch versions
+# grouped into one pull request so they're one review, not twenty. CI runs
+# on each like any other pull request; major versions come on their own,
+# since they can need changes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # The actions the workflows use (checkout, setup-node, flyctl...)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

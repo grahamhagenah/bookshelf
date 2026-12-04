@@ -3,6 +3,8 @@ import { data, Form, Link, useActionData } from "react-router";
 import type { ActionFunctionArgs, MetaFunction } from "react-router";
 
 import { primaryButton, textField } from "~/components/ui";
+import { clientIp } from "~/feedback-guard.server";
+import { resetByIp } from "~/rate-limit.server";
 import { requestPasswordReset } from "~/reset-password.server";
 import { seo } from "~/seo";
 import { validateEmail } from "~/utils";
@@ -25,8 +27,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   // The same answer whether or not the address has an account, so the
-  // form can't be used to find out who's on Stacks
-  await requestPasswordReset(email);
+  // form can't be used to find out who's on Stacks. One address asking
+  // for many resets gets that answer too, and no more emails go.
+  const ip = clientIp(request) ?? "unknown";
+  if (!resetByIp.blocked(ip)) {
+    resetByIp.hit(ip);
+    await requestPasswordReset(email);
+  }
   return data({ errors: null, success: true });
 };
 
