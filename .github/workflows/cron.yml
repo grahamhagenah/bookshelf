@@ -1,5 +1,6 @@
-# Timed jobs the app can't run itself: due-date reminders and the admins'
-# sign-up summary every day, and the weekly digest on Sunday mornings
+# Timed jobs the app can't run itself: due-date reminders, the admins'
+# sign-up summary and new-shelf nudges every day, and the weekly digest on
+# Sunday mornings
 # (US Eastern). Every endpoint
 # refuses anyone without CRON_SECRET_KEY, which must match the app's secret
 # on Fly. It goes in a header, so it stays out of the server's logs.
@@ -30,6 +31,17 @@ jobs:
         # A block scalar, since the ": " in the header would end a plain one
         run: |
           curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET_KEY }}" https://bookstacks.app/api/signup-summary
+
+  # New shelves that stopped short of ten books get one email with the
+  # quick ways to fill them. Daily only, like the summary.
+  shelf-nudge:
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 13 * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: New-shelf nudges
+        # A block scalar, since the ": " in the header would end a plain one
+        run: |
+          curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET_KEY }}" https://bookstacks.app/api/shelf-nudge
 
   digest:
     runs-on: ubuntu-latest
