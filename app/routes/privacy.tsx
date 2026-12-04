@@ -14,7 +14,7 @@ export const meta: MetaFunction = () =>
     path: "/privacy",
   });
 
-const UPDATED = "October 27, 2026";
+const UPDATED = "December 4, 2026";
 
 const strong = "font-semibold text-stone-900 dark:text-stone-100";
 const list = "list-disc space-y-2 pl-5 marker:text-stone-300 dark:marker:text-stone-600";
@@ -26,8 +26,8 @@ export default function Privacy() {
       title="Privacy"
       intro={
         <>
-          Stacks keeps what it needs to run your shelf and nothing more. There are no ads, no
-          trackers or analytics, and your information is never sold.
+          Stacks keeps what it needs to run your shelf and nothing more. There are no ads and
+          no trackers, and your information is never sold.
         </>
       }
       cta={false}
@@ -108,6 +108,11 @@ export default function Privacy() {
           </li>
           <li>
             <strong className={strong}>Resend</strong> sends the emails.
+          </li>
+          <li>
+            <strong className={strong}>GoatCounter</strong> counts visits to pages: which pages
+            are seen and where visitors came from, with no cookies and nothing that identifies
+            you. Links with something private in them, like invites, are counted without it.
           </li>
           <li>
             <strong className={strong}>Stripe</strong> takes payments for Stacks Plus.
