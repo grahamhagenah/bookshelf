@@ -26,7 +26,7 @@ export default function Notifications() {
       title="Alerts"
       aria-current={here ? "page" : undefined}
       // Named like the page links once the header has room for their names
-      className={`inline-flex flex-col lg:flex-row items-center justify-end lg:justify-center gap-0.5 lg:gap-1.5 pb-1 lg:pb-0 w-11 h-11 md:w-auto md:px-1.5 lg:h-9 lg:px-2.5 rounded-full md:rounded-md whitespace-nowrap text-[15px] transition-colors ${
+      className={`inline-flex flex-col lg:flex-row items-center justify-end lg:justify-center gap-0.5 lg:gap-1.5 pb-1 lg:pb-0 w-12 h-12 md:w-auto md:h-11 md:px-1.5 lg:h-9 lg:px-2.5 rounded-full md:rounded-md whitespace-nowrap text-[15px] transition-colors ${
         here
           ? hereIcon
           : "text-stone-600 dark:text-stone-300 md:text-stone-700 md:dark:text-stone-200 hover:text-stone-900 dark:hover:text-white"
@@ -39,7 +39,7 @@ export default function Notifications() {
             icons' line weight. On wider screens, drawn like the page links
             beside it: 18px, at their 1.5 */}
         <BellIcon
-          size={22}
+          size={24}
           className="[stroke-width:1.75] md:size-[18px] md:[stroke-width:1.5]"
         />
         {notificationCount > 0 ? (
