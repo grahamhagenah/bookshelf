@@ -4,7 +4,7 @@ import { BookIcon, BorrowIcon, FeedIcon, GroupIcon, HomeIcon } from "./icons";
 import PositionedMenu from "./menu";
 import Notifications from "./notifications";
 import Search from "./search";
-import { hereIcon, phoneTab, phoneTabIcon, phoneTabLabel, primaryButton } from "./ui";
+import { hereIcon, phoneTab, phoneTabIcon, primaryButton } from "./ui";
 import Wordmark from "./wordmark";
 
 interface RootLoaderData {
@@ -13,13 +13,13 @@ interface RootLoaderData {
   } | null;
 }
 
-// A nav link's name: small under its icon on a tablet, as on a phone, and
-// beside it once the header has room
-const label =
-  "text-[10px] leading-none font-medium tracking-tight lg:text-[15px] lg:leading-normal lg:font-normal lg:tracking-normal";
+// A nav link's name: for screen readers (and the tooltip) on a tablet,
+// where the icons stand alone, as on a phone; beside the icon from lg
+const label = "sr-only lg:not-sr-only";
 
+// A circle round the icon on a tablet, a pill round icon and name from lg
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex h-11 lg:h-9 flex-col lg:flex-row items-center justify-end lg:justify-center gap-0.5 lg:gap-1.5 pb-1 lg:pb-0 whitespace-nowrap rounded-md px-1.5 lg:px-2.5 text-[15px] transition-colors ${
+  `inline-flex w-11 h-11 lg:w-auto lg:h-9 items-center justify-center lg:gap-1.5 whitespace-nowrap rounded-full lg:px-3 text-[15px] transition-colors ${
     isActive
       ? hereIcon
       : "text-stone-700 dark:text-stone-200 hover:text-stone-900 dark:hover:text-white"
@@ -61,9 +61,9 @@ export default function Header() {
         <div className="ml-2 md:ml-4 flex items-center md:gap-2 flex-shrink-0">
           {/* Your shelf, and what your friends are up to, are what you come
               back for, so on wider screens they get links of their own,
-              named under the icon on a tablet and beside it from lg */}
+              icons alone on a tablet and named beside them from lg */}
           {user ? (
-            // Names under the icons until there's room for them beside
+            // Names beside the icons once there's room for them
             <nav
               aria-label="Main"
               className="hidden md:flex items-center gap-1"
@@ -133,7 +133,6 @@ export default function Header() {
               }`}
             >
               <HomeIcon size={24} className={phoneTabIcon} filled={pathname === "/"} />
-              <span aria-hidden="true" className={phoneTabLabel}>Home</span>
             </Link>
           ) : null}
           {user ? <Search as="icon" /> : null}
@@ -150,7 +149,6 @@ export default function Header() {
               }`}
             >
               <BorrowIcon size={24} className={phoneTabIcon} filled={pathname === "/friends/books"} />
-              <span aria-hidden="true" className={phoneTabLabel}>Borrow</span>
             </Link>
           ) : null}
           {user ? <Notifications /> : null}
