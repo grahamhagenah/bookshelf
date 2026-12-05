@@ -6,7 +6,7 @@ import type Stripe from "stripe";
 import { makeUser, prisma } from "../test/db";
 import { routeArgs } from "../test/route";
 
-import { applySubscription, stripe } from "./billing.server";
+import { applySubscription, priceFor, stripe } from "./billing.server";
 import { createHouseholdInvite, joinHousehold } from "./models/household.server";
 import { getPlanUsage, hasPlus } from "./plan.server";
 import { action as webhook } from "./routes/api.stripe-webhook";
@@ -118,4 +118,42 @@ test("the webhook acts on signed events and turns away anything else", async () 
   });
   expect((await post(signature)).status).toBe(200);
   expect(await planOf(me.id)).toMatchObject({ plan: "plus" });
+});
+
+describe("the Plus price checkout charges", () => {
+  // A Stripe price, cut down to what priceFor reads
+  const product = { id: "prod_1", object: "product", deleted: undefined, tax_code: "txcd_10103000" };
+  const price = (id: string, lookup_key: string, unit_amount: number) => ({ id, lookup_key, unit_amount, product });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  test("is the existing price while it matches PLUS_PRICES", async () => {
+    vi.spyOn(stripe().prices, "list").mockResolvedValue({
+      data: [price("price_m", "stacks_plus_monthly", 400), price("price_y", "stacks_plus_yearly", 3600)],
+    } as never);
+    const create = vi.spyOn(stripe().prices, "create");
+    expect(await priceFor("yearly")).toBe("price_y");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  test("is a new price once PLUS_PRICES changes; the old one keeps its subscribers", async () => {
+    vi.spyOn(stripe().prices, "list").mockResolvedValue({
+      data: [price("price_m", "stacks_plus_monthly", 300), price("price_y", "stacks_plus_yearly", 2400)],
+    } as never);
+    const create = vi.spyOn(stripe().prices, "create").mockResolvedValue({ id: "price_new" } as never);
+    const update = vi.spyOn(stripe().prices, "update").mockResolvedValue({} as never);
+
+    expect(await priceFor("yearly")).toBe("price_new");
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        unit_amount: 3600,
+        recurring: { interval: "year" },
+        lookup_key: "stacks_plus_yearly",
+        transfer_lookup_key: true,
+        product: "prod_1",
+      }),
+    );
+    // Archived, which only closes it to new checkouts
+    expect(update).toHaveBeenCalledWith("price_y", { active: false });
+  });
 });

@@ -27,7 +27,11 @@ export function stripe() {
 export const billingEnabled = () => Boolean(process.env.STRIPE_SECRET_KEY);
 
 // The prices are found by lookup key, and made the first time they're
-// needed, so a new Stripe account (test or live) needs no setup
+// needed, so a new Stripe account (test or live) needs no setup. Stripe
+// prices can't be changed, so when PLUS_PRICES does, a new price takes the
+// lookup key and the old one is archived. Subscriptions already on the old
+// price keep it, and renew at it
+
 const LOOKUP_KEYS: Record<Interval, string> = {
   monthly: "stacks_plus_monthly",
   yearly: "stacks_plus_yearly",
@@ -37,7 +41,7 @@ const LOOKUP_KEYS: Record<Interval, string> = {
 // when Stripe handles sales tax (Managed Payments)
 const TAX_CODE = "txcd_10103000";
 
-async function priceFor(interval: Interval) {
+export async function priceFor(interval: Interval) {
   // Both prices at once: the other one says which product to add to
   const { data } = await stripe().prices.list({
     lookup_keys: Object.values(LOOKUP_KEYS),
@@ -50,13 +54,16 @@ async function priceFor(interval: Interval) {
   if (product && typeof product !== "string" && !product.deleted && !product.tax_code) {
     await stripe().products.update(product.id, { tax_code: TAX_CODE });
   }
-  if (found) return found.id;
+  const amount = PLUS_PRICES[interval] * 100;
+  if (found && found.unit_amount === amount) return found.id;
 
   const price = await stripe().prices.create({
     currency: "usd",
-    unit_amount: PLUS_PRICES[interval] * 100,
+    unit_amount: amount,
     recurring: { interval: interval === "monthly" ? "month" : "year" },
     lookup_key: LOOKUP_KEYS[interval],
+    // Taken from the old price, if there is one
+    transfer_lookup_key: true,
     product:
       product && typeof product !== "string"
         ? product.id
@@ -68,6 +75,8 @@ async function priceFor(interval: Interval) {
             })
           ).id,
   });
+  // Closed to new checkouts only: its subscribers keep it
+  if (found) await stripe().prices.update(found.id, { active: false });
   return price.id;
 }
 

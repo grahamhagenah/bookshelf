@@ -6,7 +6,7 @@ import DemoButton from "~/components/demo-button";
 import { GuidePage, GuideSection, proseLink } from "~/components/guide";
 import { CheckCircleIcon } from "~/components/icons";
 import { sectionHeading } from "~/components/ui";
-import { FREE_LIMITS, PLUS_PRICES, UPGRADE_PATH } from "~/plan";
+import { FREE_LIMITS, PLUS_PRICES, UPGRADE_PATH, YEARLY_SAVING } from "~/plan";
 import { hasPlus } from "~/plan.server";
 import { seo } from "~/seo";
 import { getUserId } from "~/session.server";
@@ -122,7 +122,7 @@ export default function Pricing() {
             <span className="text-stone-500 dark:text-stone-400"> a month</span>
           </p>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-            or ${PLUS_PRICES.yearly} a year, a third off
+            or ${PLUS_PRICES.yearly} a year, {YEARLY_SAVING}% off
           </p>
           <Features items={PLUS_FEATURES} />
           <div className="mt-auto pt-6">
