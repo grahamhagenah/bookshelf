@@ -297,14 +297,15 @@ export default function WorkPage() {
   }>();
   const intent = fetcher.formData?.get("intent");
   const adding = fetcher.state !== "idle" && intent !== "want" && intent !== "unwant";
-  const wanting = fetcher.state !== "idle" && intent === "want";
   const added = fetcher.data?.added;
   const ownCopyId = data.ownCopyId ?? fetcher.data?.ownCopyId ?? null;
   const inLibrary = ownCopyId !== null;
-  // What the last want or unwant said, until the page's own data catches up
+  // Shown as it will be the moment it's pressed, rather than a "Saving…"
+  // that flashes past; then what the server said, until the page's own
+  // data catches up
   const wanted =
-    fetcher.state !== "idle" && intent === "unwant"
-      ? false
+    fetcher.state !== "idle" && (intent === "want" || intent === "unwant")
+      ? intent === "want"
       : typeof fetcher.data?.wanted === "boolean"
         ? fetcher.data.wanted
         : data.wanted;
@@ -406,13 +407,12 @@ export default function WorkPage() {
               value={wanted ? "unwant" : "want"}
               aria-pressed={wanted}
               title={wanted ? "Take it off your Want to read list" : undefined}
-              disabled={wanting}
-              className={`${quietButton("lg")} inline-flex w-full items-center justify-center gap-1.5 disabled:opacity-60 ${
+              className={`${quietButton("lg")} inline-flex w-full items-center justify-center gap-1.5 ${
                 wanted ? "border-transparent bg-stone-100 dark:border-transparent dark:bg-stone-800" : ""
               }`}
             >
               <BookmarkIcon size={14} filled={wanted} />
-              {wanting ? "Saving…" : wanted ? "On your list" : "Want to read"}
+              {wanted ? "On your list" : "Want to read"}
             </button>
           )}
           {/* Matched by the title it went on the list with, when taken off */}
