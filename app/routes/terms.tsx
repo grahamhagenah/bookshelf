@@ -91,8 +91,10 @@ export default function Terms() {
             and collect tax; its terms apply to the payment too.
           </li>
           <li>
-            <strong className={strong}>Changes.</strong> If the price or the free plan&apos;s
-            limits change, you&apos;ll hear by email at least 30 days before it affects you.
+            <strong className={strong}>Changes.</strong> If the price of Stacks Plus changes, a
+            subscription that&apos;s already running keeps the price it started at for as long
+            as it renews. If the free plan&apos;s limits change, you&apos;ll hear by email at
+            least 30 days before it affects you.
             Going over a limit never deletes or hides anything.
           </li>
         </ul>
