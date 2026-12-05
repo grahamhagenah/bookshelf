@@ -42,7 +42,7 @@ import { LIMIT_MESSAGES, UPGRADE_PATH } from "~/plan";
 import { roomForBooks } from "~/plan.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
-import { cleanSubjects, stripMarkdown } from "~/utils";
+import { cleanSubjects, parseReadDate, stripMarkdown } from "~/utils";
 import { sameWork } from "~/works";
 
 // A book that isn't on anyone's shelf yet, straight from Open Library:
@@ -226,7 +226,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       intent === "toggleLove"
         ? { loved: form.get("loved") === "true" }
         : intent === "toggleRead"
-          ? { read: form.get("read") === "true" }
+          ? { read: form.get("read") === "true", readAt: parseReadDate(form.get("readAt")) }
           : {
               body:
                 intent === "saveNote" && typeof body === "string" ? body : null,

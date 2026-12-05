@@ -3,6 +3,7 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import BookCover from "~/components/book-cover";
 import Layout from "~/components/layout";
+import LogReadingHint from "~/components/log-reading-hint";
 import ShelfTabs from "~/components/shelf-tabs";
 import { primaryButton, sectionHeading } from "~/components/ui";
 import { getShelfCounts } from "~/models/history.server";
@@ -269,6 +270,7 @@ function ReadingSection({ reading }: { reading: ReadingStats }) {
           note={reading.wantToRead.atFriends ? `${number(reading.wantToRead.atFriends)} on a friend's shelf` : undefined}
         />
       </div>
+      <LogReadingHint />
       <div className="grid gap-4 md:grid-cols-2">
         <Section title={`Books read in ${reading.year}`} note="By the month you finished them">
           {reading.readThisYear ? (

@@ -2,7 +2,7 @@ import { prisma } from "~/db.server";
 import type { Book, User } from "~/generated/prisma/client";
 import { isNotLending } from "~/lending";
 import type { Work } from "~/works";
-import { sameWork } from "~/works";
+import { normalizeTitle, sameWork } from "~/works";
 
 import { createBook } from "./book.server";
 import { circleBooks, circleOf } from "./circle.server";
@@ -134,6 +134,26 @@ export function setWishWork(
     where: { id, userId },
     data: { openLibraryKey },
   });
+}
+
+// You read it: off your list and onto Also read, marked read on the day
+// you say (today otherwise). It goes under its Open Library work when
+// that's known, or a friend's copy knows it; otherwise under the same
+// stand-in key an import gives a book it couldn't place.
+export async function finishWish(id: string, userId: User["id"], at?: Date | null) {
+  const wish = await getWish(id, userId);
+  if (!wish) return null;
+  const key =
+    (wish.openLibraryKey?.startsWith("/works/") ? wish.openLibraryKey : null) ??
+    (await workKeyFromFriends(userId, wish)) ??
+    `import:${wish.isbn ? `isbn:${wish.isbn}` : `title:${normalizeTitle(wish.title)}|${normalizeTitle(wish.author)}`}`;
+  await saveWorkNote(
+    userId,
+    { key, title: wish.title, author: wish.author, cover: wish.cover },
+    { read: true, readAt: at },
+  );
+  await prisma.wantToRead.delete({ where: { id: wish.id } });
+  return wish;
 }
 
 export function removeWantToRead(id: string, userId: User["id"]) {

@@ -90,7 +90,7 @@ import {
 import type { CoversResponse } from "~/routes/api.covers";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
-import { cleanSubjects, coverSrc, editionPublisher, ENGLISH_EDITION_FIELDS, ENGLISH_EDITION_PARAMS, type LoaderData, stripMarkdown, workPath } from "~/utils";
+import { cleanSubjects, coverSrc, editionPublisher, ENGLISH_EDITION_FIELDS, ENGLISH_EDITION_PARAMS, type LoaderData, parseReadDate, stripMarkdown, workPath } from "~/utils";
 
 // "Oct 21", adding the year only when it isn't this year
 const monthDay = (date: string | Date) => {
@@ -609,7 +609,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       intent === "toggleLove"
         ? { loved: formData.get("loved") === "true" }
         : intent === "toggleRead"
-          ? { read: formData.get("read") === "true" }
+          ? { read: formData.get("read") === "true", readAt: parseReadDate(formData.get("readAt")) }
           : {
               body:
                 intent === "saveNote" && typeof body === "string" ? body : null,
@@ -628,7 +628,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
         status: 403,
       });
     }
-    await setRead(book.id, userId, formData.get("read") === "true");
+    await setRead(book.id, userId, formData.get("read") === "true", parseReadDate(formData.get("readAt")));
     return data({ ok: true });
   }
 

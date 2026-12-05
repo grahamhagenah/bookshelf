@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { PIN_MAX } from "~/profile";
+import { dateFieldValue } from "~/utils";
 
 import Avatar from "./avatar";
 import { HeartIcon, HiddenIcon, PinIcon, ReadIcon } from "./icons";
@@ -104,46 +105,69 @@ function HeartToggle({
   );
 }
 
-// Having read it: yours alone, for your library's Read filter and your
-// exports, so friends never see it
+// Having read it: yours alone, for your library's Read filter, your stats
+// and your exports, so friends never see it. Once it's marked, the day you
+// finished it sits beside it to set: today unless you say otherwise.
 function ReadToggle({ readAt }: { readAt: string | Date | null }) {
   const fetcher = useFetcher({ key: "read" });
   const pending = fetcher.formData?.get("read");
   const read = pending ? pending === "true" : Boolean(readAt);
+  const pendingDate = fetcher.formData?.get("readAt");
+  const day = typeof pendingDate === "string" && pendingDate ? pendingDate : dateFieldValue(readAt);
+  const today = new Date().toISOString().slice(0, 10);
   return (
-    <fetcher.Form method="post">
-      <input type="hidden" name="intent" value="toggleRead" />
-      <input type="hidden" name="read" value={read ? "false" : "true"} />
-      <button
-        type="submit"
-        aria-pressed={read}
-        title={
-          read ? "Mark as not read. Only you see this." : "Only you see this"
-        }
-        className={chip(
-          read &&
-            "border-forest-600/25 bg-forest-600/10 text-forest-700 dark:border-forest-400/30 dark:bg-forest-400/15 dark:text-forest-400",
-        )}
-      >
-        {/* Like the heart's "You loved it". Both labels share one cell, so
-            the button keeps its width and the row doesn't shift. No date:
-            when you marked it isn't always when you read it */}
-        <span className="grid justify-items-center">
-          <span
-            className={`col-start-1 row-start-1 inline-flex items-center gap-1.5 ${read ? "invisible" : ""}`}
-          >
-            <ReadIcon size={14} />
-            Mark as read
+    <div className="inline-flex flex-wrap items-center gap-2">
+      <fetcher.Form method="post">
+        <input type="hidden" name="intent" value="toggleRead" />
+        <input type="hidden" name="read" value={read ? "false" : "true"} />
+        <button
+          type="submit"
+          aria-pressed={read}
+          title={
+            read ? "Mark as not read. Only you see this." : "Only you see this"
+          }
+          className={chip(
+            read &&
+              "border-forest-600/25 bg-forest-600/10 text-forest-700 dark:border-forest-400/30 dark:bg-forest-400/15 dark:text-forest-400",
+          )}
+        >
+          {/* Like the heart's "You loved it". Both labels share one cell, so
+              the button keeps its width and the row doesn't shift */}
+          <span className="grid justify-items-center">
+            <span
+              className={`col-start-1 row-start-1 inline-flex items-center gap-1.5 ${read ? "invisible" : ""}`}
+            >
+              <ReadIcon size={14} />
+              Mark as read
+            </span>
+            <span
+              className={`col-start-1 row-start-1 inline-flex items-center gap-1.5 ${read ? "" : "invisible"}`}
+            >
+              <ReadIcon size={14} />
+              You read it
+            </span>
           </span>
-          <span
-            className={`col-start-1 row-start-1 inline-flex items-center gap-1.5 ${read ? "" : "invisible"}`}
-          >
-            <ReadIcon size={14} />
-            You read it
-          </span>
-        </span>
-      </button>
-    </fetcher.Form>
+        </button>
+      </fetcher.Form>
+      {read ? (
+        <label className="inline-flex items-center gap-1.5 text-sm text-stone-500 dark:text-stone-400">
+          Finished
+          <input
+            type="date"
+            value={day || today}
+            max={today}
+            onChange={(event) => {
+              if (!event.target.value) return;
+              void fetcher.submit(
+                { intent: "toggleRead", read: "true", readAt: event.target.value },
+                { method: "post" },
+              );
+            }}
+            className="rounded-md border border-stone-200 bg-transparent px-2 py-0.5 text-sm text-stone-700 dark:border-stone-700 dark:text-stone-200 dark:[color-scheme:dark]"
+          />
+        </label>
+      ) : null}
+    </div>
   );
 }
 

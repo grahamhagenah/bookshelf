@@ -4,6 +4,7 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import BookCover from "~/components/book-cover";
 import Layout from "~/components/layout";
+import LogReadingHint from "~/components/log-reading-hint";
 import { primaryButton, sectionHeading } from "~/components/ui";
 import YearCard from "~/components/year-card";
 import { getReviewYears, getYearInReview } from "~/models/stats.server";
@@ -147,6 +148,7 @@ function Review({ review, name, years }: { review: YearInReview; name: string; y
       {read.all.length ? (
         <section className="space-y-4">
           <h3 className={sectionHeading}>What you read</h3>
+          <LogReadingHint />
           <ol className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
             {read.all.map((book) => (
               <li key={book.key}>
@@ -162,10 +164,13 @@ function Review({ review, name, years }: { review: YearInReview; name: string; y
           </ol>
         </section>
       ) : (
-        <p className={card}>
-          No books marked read in {review.year}. Mark books read from your
-          shelf, or add ones you read elsewhere from History, and they show here.
-        </p>
+        <div className={`${card} space-y-2`}>
+          <p className="text-stone-700 dark:text-stone-300">
+            No books marked read in {review.year} yet. Mark books on your shelf
+            read, and the date you finished each, and they show here.
+          </p>
+          <LogReadingHint />
+        </div>
       )}
 
       <section className="space-y-4">

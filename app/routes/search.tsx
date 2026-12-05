@@ -4,7 +4,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 
 import BarcodeScanner from "~/components/barcode-scanner";
 import BookCover from "~/components/book-cover";
-import { BookmarkIcon, CameraIcon, CheckCircleIcon } from "~/components/icons";
+import { BookmarkIcon, CameraIcon, CheckCircleIcon, ReadIcon } from "~/components/icons";
 import SearchBox from "~/components/search-box";
 import { isNotLending } from "~/lending";
 import {
@@ -15,7 +15,8 @@ import {
 } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
 import { fillInBookOnce } from "~/models/openlibrary.server";
-import { addWantToRead, notifyWanters } from "~/models/wish.server";
+import { addWantToRead, notifyWanters, removeWantedWork } from "~/models/wish.server";
+import { getReadWorkKeys, saveWorkNote } from "~/models/work-note.server";
 import { pageUrl } from "~/page-url";
 import { LIMIT_MESSAGES, UPGRADE_PATH } from "~/plan";
 import { roomForBooks } from "~/plan.server";
@@ -65,6 +66,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ? await getUserLibraryKeys(await shelfIds(userId))
     : [];
 
+  // Books they've marked read somewhere else, so a result says so
+  const readKeys = userId ? await getReadWorkKeys(userId) : [];
+
   // Friends' copies come first, so only look them up for the first page
   const friendBooks =
     userId && query.trim() && page === 1
@@ -79,6 +83,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     language,
     page: query.trim() ? page : 1,
     libraryKeys,
+    readKeys,
     forWant,
   });
 }
@@ -108,6 +113,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         typeof openLibraryKey === "string" ? openLibraryKey : null,
     });
     return data({ success: true, wanted: true, addedKey: openLibraryKey });
+  }
+
+  // Read it somewhere else: onto Also read, marked today, and off the
+  // want-to-read list if it was there
+  if (formData.get("intent") === "read" && typeof openLibraryKey === "string" && openLibraryKey.startsWith("/works/")) {
+    const work = {
+      key: openLibraryKey,
+      title: typeof title === "string" ? title : "",
+      author: typeof author === "string" ? author : "",
+      cover: coverId ? cover : "",
+    };
+    await saveWorkNote(userId, work, { read: true });
+    await removeWantedWork(userId, { title: work.title, openLibraryKey });
+    return data({ success: true, read: true, addedKey: openLibraryKey });
   }
 
   // Check if book already exists in user's library
@@ -296,12 +315,15 @@ function SearchResultItem({
   book,
   isInLibrary,
   isWanted,
+  isRead = false,
   forWant = false,
   sharedCover,
 }: {
   book: OpenLibraryBook;
   isInLibrary: boolean;
   isWanted: boolean;
+  // Marked read somewhere else
+  isRead?: boolean;
   // A cover someone picked for it over Open Library's
   sharedCover?: string;
   // From the want-to-read list: that's the button to lead with
@@ -311,12 +333,15 @@ function SearchResultItem({
     success: boolean;
     alreadyExists?: boolean;
     wanted?: boolean;
+    read?: boolean;
     addedKey: string;
   }>();
   const intent = fetcher.formData?.get("intent");
-  const isAdding = fetcher.state === "submitting" && intent !== "want";
+  const isAdding = fetcher.state === "submitting" && intent !== "want" && intent !== "read";
+  // Read the moment it's pressed
+  const read = isRead || (fetcher.state === "submitting" && intent === "read") || fetcher.data?.read === true;
   const isWanting = fetcher.state === "submitting" && intent === "want";
-  const isAdded = fetcher.data?.success === true && !fetcher.data.wanted;
+  const isAdded = fetcher.data?.success === true && !fetcher.data.wanted && !fetcher.data.read;
   // On the list the moment it's pressed, rather than a "Saving…" that
   // flashes past
   const wanted = isWanted || isWanting || fetcher.data?.wanted === true;
@@ -440,6 +465,26 @@ function SearchResultItem({
               >
                 <BookmarkIcon size={14} />
                 Want to read
+              </button>
+            )}
+            {/* Read it but don't own it: a library book, a friend's
+                outside Stacks. It counts in your stats; the date can be
+                changed on the book's page */}
+            {isAdded || alreadyInLibrary || !book.key?.startsWith("/works/") ? null : read ? (
+              <span className="inline-flex items-center gap-1.5 border border-transparent px-1 py-1.5 text-sm text-forest-700 dark:text-forest-400">
+                <ReadIcon size={14} />
+                You read it
+              </span>
+            ) : (
+              <button
+                type="submit"
+                name="intent"
+                value="read"
+                title="Mark it read without adding it to your shelf"
+                className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 px-3 py-1.5 text-sm text-stone-700 transition-colors hover:border-stone-400 dark:border-stone-700 dark:text-stone-200 dark:hover:border-stone-500"
+              >
+                <ReadIcon size={14} />
+                I read it
               </button>
             )}
           </div>
@@ -726,6 +771,7 @@ export default function Search() {
                         isWanted={
                           book.key ? results.wantKeys.includes(book.key) : false
                         }
+                        isRead={book.key ? data.readKeys.includes(book.key) : false}
                         sharedCover={
                           book.key ? results.covers?.[book.key] : undefined
                         }

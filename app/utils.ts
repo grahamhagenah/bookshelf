@@ -430,3 +430,24 @@ export function agoInWords(date: string | Date) {
 // What a page gets from its loader, as useLoaderData gives it: the data as
 // the loader returned it, dates and all
 export type LoaderData<T> = ReturnType<typeof useLoaderData<T>>;
+
+// The day someone says they finished a book, from a date field
+// ("2026-03-14"): noon UTC that day, so it stays that day in any time
+// zone. Nothing for a missing, malformed or future date (a day's grace
+// for time zones ahead of the server's).
+export function parseReadDate(value: unknown, now = new Date()): Date | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, 12));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  if (year < 1900 || date.getTime() > now.getTime() + 36 * 60 * 60 * 1000) return null;
+  return date;
+}
+
+// A date as a date field shows it, by the UTC day it was saved on
+export function dateFieldValue(date: string | Date | null | undefined) {
+  if (!date) return "";
+  return new Date(date).toISOString().slice(0, 10);
+}
