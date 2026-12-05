@@ -130,14 +130,15 @@ export function LogoutIcon({ className = "", size = 24 }: IconProps) {
   );
 }
 
-// Books on a shelf, one leaning: everyone's books together. Lucide's
-// library-big, like Feed's newspaper and the others here
-export function ShelfIcon({ className = "", size = 24 }: IconProps) {
+// A book with an arrow coming down into it: getting one, for Borrow. A
+// shelf of books said "library" rather than what the page is for. Lucide's
+// book-down, like Feed's newspaper and the others here
+export function BorrowIcon({ className = "", size = 24 }: IconProps) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect width="8" height="18" x="3" y="3" rx="1"/>
-      <path d="M7 3v18"/>
-      <path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"/>
+      <path d="M12 13V7"/>
+      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>
+      <path d="m9 10 3 3 3-3"/>
     </svg>
   );
 }
