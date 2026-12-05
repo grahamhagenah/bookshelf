@@ -10,7 +10,8 @@ import {
   SettingsIcon,
   CheckoutIcon,
   GroupIcon,
-  ShelfIcon,
+  BorrowIcon,
+  FeedIcon,
   LogoutIcon,
   DashboardIcon,
 } from "./icons";
@@ -174,8 +175,18 @@ export default function PositionedMenu() {
             onClick={() => setOpen(false)}
             className={`md:hidden ${item}`}
           >
-            <ShelfIcon size={18} />
+            <BorrowIcon size={18} />
             <span>Borrow</span>
+          </Link>
+          {/* On phones the header keeps its room for search, Borrow and
+              alerts; the feed is in here */}
+          <Link
+            to="/feed"
+            onClick={() => setOpen(false)}
+            className={`md:hidden ${item}`}
+          >
+            <FeedIcon size={18} strokeWidth={1.5} />
+            <span>Feed</span>
           </Link>
           <Link
             to="/friends"

@@ -10,7 +10,7 @@ import {
   HeartIcon,
   LentIcon,
   SearchIcon,
-  ShelfIcon,
+  BorrowIcon,
 } from "./icons";
 import Wordmark from "./wordmark";
 
@@ -372,7 +372,7 @@ export function ShowcaseBorrow() {
     <Stage height="pb-6">
       <div className={`${skin} relative z-20 rotate-1 overflow-hidden p-3.5`}>
         <p className="flex items-center gap-1.5 border-b border-stone-200 pb-2 text-sm dark:border-stone-800">
-          <ShelfIcon size={15} className="text-forest-600 dark:text-forest-400" />
+          <BorrowIcon size={15} className="text-forest-600 dark:text-forest-400" />
           <span className="font-semibold text-stone-900 dark:text-stone-100">Borrow from friends</span>
           <span className="text-stone-400 dark:text-stone-500">214</span>
         </p>
@@ -866,7 +866,7 @@ export function ShowcaseHome() {
           {(
             [
               [<BookIcon key="shelf" size={14} />, "My shelf"],
-              [<ShelfIcon key="borrow" size={14} />, "Borrow"],
+              [<BorrowIcon key="borrow" size={14} />, "Borrow"],
               [<FeedIcon key="feed" size={14} strokeWidth={1.5} />, "Feed"],
               [<GroupIcon key="friends" size={14} />, "Friends"],
               [<BellIcon key="alerts" size={14} />, "Alerts"],

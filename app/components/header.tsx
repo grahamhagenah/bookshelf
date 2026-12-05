@@ -1,6 +1,6 @@
 import { Link, NavLink, useLocation, useMatches } from "react-router";
 
-import { BookIcon, FeedIcon, GroupIcon, ShelfIcon } from "./icons";
+import { BookIcon, FeedIcon, GroupIcon, BorrowIcon } from "./icons";
 import PositionedMenu from "./menu";
 import Notifications from "./notifications";
 import Search from "./search";
@@ -88,7 +88,7 @@ export default function Header() {
               </NavLink>
               {/* Every friend's book as one shelf: what you could borrow */}
               <NavLink title="Borrow" to="/friends/books" className={navClass}>
-                <ShelfIcon size={18} />
+                <BorrowIcon size={18} />
                 <span className={label}>Borrow</span>
               </NavLink>
               <NavLink title="Feed" to="/feed" className={navClass}>
@@ -131,24 +131,8 @@ export default function Header() {
                   : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
               }`}
             >
-              <ShelfIcon size={24} className={phoneTabIcon} />
+              <BorrowIcon size={24} className={phoneTabIcon} />
               <span aria-hidden="true" className={phoneTabLabel}>Borrow</span>
-            </Link>
-          ) : null}
-          {user ? (
-            <Link
-              to="/feed"
-              aria-label="Feed"
-              title="Feed"
-              aria-current={pathname === "/feed" ? "page" : undefined}
-              className={`md:hidden ${phoneTab} ${
-                pathname === "/feed"
-                  ? hereIcon
-                  : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
-              }`}
-            >
-              <FeedIcon size={24} className={phoneTabIcon} />
-              <span aria-hidden="true" className={phoneTabLabel}>Feed</span>
             </Link>
           ) : null}
           {user ? <Notifications /> : null}
