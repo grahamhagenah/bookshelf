@@ -15,7 +15,6 @@ import {
   LogoutIcon,
   DashboardIcon,
 } from "./icons";
-import { phoneTabLabel } from "./ui";
 
 interface RootLoaderData {
   user: {
@@ -107,7 +106,7 @@ export default function PositionedMenu() {
         aria-expanded={open}
         title={user ? `${user.firstname} ${user.surname}` : "Log in"}
         // Signed in, the avatar gets a ring in its own color; a full circle behind it jumped out
-        className={`group inline-flex flex-col lg:flex-row items-center justify-center md:justify-end lg:justify-center gap-0.5 md:pb-1 lg:pb-0 w-12 h-12 md:w-11 md:h-11 lg:w-9 lg:h-9 rounded-full text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors duration-200 ${
+        className={`group inline-flex items-center justify-center w-12 h-12 md:w-11 md:h-11 lg:w-9 lg:h-9 rounded-full text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors duration-200 ${
           user ? "" : "hover:bg-stone-100 dark:hover:bg-stone-800"
         }`}
       >
@@ -116,19 +115,13 @@ export default function PositionedMenu() {
             firstname={user.firstname}
             surname={user.surname}
             icon={user.profileEmoji}
-            // 32px on phones, where it stands alone; a step smaller on
-            // tablets, to leave room for its name under it
+            // 32px, standing alone like the icons beside it
             size="rail"
-            className="max-md:h-8 max-md:w-8 max-md:text-xs lg:h-8 lg:w-8 lg:text-xs ring-2 ring-transparent group-hover:ring-current/25 group-focus-visible:ring-current/40"
+            className="max-md:h-8 max-md:w-8 max-md:text-xs md:h-8 md:w-8 md:text-xs ring-2 ring-transparent group-hover:ring-current/25 group-focus-visible:ring-current/40"
           />
         ) : (
           <UserIcon size={20} />
         )}
-        {user ? (
-          <span aria-hidden="true" className={phoneTabLabel}>
-            You
-          </span>
-        ) : null}
       </button>
 
       {open ? (

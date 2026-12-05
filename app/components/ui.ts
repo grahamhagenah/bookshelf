@@ -20,20 +20,17 @@ export const textField =
 
 export const sectionHeading = "text-lg font-semibold text-stone-900 dark:text-stone-100";
 
-// The page you're on, in the header: a green bar under it on the
-// header's bottom edge, as tabs mark theirs, with its icon and words in the
-// usual dark. The same on phones, where the icons stand alone and the
-// one for the page you're on turns solid (each icon's `filled`)
+// The page you're on, in the header: a soft gray pill behind its icon
+// (and its name, from lg), in the usual dark. On phones the icon for the
+// page you're on also turns solid (each icon's `filled`)
 export const hereIcon =
-  "relative text-stone-900 dark:text-stone-100 after:absolute after:inset-x-2.5 after:-bottom-[7px] after:h-0.5 after:rounded-full after:bg-forest-600 dark:after:bg-forest-400";
+  "bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100";
 
-// The header's icons on phones: icons alone, centred in a 48px square,
-// named for screen readers and in a tooltip. On tablets (44px squares,
-// clicked rather than tapped) their names sit in small type along the foot,
-// on one line whatever the picture above; from lg, beside the icons
+// The header's icons on phones and tablets: icons alone, centred in a
+// circle (48px on phones, 44px on tablets), named for screen readers and in
+// a tooltip. From lg, their names sit beside them
 export const phoneTab =
-  "inline-flex flex-col items-center justify-center md:justify-end gap-0.5 md:pb-1 w-12 h-12 md:w-11 md:h-11 rounded-full transition-colors";
-export const phoneTabLabel = "hidden md:block text-[10px] leading-none font-medium tracking-tight lg:hidden";
+  "inline-flex items-center justify-center w-12 h-12 md:w-11 md:h-11 rounded-full transition-colors";
 // And one line weight for all of their icons, a little heavier than the
 // wider screens' 1.5, for their size
 export const phoneTabIcon = "[stroke-width:1.75]";

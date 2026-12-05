@@ -3,7 +3,7 @@ import { Form, Link, useLocation } from "react-router";
 
 import { SearchIcon } from "./icons";
 import SearchBox from "./search-box";
-import { hereIcon, phoneTab, phoneTabIcon, phoneTabLabel } from "./ui";
+import { hereIcon, phoneTab, phoneTabIcon } from "./ui";
 
 // Search in the header: a box with suggestions on wider screens (beside the
 // wordmark), an icon on phones (with the other icons). The box steps aside
@@ -35,7 +35,6 @@ export default function Search({ as }: { as: "box" | "icon" }) {
       }`}
     >
       <SearchIcon size={24} className={phoneTabIcon} filled={here} />
-      <span aria-hidden="true" className={phoneTabLabel}>Search</span>
     </Link>
   );
 }
