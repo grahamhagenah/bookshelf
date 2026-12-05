@@ -5,8 +5,8 @@ import Layout from "~/components/layout";
 import ShelfTabs from "~/components/shelf-tabs";
 import { primaryButton, sectionHeading } from "~/components/ui";
 import { getShelfCounts } from "~/models/history.server";
-import { getHeadlineStats, getShelfStats } from "~/models/stats.server";
-import type { ShelfStats } from "~/models/stats.server";
+import { getHeadlineStats, getReadingStats, getShelfStats } from "~/models/stats.server";
+import type { ReadingStats, ShelfStats } from "~/models/stats.server";
 import { PLUS_PRICES, UPGRADE_PATH } from "~/plan";
 import { hasPlus } from "~/plan.server";
 import { seo } from "~/seo";
@@ -29,7 +29,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     getShelfCounts(userId),
   ]);
   // The rest is worked out only for Plus, and never sent otherwise
-  return data({ plus, headline, counts, full: plus ? await getShelfStats(userId) : null });
+  const full = plus
+    ? await Promise.all([getShelfStats(userId), getReadingStats(userId)]).then(([shelf, reading]) => ({ ...shelf, reading }))
+    : null;
+  return data({ plus, headline, counts, full });
 };
 
 const number = (value: number) => value.toLocaleString("en-US");
@@ -250,6 +253,80 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
+function ReadingSection({ reading }: { reading: ReadingStats }) {
+  const months = reading.byMonth.map((entry) => ({ key: entry.month, ...monthName(entry.month), count: entry.count }));
+  return (
+    <div className="space-y-4">
+      <h2 className={sectionHeading}>Reading</h2>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Tile label={`Read in ${reading.year}`} value={number(reading.readThisYear)} />
+        <Tile label={`Pages in ${reading.year}`} value={number(reading.pagesThisYear)} />
+        <Tile label="Read, all time" value={number(reading.readAllTime)} />
+        <Tile
+          label="Want to read"
+          value={number(reading.wantToRead.books)}
+          note={reading.wantToRead.atFriends ? `${number(reading.wantToRead.atFriends)} on a friend's shelf` : undefined}
+        />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Section title={`Books read in ${reading.year}`} note="By the month you finished them">
+          {reading.readThisYear ? (
+            <Columns caption={`Books read each month of ${reading.year}`} rows={months} />
+          ) : (
+            <Empty>Mark a book read and it shows here.</Empty>
+          )}
+        </Section>
+        {reading.byYear.length > 1 ? (
+          <Section title="Books read each year">
+            <Columns
+              caption="Books read each year"
+              rows={reading.byYear.map((entry) => ({
+                key: String(entry.year),
+                short: `'${String(entry.year).slice(2)}`,
+                long: String(entry.year),
+                count: entry.count,
+              }))}
+            />
+          </Section>
+        ) : (
+          <Section title="Authors you read most">
+            <AuthorsRead reading={reading} />
+          </Section>
+        )}
+      </div>
+      {reading.byYear.length > 1 ? (
+        <Section title="Authors you read most">
+          <AuthorsRead reading={reading} />
+        </Section>
+      ) : null}
+    </div>
+  );
+}
+
+function AuthorsRead({ reading }: { reading: ReadingStats }) {
+  return reading.topAuthors.length ? (
+    <Ranked rows={reading.topAuthors.map((entry) => ({ key: entry.name, name: entry.name, count: entry.count }))} />
+  ) : (
+    <Empty>No author read more than once yet.</Empty>
+  );
+}
+
+// The way to the year in review, at the top of the page
+function ReviewLink({ year }: { year: number }) {
+  return (
+    <Link
+      to={`/stats/${year}`}
+      className="flex items-center justify-between gap-4 rounded-xl border border-stone-200 dark:border-stone-800 px-5 py-4 hover:border-stone-400 dark:hover:border-stone-500 transition-colors"
+    >
+      <span>
+        <span className="block font-semibold text-stone-900 dark:text-stone-100">Your {year} in books</span>
+        <span className={muted}>What you read, added and lent this year, with a card to share</span>
+      </span>
+      <span aria-hidden="true" className="text-stone-400">→</span>
+    </Link>
+  );
+}
+
 function LendingSection({ lending }: { lending: ShelfStats["lending"] }) {
   const year = new Date().getFullYear();
   return (
@@ -308,7 +385,8 @@ function PlusInvite() {
     <section className="rounded-xl border border-stone-200 dark:border-stone-800 p-6 text-center">
       <h2 className={sectionHeading}>See the rest with Stacks Plus</h2>
       <p className="mx-auto mt-2 max-w-md text-stone-600 dark:text-stone-300">
-        Books added month by month, the decades they come from, the authors
+        What you read each month and year, your year in review with a card
+        to share, books added month by month, the decades they come from, the authors
         and subjects you own most, the books you haven&apos;t marked read, and who borrows from you
         most. Plus also lifts the book limit, for ${PLUS_PRICES.monthly} a
         month or ${PLUS_PRICES.yearly} a year.
@@ -334,6 +412,8 @@ export default function Stats() {
         </div>
         {plus && full ? (
           <>
+            <ReviewLink year={full.reading.year} />
+            <ReadingSection reading={full.reading} />
             <ShelfSection shelf={full.shelf} />
             <LendingSection lending={full.lending} />
           </>

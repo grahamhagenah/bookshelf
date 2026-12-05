@@ -1,5 +1,6 @@
 import { prisma } from "~/db.server";
 import type { User } from "~/generated/prisma/client";
+import { readAtFor } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
 
 // Numbers about your shelf and your lending. A few headline ones for
@@ -76,7 +77,10 @@ export async function getShelfStats(userId: User["id"], now = new Date()) {
         pageCount: true,
         subjects: true,
         datePublished: true,
+        userId: true,
         readAt: true,
+        // Read is each person's own mark, kept on their reader note
+        readerNotes: { where: { userId }, select: { userId: true, readAt: true } },
         createdAt: true,
       },
     }),
@@ -147,7 +151,7 @@ export async function getShelfStats(userId: User["id"], now = new Date()) {
     (best, book) => (!best || (book.pageCount ?? 0) > (best.pageCount ?? 0) ? book : best),
     null,
   );
-  const unread = books.filter((book) => !book.readAt);
+  const unread = books.filter((book) => !readAtFor(userId, book));
 
   // Lending
   const yearStart = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
@@ -221,3 +225,220 @@ export async function getShelfStats(userId: User["id"], now = new Date()) {
 }
 
 export type ShelfStats = Awaited<ReturnType<typeof getShelfStats>>;
+
+// Every book this person has marked read, wherever it was: their own
+// copies, ones they borrowed, and ones read elsewhere ("Also read"), each
+// once, with the date they finished it
+export async function getReadings(userId: User["id"]) {
+  const bookFields = {
+    id: true,
+    title: true,
+    author: true,
+    cover: true,
+    pageCount: true,
+    subjects: true,
+    openLibraryKey: true,
+  } as const;
+  const [notes, ownMarks, elsewhere] = await Promise.all([
+    prisma.readerNote.findMany({
+      where: { userId, readAt: { not: null } },
+      select: { readAt: true, book: { select: bookFields } },
+    }),
+    // A copy's own read date, from before marks moved to reader notes, for
+    // whoever added it
+    prisma.book.findMany({
+      where: { userId, readAt: { not: null }, readerNotes: { none: { userId, readAt: { not: null } } } },
+      select: { ...bookFields, readAt: true },
+    }),
+    prisma.workNote.findMany({
+      where: { userId, readAt: { not: null } },
+      select: { workKey: true, title: true, author: true, cover: true, readAt: true },
+    }),
+  ]);
+  const books = [
+    ...notes.map((note) => ({ ...note.book, readAt: note.readAt as Date })),
+    ...ownMarks.map((book) => ({ ...book, readAt: book.readAt as Date })),
+  ];
+  const onShelves = new Set(books.map((book) => book.openLibraryKey).filter(Boolean));
+  const others = elsewhere.filter((note) => !onShelves.has(note.workKey));
+  // Pages and subjects for books read elsewhere, from the catalog
+  const catalog = new Map(
+    (
+      await prisma.catalogBook.findMany({
+        where: { key: { in: others.map((note) => note.workKey) } },
+        select: { key: true, pages: true, subjects: true },
+      })
+    ).map((entry) => [entry.key, entry]),
+  );
+  return [
+    ...books.map((book) => ({
+      key: book.id,
+      bookId: book.id as string | null,
+      title: book.title,
+      author: book.author,
+      cover: book.cover as string | null,
+      pages: book.pageCount ?? null,
+      subjects: book.subjects,
+      readAt: book.readAt,
+    })),
+    ...others.map((note) => ({
+      key: note.workKey,
+      bookId: null,
+      title: note.title,
+      author: note.author,
+      cover: note.cover as string | null,
+      pages: catalog.get(note.workKey)?.pages ?? null,
+      subjects: catalog.get(note.workKey)?.subjects ?? null,
+      readAt: note.readAt as Date,
+    })),
+  ].sort((a, b) => a.readAt.getTime() - b.readAt.getTime());
+}
+
+type Reading = Awaited<ReturnType<typeof getReadings>>[number];
+
+const sumPages = (readings: Reading[]) => readings.reduce((sum, reading) => sum + (reading.pages ?? 0), 0);
+const inYear = (readings: Reading[], year: number) =>
+  readings.filter((reading) => reading.readAt.getUTCFullYear() === year);
+
+export async function getReadingStats(userId: User["id"], now = new Date()) {
+  const year = now.getUTCFullYear();
+  const [readings, wanted, friends] = await Promise.all([
+    getReadings(userId),
+    prisma.wantToRead.findMany({ where: { userId }, select: { openLibraryKey: true, isbn: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { following: { select: { id: true } } } }),
+  ]);
+  const thisYear = inYear(readings, year);
+
+  // Books read each year, from the first year with one, at most ten
+  const firstYear = readings.length ? Math.max(readings[0].readAt.getUTCFullYear(), year - 9) : year;
+  const byYear = [];
+  for (let each = firstYear; each <= year; each += 1) {
+    byYear.push({ year: each, count: inYear(readings, each).length });
+  }
+
+  // Want-to-read books a friend has on their shelf
+  const keys = wanted.map((want) => want.openLibraryKey).filter((key): key is string => Boolean(key));
+  const isbns = wanted.map((want) => want.isbn).filter((isbn): isbn is string => Boolean(isbn));
+  const friendIds = friends?.following.map((friend) => friend.id) ?? [];
+  const atFriends =
+    friendIds.length && (keys.length || isbns.length)
+      ? await prisma.book.findMany({
+          where: {
+            userId: { in: friendIds },
+            OR: [{ openLibraryKey: { in: keys } }, { isbn: { in: isbns } }],
+          },
+          select: { openLibraryKey: true, isbn: true },
+        })
+      : [];
+  const ownedKeys = new Set(atFriends.map((book) => book.openLibraryKey).filter(Boolean));
+  const ownedIsbns = new Set(atFriends.map((book) => book.isbn).filter(Boolean));
+
+  return {
+    year,
+    readThisYear: thisYear.length,
+    pagesThisYear: sumPages(thisYear),
+    readAllTime: readings.length,
+    // Jan to Dec of this year
+    byMonth: Array.from({ length: 12 }, (_, month) => ({
+      month: `${year}-${String(month + 1).padStart(2, "0")}`,
+      count: thisYear.filter((reading) => reading.readAt.getUTCMonth() === month).length,
+    })),
+    byYear,
+    topAuthors: topCounts(readings.map((reading) => reading.author), 5),
+    wantToRead: {
+      books: wanted.length,
+      atFriends: wanted.filter(
+        (want) =>
+          (want.openLibraryKey && ownedKeys.has(want.openLibraryKey)) ||
+          (want.isbn && ownedIsbns.has(want.isbn)),
+      ).length,
+    },
+  };
+}
+
+export type ReadingStats = Awaited<ReturnType<typeof getReadingStats>>;
+
+// The years with anything to look back on: a book read, added or lent
+export async function getReviewYears(userId: User["id"], now = new Date()) {
+  const [readings, firstBook] = await Promise.all([
+    getReadings(userId),
+    prisma.book.findFirst({ where: { userId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+  ]);
+  const years = new Set(readings.map((reading) => reading.readAt.getUTCFullYear()));
+  const since = firstBook?.createdAt.getUTCFullYear() ?? now.getUTCFullYear();
+  for (let year = since; year <= now.getUTCFullYear(); year += 1) years.add(year);
+  return [...years].filter((year) => year <= now.getUTCFullYear()).sort((a, b) => b - a);
+}
+
+// One year, looked back on: what was read, added and lent
+export async function getYearInReview(userId: User["id"], year: number) {
+  const start = new Date(Date.UTC(year, 0, 1));
+  const end = new Date(Date.UTC(year + 1, 0, 1));
+  const shelf = await shelfIds(userId);
+  const [readings, added, lent, borrowed] = await Promise.all([
+    getReadings(userId),
+    prisma.book.count({ where: { userId: { in: shelf }, createdAt: { gte: start, lt: end } } }),
+    prisma.lendingHistory.findMany({
+      where: { ...lentFrom(shelf), borrowedAt: { gte: start, lt: end } },
+      select: {
+        book: { select: { id: true, title: true } },
+        borrower: { select: { id: true, firstname: true, surname: true } },
+      },
+    }),
+    prisma.lendingHistory.count({ where: { borrowerId: userId, borrowedAt: { gte: start, lt: end } } }),
+  ]);
+  const read = inYear(readings, year);
+  const months = Array.from({ length: 12 }, (_, month) => ({
+    month: `${year}-${String(month + 1).padStart(2, "0")}`,
+    count: read.filter((reading) => reading.readAt.getUTCMonth() === month).length,
+  }));
+  const busiest = months.reduce((best, month) => (month.count > best.count ? month : best), months[0]);
+  const longest = read.reduce<Reading | null>(
+    (best, reading) => ((reading.pages ?? 0) > (best?.pages ?? 0) ? reading : best),
+    null,
+  );
+  const top = <T extends { id: string }>(list: T[], name: (item: T) => string) => {
+    const counts = new Map<string, { id: string; name: string; count: number }>();
+    for (const item of list) {
+      const entry = counts.get(item.id);
+      if (entry) entry.count += 1;
+      else counts.set(item.id, { id: item.id, name: name(item), count: 1 });
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0] ?? null;
+  };
+  const shown = (reading: Reading) => ({
+    key: reading.key,
+    bookId: reading.bookId,
+    title: reading.title,
+    author: reading.author,
+    cover: reading.cover,
+  });
+
+  return {
+    year,
+    read: {
+      books: read.length,
+      pages: sumPages(read),
+      months,
+      busiestMonth: busiest.count ? busiest : null,
+      longest: longest?.pages ? { ...shown(longest), pages: longest.pages } : null,
+      topSubjects: topCounts(read.flatMap((reading) => reading.subjects?.split(",") ?? []), 5),
+      topAuthor: topCounts(read.map((reading) => reading.author), 1)[0] ?? null,
+      first: read[0] ? shown(read[0]) : null,
+      last: read.length > 1 ? shown(read[read.length - 1]) : null,
+      // Every book read, in the order they were finished
+      all: read.map(shown),
+    },
+    added,
+    lending: {
+      lent: lent.length,
+      borrowed,
+      // How many different people borrowed from you
+      friends: new Set(lent.map((loan) => loan.borrower.id)).size,
+      mostLent: top(lent.map((loan) => loan.book), (book) => book.title),
+      topBorrower: top(lent.map((loan) => loan.borrower), fullName),
+    },
+  };
+}
+
+export type YearInReview = Awaited<ReturnType<typeof getYearInReview>>;
