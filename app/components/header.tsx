@@ -77,7 +77,7 @@ export default function Header() {
                   navClass({
                     isActive:
                       isActive ||
-                      ["/want-to-read", "/read-elsewhere", "/history"].includes(
+                      ["/want-to-read", "/read-elsewhere", "/history", "/stats"].includes(
                         pathname,
                       ),
                   })
