@@ -22,10 +22,9 @@ export const sectionHeading = "text-lg font-semibold text-stone-900 dark:text-st
 
 // The page you're on, in the header: a green bar under it on the
 // header's bottom edge, as tabs mark theirs, with its icon and words in the
-// usual dark. Phones show icons only and no bar, so there the icon goes
-// green instead
+// usual dark. The same on phones, where the icons stand alone
 export const hereIcon =
-  "relative text-stone-900 dark:text-stone-100 [&_svg]:text-forest-600 dark:[&_svg]:text-forest-400 md:[&_svg]:text-current dark:md:[&_svg]:text-current md:after:absolute md:after:inset-x-2.5 md:after:-bottom-[7px] md:after:h-0.5 md:after:rounded-full md:after:bg-forest-600 dark:md:after:bg-forest-400";
+  "relative text-stone-900 dark:text-stone-100 after:absolute after:inset-x-2.5 after:-bottom-[7px] after:h-0.5 after:rounded-full after:bg-forest-600 dark:after:bg-forest-400";
 
 // The header's icons on phones: icons alone, centred in a 48px square,
 // named for screen readers and in a tooltip. On tablets (44px squares,
