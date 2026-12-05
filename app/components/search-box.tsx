@@ -102,7 +102,9 @@ function AddFromSuggestion({
   );
 
   if (want) {
-    if (book.wanted) return <span className={slot}>{listed}</span>;
+    // On the list the moment it's pressed, rather than a "Saving…" that
+    // flashes past
+    if (book.wanted || pending === "want") return <span className={slot}>{listed}</span>;
     return (
       <span className={slot}>
         <button
@@ -111,7 +113,7 @@ function AddFromSuggestion({
           onClick={(event) => submit(event, "want")}
           className={button}
         >
-          {pending ? "Saving…" : "+ Want to read"}
+          + Want to read
         </button>
       </span>
     );
@@ -119,9 +121,11 @@ function AddFromSuggestion({
 
   return (
     <span className={slot}>
-      {pending ? (
+      {pending === "want" ? (
+        listed
+      ) : pending ? (
         <span className="whitespace-nowrap text-xs text-stone-400 dark:text-stone-500">
-          {pending === "want" ? "Saving…" : "Adding…"}
+          Adding…
         </span>
       ) : (
         <>

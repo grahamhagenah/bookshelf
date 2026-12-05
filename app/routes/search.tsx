@@ -317,7 +317,9 @@ function SearchResultItem({
   const isAdding = fetcher.state === "submitting" && intent !== "want";
   const isWanting = fetcher.state === "submitting" && intent === "want";
   const isAdded = fetcher.data?.success === true && !fetcher.data.wanted;
-  const wanted = isWanted || fetcher.data?.wanted === true;
+  // On the list the moment it's pressed, rather than a "Saving…" that
+  // flashes past
+  const wanted = isWanted || isWanting || fetcher.data?.wanted === true;
   const alreadyInLibrary = isInLibrary || fetcher.data?.alreadyExists === true;
   const author = book.author_name?.join(", ") ?? "Unknown author";
   const details = [
@@ -429,7 +431,6 @@ function SearchResultItem({
                 type="submit"
                 name="intent"
                 value="want"
-                disabled={isWanting}
                 // Leads, in green, when the list is what they came to fill
                 className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors disabled:opacity-60 ${
                   forWant
@@ -438,7 +439,7 @@ function SearchResultItem({
                 }`}
               >
                 <BookmarkIcon size={14} />
-                {isWanting ? "Saving…" : "Want to read"}
+                Want to read
               </button>
             )}
           </div>
