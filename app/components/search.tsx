@@ -34,7 +34,7 @@ export default function Search({ as }: { as: "box" | "icon" }) {
           : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
       }`}
     >
-      <SearchIcon size={22} className={phoneTabIcon} />
+      <SearchIcon size={24} className={phoneTabIcon} />
       <span aria-hidden="true" className={phoneTabLabel}>Search</span>
     </Link>
   );

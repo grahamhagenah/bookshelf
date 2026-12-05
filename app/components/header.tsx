@@ -58,7 +58,7 @@ export default function Header() {
           {/* The way to find and add books, so first after the wordmark */}
           {user ? <Search as="box" /> : null}
         </div>
-        <div className="ml-4 flex items-center gap-1 md:gap-2 flex-shrink-0">
+        <div className="ml-2 md:ml-4 flex items-center md:gap-2 flex-shrink-0">
           {/* Your shelf, and what your friends are up to, are what you come
               back for, so on wider screens they get links of their own,
               named under the icon on a tablet and beside it from lg */}
@@ -131,7 +131,7 @@ export default function Header() {
                   : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
               }`}
             >
-              <ShelfIcon size={22} className={phoneTabIcon} />
+              <ShelfIcon size={24} className={phoneTabIcon} />
               <span aria-hidden="true" className={phoneTabLabel}>Borrow</span>
             </Link>
           ) : null}
@@ -147,7 +147,7 @@ export default function Header() {
                   : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
               }`}
             >
-              <FeedIcon size={22} className={phoneTabIcon} />
+              <FeedIcon size={24} className={phoneTabIcon} />
               <span aria-hidden="true" className={phoneTabLabel}>Feed</span>
             </Link>
           ) : null}
