@@ -26,7 +26,7 @@ export default function Notifications() {
       title="Alerts"
       aria-current={here ? "page" : undefined}
       // Named like the page links once the header has room for their names
-      className={`inline-flex flex-col lg:flex-row items-center justify-end lg:justify-center gap-0.5 lg:gap-1.5 pb-1 lg:pb-0 w-12 h-12 md:w-auto md:h-11 md:px-1.5 lg:h-9 lg:px-2.5 rounded-full md:rounded-md whitespace-nowrap text-[15px] transition-colors ${
+      className={`inline-flex flex-col lg:flex-row items-center justify-center md:justify-end lg:justify-center gap-0.5 lg:gap-1.5 md:pb-1 lg:pb-0 w-12 h-12 md:w-auto md:h-11 md:px-1.5 lg:h-9 lg:px-2.5 rounded-full md:rounded-md whitespace-nowrap text-[15px] transition-colors ${
         here
           ? hereIcon
           : "text-stone-600 dark:text-stone-300 md:text-stone-700 md:dark:text-stone-200 hover:text-stone-900 dark:hover:text-white"

@@ -1,6 +1,6 @@
 import { Link, NavLink, useLocation, useMatches } from "react-router";
 
-import { BookIcon, FeedIcon, GroupIcon, BorrowIcon } from "./icons";
+import { BookIcon, BorrowIcon, FeedIcon, GroupIcon, HomeIcon } from "./icons";
 import PositionedMenu from "./menu";
 import Notifications from "./notifications";
 import Search from "./search";
@@ -117,6 +117,24 @@ export default function Header() {
                 <span className={label}>Friends</span>
               </NavLink>
             </nav>
+          ) : null}
+          {/* Phones get Home as a tab too: tapping the wordmark to go
+              home is a desktop habit */}
+          {user ? (
+            <Link
+              to="/"
+              aria-label="Home"
+              title="Home"
+              aria-current={pathname === "/" ? "page" : undefined}
+              className={`md:hidden ${phoneTab} ${
+                pathname === "/"
+                  ? hereIcon
+                  : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
+              }`}
+            >
+              <HomeIcon size={24} className={phoneTabIcon} />
+              <span aria-hidden="true" className={phoneTabLabel}>Home</span>
+            </Link>
           ) : null}
           {user ? <Search as="icon" /> : null}
           {user ? (
