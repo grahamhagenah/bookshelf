@@ -2,6 +2,7 @@ import { prisma } from "~/db.server";
 import type { User } from "~/generated/prisma/client";
 import { readAtFor } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
+import { getWantToRead } from "~/models/wish.server";
 
 // Numbers about your shelf and your lending. A few headline ones for
 // everyone; the rest, with their charts, on Stacks Plus.
@@ -302,11 +303,9 @@ const inYear = (readings: Reading[], year: number) =>
 
 export async function getReadingStats(userId: User["id"], now = new Date()) {
   const year = now.getUTCFullYear();
-  const [readings, wanted, friends] = await Promise.all([
-    getReadings(userId),
-    prisma.wantToRead.findMany({ where: { userId }, select: { openLibraryKey: true, isbn: true } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { following: { select: { id: true } } } }),
-  ]);
+  // The want-to-read list as its own page has it, copies at friends'
+  // (and group-mates') included
+  const [readings, wanted] = await Promise.all([getReadings(userId), getWantToRead(userId)]);
   const thisYear = inYear(readings, year);
 
   // Books read each year, from the first year with one, at most ten
@@ -315,23 +314,6 @@ export async function getReadingStats(userId: User["id"], now = new Date()) {
   for (let each = firstYear; each <= year; each += 1) {
     byYear.push({ year: each, count: inYear(readings, each).length });
   }
-
-  // Want-to-read books a friend has on their shelf
-  const keys = wanted.map((want) => want.openLibraryKey).filter((key): key is string => Boolean(key));
-  const isbns = wanted.map((want) => want.isbn).filter((isbn): isbn is string => Boolean(isbn));
-  const friendIds = friends?.following.map((friend) => friend.id) ?? [];
-  const atFriends =
-    friendIds.length && (keys.length || isbns.length)
-      ? await prisma.book.findMany({
-          where: {
-            userId: { in: friendIds },
-            OR: [{ openLibraryKey: { in: keys } }, { isbn: { in: isbns } }],
-          },
-          select: { openLibraryKey: true, isbn: true },
-        })
-      : [];
-  const ownedKeys = new Set(atFriends.map((book) => book.openLibraryKey).filter(Boolean));
-  const ownedIsbns = new Set(atFriends.map((book) => book.isbn).filter(Boolean));
 
   return {
     year,
@@ -354,11 +336,7 @@ export async function getReadingStats(userId: User["id"], now = new Date()) {
     topAuthors: topCounts(readings.map((reading) => reading.author), 5),
     wantToRead: {
       books: wanted.length,
-      atFriends: wanted.filter(
-        (want) =>
-          (want.openLibraryKey && ownedKeys.has(want.openLibraryKey)) ||
-          (want.isbn && ownedIsbns.has(want.isbn)),
-      ).length,
+      atFriends: wanted.filter((want) => want.copies.length > 0).length,
     },
   };
 }

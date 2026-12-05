@@ -223,8 +223,10 @@ export async function setRead(
   bookId: Book["id"],
   userId: User["id"],
   read: boolean,
+  // The day they finished it, when they say; today otherwise
+  at?: Date | null,
 ) {
-  const readAt = read ? new Date() : null;
+  const readAt = read ? (at ?? new Date()) : null;
   // Unmarking clears the copy's old read date too, if it's yours, so it
   // can't show through
   if (!read) {

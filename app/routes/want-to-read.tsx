@@ -24,6 +24,7 @@ import ShelfTabs from "~/components/shelf-tabs";
 import { circleOf } from "~/models/circle.server";
 import { getShelfCounts } from "~/models/history.server";
 import {
+  finishWish,
   getWantToRead,
   moveToShelf,
   removeWantToRead,
@@ -32,7 +33,7 @@ import { LIMIT_MESSAGES, UPGRADE_PATH } from "~/plan";
 import { roomForBooks } from "~/plan.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
-import { workPath } from "~/utils";
+import { parseReadDate, workPath } from "~/utils";
 
 export const meta: MetaFunction = () =>
   seo({ title: "Want to read", noindex: true });
@@ -62,6 +63,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (typeof id !== "string")
     return data({ error: "No book given" }, { status: 400 });
 
+  if (form.get("intent") === "finished") {
+    await finishWish(id, userId, parseReadDate(form.get("readAt")));
+    return data({ ok: true, finished: true });
+  }
   if (form.get("intent") === "remove") {
     await removeWantToRead(id, userId);
     return data({ ok: true });
@@ -89,10 +94,11 @@ function WantRow({
   friendIds: string[];
 }) {
   const remove = useFetcher({ key: `remove-${item.id}` });
+  const finish = useFetcher({ key: `finish-${item.id}` });
   // Arriving from a cover on the home page with copies to pick from: the
   // page scrolls here, and the book is lightly tinted
   const picked = useLocation().hash === `#wish-${item.id}`;
-  if (remove.state !== "idle") return null;
+  if (remove.state !== "idle" || finish.state !== "idle") return null;
   const page = workPath(item.openLibraryKey) ?? `/want-to-read/${item.id}`;
 
   // Available copies first, so the one you can ask for leads
@@ -177,6 +183,14 @@ function WantRow({
               Ask to borrow
             </Link>
           ) : null}
+          {/* Read it without owning it: onto Also read, off the list */}
+          <finish.Form method="post">
+            <input type="hidden" name="intent" value="finished" />
+            <input type="hidden" name="id" value={item.id} />
+            <button type="submit" className={rowSecondary} title="Mark it read and take it off this list">
+              Finished it
+            </button>
+          </finish.Form>
           <Form method="post">
             <input type="hidden" name="intent" value="gotIt" />
             <input type="hidden" name="id" value={item.id} />

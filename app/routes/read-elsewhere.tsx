@@ -107,8 +107,9 @@ export default function ReadElsewhere() {
             action={{ to: "/search", label: "Find a book", search: true }}
           >
             The ones that aren&apos;t on your shelf: library books, audiobooks,
-            books you&apos;ve given away. Find one, then mark it read, love it
-            or leave a note on its page.
+            books you&apos;ve given away. Search for one and choose I read it,
+            or bring in your reading history from Goodreads or StoryGraph
+            under Import.
           </EmptyList>
         ) : (
           // In columns where there's room, as Want to read has
@@ -123,7 +124,8 @@ export default function ReadElsewhere() {
             </h2>
             <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
               Books you&apos;ve read that aren&apos;t on your shelf: library
-              books, audiobooks, books you&apos;ve given away.
+              books, audiobooks, books you&apos;ve given away. They count in
+              your stats. To add one, search for it and choose I read it.
             </p>
             <ul className={`mt-4 ${bookRowGrid}`}>
               {items.map((item) => {

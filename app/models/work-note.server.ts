@@ -166,7 +166,7 @@ export async function getFriendsWorkNotes(
 export async function saveWorkNote(
   userId: User["id"],
   work: WorkSnapshot,
-  change: { loved?: boolean; body?: string | null; read?: boolean },
+  change: { loved?: boolean; body?: string | null; read?: boolean; readAt?: Date | null },
   { keepTime = false }: { keepTime?: boolean } = {},
 ) {
   const body =
@@ -174,7 +174,7 @@ export async function saveWorkNote(
       ? undefined
       : change.body?.trim().slice(0, NOTE_MAX_LENGTH) || null;
   const readAt =
-    change.read === undefined ? undefined : change.read ? new Date() : null;
+    change.read === undefined ? undefined : change.read ? (change.readAt ?? new Date()) : null;
   const snapshot = {
     title: work.title,
     author: work.author,
@@ -210,6 +210,15 @@ export async function saveWorkNote(
 }
 
 // Everything they've marked off their shelf, newest first
+// The works this person has marked read somewhere else
+export async function getReadWorkKeys(userId: User["id"]) {
+  const notes = await prisma.workNote.findMany({
+    where: { userId, readAt: { not: null } },
+    select: { workKey: true },
+  });
+  return notes.map((note) => note.workKey);
+}
+
 export function listMyWorkNotes(userId: User["id"]) {
   return prisma.workNote.findMany({
     where: { userId },
