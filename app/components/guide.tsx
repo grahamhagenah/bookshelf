@@ -1,4 +1,4 @@
-
+import { isValidElement } from "react";
 import { Link } from "react-router";
 
 import DemoButton from "./demo-button";
@@ -77,4 +77,17 @@ function GuideCta() {
       </p>
     </aside>
   );
+}
+
+// The words in an answer, without its links and paragraphs
+export function textOf(node: React.ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean")
+    return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement<{ children?: React.ReactNode }>(node)) {
+    const text = textOf(node.props.children);
+    return node.type === "p" ? `${text} ` : text;
+  }
+  return "";
 }

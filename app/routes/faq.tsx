@@ -1,7 +1,7 @@
-import { isValidElement } from "react";
 import { Link } from "react-router";
 import type { MetaFunction } from "react-router";
 
+import { textOf } from "~/components/guide";
 import { sectionHeading } from "~/components/ui";
 import { FREE_LIMITS, PLUS_PRICES } from "~/plan";
 import { seo, structuredData } from "~/seo";
@@ -28,19 +28,6 @@ export const meta: MetaFunction = () => [
     ),
   }),
 ];
-
-// The words in an answer, without its links and paragraphs
-function textOf(node: React.ReactNode): string {
-  if (node === null || node === undefined || typeof node === "boolean")
-    return "";
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join("");
-  if (isValidElement<{ children?: React.ReactNode }>(node)) {
-    const text = textOf(node.props.children);
-    return node.type === "p" ? `${text} ` : text;
-  }
-  return "";
-}
 
 export const handle = {
   breadcrumb: () => <span>FAQ</span>,
@@ -108,14 +95,15 @@ const sections: {
         ),
       },
       {
-        q: "Does it cost anything?",
+        q: "How much does Stacks cost?",
         a: (
           <>
-            It&apos;s free for up to {FREE_LIMITS.books} books (
+            Stacks is free for up to {FREE_LIMITS.books} books (
             {FREE_LIMITS.sharedBooks} on a shelf you share at home), enough to
             start with the shelf you lend from most, and as many friends as you
             like. Stacks Plus lifts the book limit for $
-            {PLUS_PRICES.monthly} a month or ${PLUS_PRICES.yearly} a year;{" "}
+            {PLUS_PRICES.monthly} a month or ${PLUS_PRICES.yearly} a year, and
+            the price you sign up at is the price you keep;{" "}
             <Link to="/pricing" className={link}>
               see pricing
             </Link>
