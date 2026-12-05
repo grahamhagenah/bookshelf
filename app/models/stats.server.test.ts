@@ -1,8 +1,18 @@
 // @vitest-environment node
 import { makeBook, makeUser, prisma } from "../../test/db";
 
+import { setRead } from "./book.server";
 import { createHouseholdInvite, joinHousehold } from "./household.server";
-import { getHeadlineStats, getShelfStats, lastTwelveMonths, topCounts, yearOf } from "./stats.server";
+import {
+  getHeadlineStats,
+  getReadingStats,
+  getReadings,
+  getShelfStats,
+  getYearInReview,
+  lastTwelveMonths,
+  topCounts,
+  yearOf,
+} from "./stats.server";
 
 const now = new Date("2026-06-15T12:00:00Z");
 const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
@@ -96,4 +106,94 @@ test("lending: who borrows, how long, and back on time", async () => {
   expect(lending.topBorrowers.map((entry) => [entry.name, entry.count])).toEqual([["Ana Reader", 2], ["Ben Reader", 1]]);
   expect(lending.topLenders.map((entry) => [entry.name, entry.count])).toEqual([["Ana Reader", 1]]);
   expect(await getHeadlineStats(me.id)).toMatchObject({ lent: 3, borrowed: 1 });
+});
+
+test("readings: own marks, borrowed books and books read elsewhere, each once", async () => {
+  const me = await makeUser("Me");
+  const ana = await makeUser("Ana");
+  const mine = await book(me.id, { title: "Mine", pageCount: 100, openLibraryKey: "/works/OL1W" });
+  const old = await book(me.id, { title: "Old mark", pageCount: 50, readAt: new Date("2025-03-01") });
+  const theirs = await book(ana.id, { title: "Borrowed", pageCount: 300, author: "Toni Morrison" });
+  await prisma.readerNote.create({ data: { bookId: mine.id, userId: me.id, readAt: new Date("2026-02-10") } });
+  await prisma.readerNote.create({ data: { bookId: theirs.id, userId: me.id, readAt: new Date("2026-04-02") } });
+  await prisma.workNote.createMany({
+    data: [
+      // Also on my shelf: counted once
+      { userId: me.id, workKey: "/works/OL1W", title: "Mine", author: "Someone", cover: "", readAt: new Date("2026-02-10") },
+      { userId: me.id, workKey: "/works/OL2W", title: "Elsewhere", author: "Toni Morrison", cover: "", readAt: new Date("2026-04-20") },
+    ],
+  });
+  // A heart without a read date leaves the old mark standing
+  await prisma.readerNote.create({ data: { bookId: old.id, userId: me.id, loved: true } });
+
+  const readings = await getReadings(me.id);
+  expect(readings.map((reading) => reading.title)).toEqual(["Old mark", "Mine", "Borrowed", "Elsewhere"]);
+
+  const stats = await getReadingStats(me.id, now);
+  expect(stats).toMatchObject({ year: 2026, readThisYear: 3, pagesThisYear: 400, readAllTime: 4 });
+  expect(stats.byMonth[1]).toEqual({ month: "2026-02", count: 1 });
+  expect(stats.byMonth[3]).toEqual({ month: "2026-04", count: 2 });
+  expect(stats.byYear).toEqual([{ year: 2025, count: 1 }, { year: 2026, count: 3 }]);
+  expect(stats.topAuthors).toEqual([
+    { name: "Someone", count: 2 },
+    { name: "Toni Morrison", count: 2 },
+  ]);
+
+  // Unmarking takes it off
+  await setRead(theirs.id, me.id, false);
+  expect((await getReadingStats(me.id, now)).readThisYear).toBe(2);
+});
+
+test("want-to-read books a friend owns", async () => {
+  const me = await makeUser("Me");
+  const ana = await makeUser("Ana");
+  await prisma.user.update({ where: { id: me.id }, data: { following: { connect: { id: ana.id } } } });
+  await book(ana.id, { openLibraryKey: "/works/OL9W" });
+  await prisma.wantToRead.createMany({
+    data: [
+      { userId: me.id, title: "Theirs", author: "A", cover: "", openLibraryKey: "/works/OL9W" },
+      { userId: me.id, title: "Nobody's", author: "B", cover: "", openLibraryKey: "/works/OL8W" },
+    ],
+  });
+  expect((await getReadingStats(me.id, now)).wantToRead).toEqual({ books: 2, atFriends: 1 });
+});
+
+test("the year in review", async () => {
+  const me = await makeUser("Me");
+  const ana = await makeUser("Ana");
+  const short = await book(me.id, { title: "Short", pageCount: 120, subjects: "Poetry", createdAt: new Date("2025-01-05") });
+  const long = await book(me.id, { title: "Long", pageCount: 900, subjects: "Poetry, History", createdAt: new Date("2025-06-05") });
+  await book(me.id, { title: "Last year's", createdAt: new Date("2024-06-05") });
+  await prisma.readerNote.createMany({
+    data: [
+      { bookId: short.id, userId: me.id, readAt: new Date("2025-03-01") },
+      { bookId: long.id, userId: me.id, readAt: new Date("2025-03-20") },
+    ],
+  });
+  await prisma.lendingHistory.createMany({
+    data: [
+      { bookId: long.id, borrowerId: ana.id, borrowedAt: new Date("2025-05-01"), returnedAt: new Date("2025-05-20") },
+      { bookId: long.id, borrowerId: ana.id, borrowedAt: new Date("2025-08-01") },
+      { bookId: short.id, borrowerId: ana.id, borrowedAt: new Date("2024-08-01") },
+    ],
+  });
+
+  const review = await getYearInReview(me.id, 2025);
+  expect(review.added).toBe(2);
+  expect(review.read).toMatchObject({
+    books: 2,
+    pages: 1020,
+    busiestMonth: { month: "2025-03", count: 2 },
+    longest: { title: "Long", pages: 900 },
+    topSubjects: [{ name: "Poetry", count: 2 }],
+    first: { title: "Short" },
+    last: { title: "Long" },
+  });
+  expect(review.lending).toMatchObject({
+    lent: 2,
+    borrowed: 0,
+    friends: 1,
+    mostLent: { name: "Long", count: 2 },
+    topBorrower: { name: "Ana Reader", count: 2 },
+  });
 });
