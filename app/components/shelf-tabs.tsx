@@ -8,7 +8,8 @@ import Tabs from "./tabs";
 
 // Your lists of books, side by side at the top of each: the books you
 // have, the ones you'd like to, the ones you read somewhere else, and the
-// ones that have passed between you and your friends. Across from them, the link to show your shelf off.
+// ones that have passed between you and your friends, and the numbers
+// on all of it. Across from them, the link to show your shelf off.
 export const addButton =
   "inline-flex h-8 items-center gap-1.5 rounded-md border border-stone-200 dark:border-stone-700 px-3 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors";
 
@@ -64,6 +65,7 @@ export default function ShelfTabs({
           count: counts.history,
           also: ["/read-elsewhere"],
         },
+        { to: "/stats", label: "Stats" },
       ]}
     >
       {/* Phones have no room beside the tabs; the library's filter row

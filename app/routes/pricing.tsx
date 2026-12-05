@@ -54,6 +54,7 @@ const FREE_FEATURES = [
 
 const PLUS_FEATURES = [
   "Unlimited books",
+  "Stats on your shelf and your lending",
   "Everything in Free",
   "One subscription covers everyone on a shared shelf",
   "Your price stays the same for as long as you're subscribed",
@@ -74,7 +75,7 @@ const questions: { q: string; a: React.ReactNode }[] = [
         with), with as many friends as you like. Lending with due dates,
         groups, the classroom check-out desk, the want-to-read list and
         importing from Goodreads are all free. Stacks Plus removes the book
-        limit for ${PLUS_PRICES.monthly} a month or ${PLUS_PRICES.yearly} a
+        limit and adds stats on your shelf and your lending, for ${PLUS_PRICES.monthly} a month or ${PLUS_PRICES.yearly} a
         year ({YEARLY_SAVING}% off), and one subscription covers everyone on
         a shared shelf. There are no ads and no trial that runs out, and the
         price you sign up at is the price you keep.
