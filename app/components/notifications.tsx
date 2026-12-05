@@ -40,8 +40,14 @@ export default function Notifications() {
             beside it: 18px, at their 1.5 */}
         <BellIcon
           size={24}
-          className="[stroke-width:1.75] md:size-[18px] md:[stroke-width:1.5]"
+          className={`[stroke-width:1.75] md:size-[18px] md:[stroke-width:1.5] ${here ? "md:hidden" : ""}`}
+          filled={here}
         />
+        {/* Solid only on phones, as the other phone tabs; the wider
+            screens' links stay as lines */}
+        {here ? (
+          <BellIcon size={18} className="hidden md:block [stroke-width:1.5]" />
+        ) : null}
         {notificationCount > 0 ? (
           <span
             aria-hidden="true"

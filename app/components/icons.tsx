@@ -1,6 +1,8 @@
 // Lightweight SVG icons to replace MUI icons
 // Each icon is ~200 bytes vs MUI's ~20KB per icon
 
+import { useId } from "react";
+
 interface IconProps {
   className?: string;
   size?: number;
@@ -25,7 +27,18 @@ export function StacksLogo({
   );
 }
 
-export function SearchIcon({ className = "", size = 24 }: IconProps) {
+// `filled`, here and on Home, Borrow and the bell, is the solid version a
+// phone tab shows for the page you're on. Line weights inside the solid
+// ones are set on their parts, so a class's stroke-width can't thin them
+export function SearchIcon({ className = "", size = 24, filled = false }: IconProps & { filled?: boolean }) {
+  if (filled) {
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7.25" strokeWidth="3"/>
+        <path d="m21 21-4.6-4.6" strokeWidth="3"/>
+      </svg>
+    );
+  }
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="11" cy="11" r="8"/>
@@ -43,7 +56,15 @@ export function UserIcon({ className = "", size = 24 }: IconProps) {
   );
 }
 
-export function BellIcon({ className = "", size = 24 }: IconProps) {
+export function BellIcon({ className = "", size = 24, filled = false }: IconProps & { filled?: boolean }) {
+  if (filled) {
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" fill="currentColor" strokeWidth="1.75"/>
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" strokeWidth="2"/>
+      </svg>
+    );
+  }
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
@@ -131,7 +152,15 @@ export function LogoutIcon({ className = "", size = 24 }: IconProps) {
 }
 
 // A house: home, on the phone header's tab bar. Lucide's house
-export function HomeIcon({ className = "", size = 24 }: IconProps) {
+export function HomeIcon({ className = "", size = 24, filled = false }: IconProps & { filled?: boolean }) {
+  if (filled) {
+    // One shape, with the door left open
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-4.5v-6.5a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1V21H5a2 2 0 0 1-2-2z"/>
+      </svg>
+    );
+  }
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
@@ -143,7 +172,26 @@ export function HomeIcon({ className = "", size = 24 }: IconProps) {
 // A book with an arrow coming down into it: getting one, for Borrow. A
 // shelf of books said "library" rather than what the page is for. Lucide's
 // book-down, like Feed's newspaper and the others here
-export function BorrowIcon({ className = "", size = 24 }: IconProps) {
+export function BorrowIcon({ className = "", size = 24, filled = false }: IconProps & { filled?: boolean }) {
+  const mask = useId();
+  if (filled) {
+    // The outline's book as one solid shape, so its edge runs unbroken
+    // round the spine and the curl of pages, with the page strip and the
+    // arrow cut out of it (see-through, so it works on any background)
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+        <mask id={mask}>
+          <rect width="24" height="24" fill="white"/>
+          <g fill="none" stroke="black">
+            <path d="M12 6.5v6m-3-3 3 3 3-3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M6.5 19.5H19.125" strokeWidth="3.25"/>
+          </g>
+          <circle cx="6.5" cy="19.5" r="1.625" fill="black"/>
+        </mask>
+        <path mask={`url(#${mask})`} fill="currentColor" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" d="M6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>
+      </svg>
+    );
+  }
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 13V7"/>

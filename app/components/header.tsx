@@ -132,7 +132,7 @@ export default function Header() {
                   : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
               }`}
             >
-              <HomeIcon size={24} className={phoneTabIcon} />
+              <HomeIcon size={24} className={phoneTabIcon} filled={pathname === "/"} />
               <span aria-hidden="true" className={phoneTabLabel}>Home</span>
             </Link>
           ) : null}
@@ -149,7 +149,7 @@ export default function Header() {
                   : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
               }`}
             >
-              <BorrowIcon size={24} className={phoneTabIcon} />
+              <BorrowIcon size={24} className={phoneTabIcon} filled={pathname === "/friends/books"} />
               <span aria-hidden="true" className={phoneTabLabel}>Borrow</span>
             </Link>
           ) : null}
