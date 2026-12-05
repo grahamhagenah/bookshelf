@@ -1132,17 +1132,21 @@ export default function Activity() {
                 </h3>
                 <ul className="divide-y divide-stone-100 dark:divide-stone-800 rounded-xl border border-stone-200 dark:border-stone-800">
                   {group.items.map((notification) => (
+                    // On phones the date goes under the line, as on the
+                    // cards above, so the words get the whole width
                     <li
                       key={notification.id}
-                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-stone-500 dark:text-stone-400"
+                      className="flex items-start gap-3 px-4 py-2.5 text-sm text-stone-500 dark:text-stone-400 sm:items-center"
                     >
                       <ActivityIcon type={notification.type} size="sm" />
-                      <span className="min-w-0 flex-1">
-                        {getHistoryText(notification, data.friendIds)}
-                      </span>
-                      <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">
-                        {when(notification.createdAt, true)}
-                      </span>
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                        <span className="min-w-0 flex-1 leading-snug">
+                          {getHistoryText(notification, data.friendIds)}
+                        </span>
+                        <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">
+                          {when(notification.createdAt, true)}
+                        </span>
+                      </div>
                     </li>
                   ))}
                 </ul>
