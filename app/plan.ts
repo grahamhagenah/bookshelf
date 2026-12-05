@@ -11,7 +11,15 @@ export const freeBookLimit = (shared: boolean) =>
 // the limit
 export const NEAR_LIMIT_SHARE = 0.7;
 
-export const PLUS_PRICES = { monthly: 3, yearly: 24 };
+// Changing these changes what checkout charges from then on (see
+// priceFor in billing.server.ts); anyone already subscribed keeps the price
+// they signed up at
+export const PLUS_PRICES = { monthly: 4, yearly: 36 };
+
+// What paying for a year saves on twelve months, as a whole percent
+export const YEARLY_SAVING = Math.round(
+  (1 - PLUS_PRICES.yearly / (PLUS_PRICES.monthly * 12)) * 100,
+);
 
 // What someone sees when they reach a limit
 export const LIMIT_MESSAGES = {

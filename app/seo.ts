@@ -1,5 +1,7 @@
 import type { MetaDescriptor } from "react-router";
 
+import { PLUS_PRICES } from "~/plan";
+
 export const SITE_URL = "https://bookstacks.app";
 // Where the site used to live, and its www twins: sent on to SITE_URL
 export const OLD_HOSTS = [
@@ -143,7 +145,7 @@ export const ABOUT_STACKS = {
         {
           "@type": "Offer",
           name: "Stacks Plus",
-          price: "3",
+          price: String(PLUS_PRICES.monthly),
           priceCurrency: "USD",
           url: `${SITE_URL}/pricing`,
         },
