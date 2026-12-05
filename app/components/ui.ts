@@ -22,7 +22,8 @@ export const sectionHeading = "text-lg font-semibold text-stone-900 dark:text-st
 
 // The page you're on, in the header: a green bar under it on the
 // header's bottom edge, as tabs mark theirs, with its icon and words in the
-// usual dark. The same on phones, where the icons stand alone
+// usual dark. The same on phones, where the icons stand alone and the
+// one for the page you're on turns solid (each icon's `filled`)
 export const hereIcon =
   "relative text-stone-900 dark:text-stone-100 after:absolute after:inset-x-2.5 after:-bottom-[7px] after:h-0.5 after:rounded-full after:bg-forest-600 dark:after:bg-forest-400";
 
