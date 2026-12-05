@@ -1,6 +1,7 @@
 import { data, Link, useLoaderData } from "react-router";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
+import BookCover from "~/components/book-cover";
 import Layout from "~/components/layout";
 import ShelfTabs from "~/components/shelf-tabs";
 import { primaryButton, sectionHeading } from "~/components/ui";
@@ -311,18 +312,58 @@ function AuthorsRead({ reading }: { reading: ReadingStats }) {
   );
 }
 
-// The way to the year in review, at the top of the page
-function ReviewLink({ year }: { year: number }) {
+// The way to the year in review, at the top of the page: dark, with the
+// year large and the latest covers fanned beside it, so it reads as the
+// thing to open. Free accounts get it too, without numbers, and find
+// Plus behind it.
+function ReviewLink({ year, reading }: { year: number; reading: ReadingStats | null }) {
+  const covers = reading?.recent ?? [];
   return (
     <Link
       to={`/stats/${year}`}
-      className="flex items-center justify-between gap-4 rounded-xl border border-stone-200 dark:border-stone-800 px-5 py-4 hover:border-stone-400 dark:hover:border-stone-500 transition-colors"
+      className="group relative flex items-center justify-between gap-6 overflow-hidden rounded-2xl bg-stone-900 px-6 py-7 text-white shadow-sm transition-shadow hover:shadow-md sm:px-8 dark:bg-stone-800"
     >
-      <span>
-        <span className="block font-semibold text-stone-900 dark:text-stone-100">Your {year} in books</span>
-        <span className={muted}>What you read, added and lent this year, with a card to share</span>
-      </span>
-      <span aria-hidden="true" className="text-stone-400">→</span>
+      <div className="relative min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-400">Year in review</p>
+        <p className="mt-2 font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+          Your {year} in books
+        </p>
+        <p className="mt-2 max-w-md text-stone-300">
+          {reading && reading.readThisYear
+            ? `${plural(reading.readThisYear, "book")} and ${plural(reading.pagesThisYear, "page")} so far. See the whole year, and get a picture of it to share.`
+            : "What you read, lent and added this year, and a picture of it to share."}
+        </p>
+        <span className="mt-5 inline-flex items-center gap-2 rounded-md bg-forest-600 px-4 py-2 text-sm font-medium text-white transition-colors group-hover:bg-forest-700 dark:bg-forest-600">
+          See your year
+          <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+        </span>
+      </div>
+      {covers.length ? (
+        // A small fan of the latest covers, the newest on top
+        <div aria-hidden="true" className="relative mr-2 hidden h-40 w-44 flex-shrink-0 sm:block">
+          {covers
+            .slice()
+            .reverse()
+            .map((book, index, all) => {
+              const fromTop = all.length - 1 - index;
+              return (
+                <span
+                  key={book.key}
+                  className="absolute top-1/2 w-24"
+                  style={{ right: `${fromTop * 22}px`, rotate: `${fromTop * -5 + 4}deg`, translate: "0 -50%" }}
+                >
+                  <BookCover
+                    cover={book.cover}
+                    title={book.title}
+                    author={book.author}
+                    compact
+                    className="block aspect-[2/3] w-full rounded shadow-lg ring-1 ring-black/20"
+                  />
+                </span>
+              );
+            })}
+        </div>
+      ) : null}
     </Link>
   );
 }
@@ -404,6 +445,7 @@ export default function Stats() {
     <Layout title="Stats">
       <section className="space-y-8">
         <ShelfTabs counts={counts} />
+        <ReviewLink year={full?.reading.year ?? new Date().getUTCFullYear()} reading={full?.reading ?? null} />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <Tile label="Books" value={number(headline.books)} />
           <Tile label="Pages" value={number(headline.pages)} />
@@ -412,7 +454,6 @@ export default function Stats() {
         </div>
         {plus && full ? (
           <>
-            <ReviewLink year={full.reading.year} />
             <ReadingSection reading={full.reading} />
             <ShelfSection shelf={full.shelf} />
             <LendingSection lending={full.lending} />

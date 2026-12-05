@@ -338,6 +338,13 @@ export async function getReadingStats(userId: User["id"], now = new Date()) {
     readThisYear: thisYear.length,
     pagesThisYear: sumPages(thisYear),
     readAllTime: readings.length,
+    // The latest few read this year, newest first, for the way into the
+    // year in review
+    recent: thisYear
+      .filter((reading) => reading.cover)
+      .slice(-4)
+      .reverse()
+      .map((reading) => ({ key: reading.key, title: reading.title, author: reading.author, cover: reading.cover })),
     // Jan to Dec of this year
     byMonth: Array.from({ length: 12 }, (_, month) => ({
       month: `${year}-${String(month + 1).padStart(2, "0")}`,
