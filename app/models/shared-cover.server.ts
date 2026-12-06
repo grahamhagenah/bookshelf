@@ -31,7 +31,9 @@ export async function sharedCoverFor({ isbn, openLibraryKey }: BookKeys) {
     ...(isWorkKey(openLibraryKey) ? [openLibraryKey] : []),
   ];
   if (!keys.length) return null;
-  const found = await prisma.sharedCover.findMany({ where: { key: { in: keys } } });
+  const found = await prisma.sharedCover.findMany({
+    where: { key: { in: keys } },
+  });
   for (const key of keys) {
     const shared = found.find((row) => row.key === key);
     if (shared) return shared.cover;
@@ -43,7 +45,9 @@ export async function sharedCoverFor({ isbn, openLibraryKey }: BookKeys) {
 export async function sharedCoversForWorks(keys: (string | undefined)[]) {
   const works = keys.filter(isWorkKey);
   if (!works.length) return {};
-  const found = await prisma.sharedCover.findMany({ where: { key: { in: works } } });
+  const found = await prisma.sharedCover.findMany({
+    where: { key: { in: works } },
+  });
   return Object.fromEntries(found.map((row) => [row.key, row.cover]));
 }
 
@@ -72,13 +76,101 @@ export async function shareCover(
       where: { id: bookId },
       select: { isbn: true, openLibraryKey: true },
     }),
-    prisma.user.findUnique({ where: { id: userId }, select: { demoGroup: true } }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { demoGroup: true },
+    }),
   ]);
   if (!book || !user || user.demoGroup) return;
-
   const workKey = isWorkKey(book.openLibraryKey) ? book.openLibraryKey : null;
-  const isbns = book.isbn ? isbnForms(book.isbn) : [];
-  const keys = [...(workKey ? [workKey] : []), ...isbnKeys(book.isbn)];
+  await spreadCover({
+    workKey,
+    isbn: book.isbn,
+    cover,
+    userId,
+    exceptBookId: bookId,
+  });
+}
+
+// A cover for the whole work, set from the dashboard's catalog: it shows
+// in search, on the book's page, for anyone who adds it, and on every copy
+// whose owner hasn't picked their own (unless their edition has one)
+export async function shareWorkCover(
+  workKey: string,
+  cover: string,
+  userId: string,
+) {
+  if (!isWorkKey(workKey) || !cover) return;
+  await spreadCover({ workKey, isbn: null, cover, userId });
+}
+
+// The work's linked cover, if it has one
+export async function workCover(workKey: string) {
+  if (!isWorkKey(workKey)) return null;
+  return (
+    (await prisma.sharedCover.findUnique({ where: { key: workKey } }))?.cover ??
+    null
+  );
+}
+
+// Takes a work's shared cover away; copies and wishes that had it go
+// back to the given cover (Open Library's), or their edition's shared one
+export async function removeWorkCover(workKey: string, fallback: string) {
+  const removed = await workCover(workKey);
+  if (!removed) return;
+  await prisma.sharedCover.delete({ where: { key: workKey } });
+  const had = { openLibraryKey: workKey, cover: removed };
+  const [copies, wishes] = await Promise.all([
+    prisma.book.findMany({
+      where: { ...had, coverPicked: false },
+      select: { id: true, isbn: true, openLibraryKey: true },
+    }),
+    prisma.wantToRead.findMany({
+      where: had,
+      select: { id: true, isbn: true, openLibraryKey: true },
+    }),
+  ]);
+  const restore = async (
+    rows: { id: string; isbn: string | null; openLibraryKey: string | null }[],
+    update: (ids: string[], cover: string) => Promise<unknown>,
+  ) => {
+    const groups = new Map<string, string[]>();
+    for (const row of rows) {
+      const best = (await sharedCoverFor(row)) ?? fallback;
+      groups.set(best, [...(groups.get(best) ?? []), row.id]);
+    }
+    for (const [best, ids] of groups) await update(ids, best);
+  };
+  await restore(copies, (ids, cover) =>
+    prisma.book.updateMany({ where: { id: { in: ids } }, data: { cover } }),
+  );
+  await restore(wishes, (ids, cover) =>
+    prisma.wantToRead.updateMany({
+      where: { id: { in: ids } },
+      data: { cover },
+    }),
+  );
+  await prisma.workNote.updateMany({
+    where: { workKey, cover: removed },
+    data: { cover: fallback },
+  });
+}
+
+async function spreadCover({
+  workKey,
+  isbn,
+  cover,
+  userId,
+  exceptBookId,
+}: {
+  workKey: string | null;
+  isbn: string | null;
+  cover: string;
+  userId: string;
+  exceptBookId?: string;
+}) {
+  const isbns = isbn ? isbnForms(isbn) : [];
+  const keys = [...(workKey ? [workKey] : []), ...isbnKeys(isbn)];
   if (!keys.length) return;
 
   await prisma.$transaction(
@@ -99,7 +191,11 @@ export async function shareCover(
   ];
   const [copies, wishes] = await Promise.all([
     prisma.book.findMany({
-      where: { id: { not: bookId }, coverPicked: false, OR: sameBook },
+      where: {
+        ...(exceptBookId ? { id: { not: exceptBookId } } : {}),
+        coverPicked: false,
+        OR: sameBook,
+      },
       select: { id: true, isbn: true, openLibraryKey: true },
     }),
     prisma.wantToRead.findMany({
@@ -108,10 +204,16 @@ export async function shareCover(
     }),
   ]);
   for (const [best, ids] of await groupByBestCover(copies)) {
-    await prisma.book.updateMany({ where: { id: { in: ids } }, data: { cover: best } });
+    await prisma.book.updateMany({
+      where: { id: { in: ids } },
+      data: { cover: best },
+    });
   }
   for (const [best, ids] of await groupByBestCover(wishes)) {
-    await prisma.wantToRead.updateMany({ where: { id: { in: ids } }, data: { cover: best } });
+    await prisma.wantToRead.updateMany({
+      where: { id: { in: ids } },
+      data: { cover: best },
+    });
   }
   if (workKey) {
     await prisma.workNote.updateMany({ where: { workKey }, data: { cover } });

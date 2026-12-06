@@ -12,7 +12,6 @@ export const CATALOG_PAGE_SIZE = 50;
 
 const POPULAR_EDITIONS = 20;
 
-
 // The works someone has a copy of
 async function shelvedKeys() {
   const rows = await prisma.book.findMany({
@@ -37,38 +36,69 @@ export async function listCatalog({
   const where: Prisma.CatalogBookWhereInput = {
     AND: [
       ...words.map((word) => ({
-        OR: [{ title: { contains: word } }, { author: { contains: word } }, { key: { contains: word } }],
+        OR: [
+          { title: { contains: word } },
+          { author: { contains: word } },
+          { key: { contains: word } },
+        ],
       })),
       filter === "hidden" ? { hidden: true } : { hidden: false },
       filter === "shelves" ? { key: { in: shelved } } : {},
       filter === "popular" ? { editions: { gte: POPULAR_EDITIONS } } : {},
-      filter === "no-cover" ? { OR: [{ coverId: null }, { coverId: { lte: 0 } }] } : {},
-      filter === "no-subjects" ? { OR: [{ subjects: null }, { subjects: "" }] } : {},
+      filter === "no-cover"
+        ? { OR: [{ coverId: null }, { coverId: { lte: 0 } }] }
+        : {},
+      filter === "no-subjects"
+        ? { OR: [{ subjects: null }, { subjects: "" }] }
+        : {},
       filter === "edited" ? { editedAt: { not: null } } : {},
     ],
   };
-  const [rows, matching, total, hidden, edited, onShelves, unmatched] = await Promise.all([
-    prisma.catalogBook.findMany({
-      where,
-      orderBy: [{ editions: { sort: "desc", nulls: "last" } }, { title: "asc" }],
-      skip: (page - 1) * CATALOG_PAGE_SIZE,
-      take: CATALOG_PAGE_SIZE,
-    }),
-    prisma.catalogBook.count({ where }),
-    prisma.catalogBook.count(),
-    prisma.catalogBook.count({ where: { hidden: true } }),
-    prisma.catalogBook.count({ where: { editedAt: { not: null } } }),
-    prisma.catalogBook.count({ where: { key: { in: shelved } } }),
-    // Copies on shelves Open Library couldn't place: no work to go by
-    prisma.book.count({ where: { OR: [{ openLibraryKey: null }, { openLibraryKey: { not: { startsWith: "/works/" } } }] } }),
-  ]);
+  const [rows, matching, total, hidden, edited, onShelves, unmatched] =
+    await Promise.all([
+      prisma.catalogBook.findMany({
+        where,
+        orderBy: [
+          { editions: { sort: "desc", nulls: "last" } },
+          { title: "asc" },
+        ],
+        skip: (page - 1) * CATALOG_PAGE_SIZE,
+        take: CATALOG_PAGE_SIZE,
+      }),
+      prisma.catalogBook.count({ where }),
+      prisma.catalogBook.count(),
+      prisma.catalogBook.count({ where: { hidden: true } }),
+      prisma.catalogBook.count({ where: { editedAt: { not: null } } }),
+      prisma.catalogBook.count({ where: { key: { in: shelved } } }),
+      // Copies on shelves Open Library couldn't place: no work to go by
+      prisma.book.count({
+        where: {
+          OR: [
+            { openLibraryKey: null },
+            { openLibraryKey: { not: { startsWith: "/works/" } } },
+          ],
+        },
+      }),
+    ]);
   const keys = rows.map((row) => row.key);
   const [copies, wants] = await Promise.all([
-    prisma.book.groupBy({ by: ["openLibraryKey"], where: { openLibraryKey: { in: keys } }, _count: true }),
-    prisma.wantToRead.groupBy({ by: ["openLibraryKey"], where: { openLibraryKey: { in: keys } }, _count: true }),
+    prisma.book.groupBy({
+      by: ["openLibraryKey"],
+      where: { openLibraryKey: { in: keys } },
+      _count: true,
+    }),
+    prisma.wantToRead.groupBy({
+      by: ["openLibraryKey"],
+      where: { openLibraryKey: { in: keys } },
+      _count: true,
+    }),
   ]);
-  const copyCount = new Map(copies.map((row) => [row.openLibraryKey, row._count]));
-  const wantCount = new Map(wants.map((row) => [row.openLibraryKey, row._count]));
+  const copyCount = new Map(
+    copies.map((row) => [row.openLibraryKey, row._count]),
+  );
+  const wantCount = new Map(
+    wants.map((row) => [row.openLibraryKey, row._count]),
+  );
   return {
     books: await Promise.all(
       rows.map(async (row) => ({
@@ -83,7 +113,9 @@ export async function listCatalog({
         hidden: row.hidden,
         copies: copyCount.get(row.key) ?? 0,
         wants: wantCount.get(row.key) ?? 0,
-        coverKept: row.coverId ? await hasCover(`b/id/${row.coverId}-M.jpg`) : false,
+        coverKept: row.coverId
+          ? await hasCover(`b/id/${row.coverId}-M.jpg`)
+          : false,
       })),
     ),
     matching,
@@ -124,7 +156,11 @@ export async function getCatalogBook(key: string) {
     ? await Promise.all(
         (["M", "L"] as const).map(async (size) => {
           const path = `b/id/${book.coverId}-${size}.jpg`;
-          return { size, kept: await hasCover(path), backedUp: coverBackedUp(path) };
+          return {
+            size,
+            kept: await hasCover(path),
+            backedUp: coverBackedUp(path),
+          };
         }),
       )
     : [];
@@ -142,7 +178,8 @@ export async function getCatalogBook(key: string) {
   };
 }
 
-const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
+const text = (value: FormDataEntryValue | null) =>
+  typeof value === "string" ? value.trim() : "";
 const whole = (value: FormDataEntryValue | null) => {
   const number = Number(text(value));
   return text(value) && Number.isInteger(number) && number > 0 ? number : null;
@@ -170,7 +207,21 @@ export async function fixCatalogBook(key: string, form: FormData) {
 
 // Picks one of Open Library's covers for the work, as a hand fix
 export async function pickCatalogCover(key: string, coverId: number) {
-  await prisma.catalogBook.update({ where: { key }, data: { coverId, editedAt: new Date() } });
+  await prisma.catalogBook.update({
+    where: { key },
+    data: { coverId, editedAt: new Date() },
+  });
+}
+
+// Open Library's cover for the work as books keep it, or none
+export async function openLibraryCoverFor(key: string) {
+  const book = await prisma.catalogBook.findUnique({
+    where: { key },
+    select: { coverId: true },
+  });
+  return book?.coverId
+    ? `https://covers.openlibrary.org/b/id/${book.coverId}-L.jpg`
+    : "";
 }
 
 // Lets Open Library's searches update the book again
@@ -186,7 +237,10 @@ export async function hideCatalogBook(key: string, hidden: boolean) {
 // the background; how many it's looking up
 export async function refillCopies(key: string) {
   const copies = await prisma.book.findMany({
-    where: { openLibraryKey: key, OR: [{ body: "" }, { subjects: null }, { subjects: "" }] },
+    where: {
+      openLibraryKey: key,
+      OR: [{ body: "" }, { subjects: null }, { subjects: "" }],
+    },
     select: { id: true },
     take: 100,
   });
