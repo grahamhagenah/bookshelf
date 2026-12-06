@@ -1,5 +1,7 @@
 import { NavLink, useLocation } from "react-router";
 
+import { useCurrentTabInView } from "./use-current-tab-in-view";
+
 // A row of tabs over a rule, with room across from them for the page's own
 // actions: My shelf's lists, the Friends page's views. Words only: the
 // header's links carry the icons.
@@ -34,12 +36,14 @@ export default function Tabs({
   children?: React.ReactNode;
 }) {
   const { pathname } = useLocation();
+  const row = useCurrentTabInView<HTMLElement>(pathname);
   return (
     <div className="mb-6 flex items-start gap-3 border-b border-stone-200 dark:border-stone-800">
       <nav
+        ref={row}
         aria-label={label}
         // Down over the rule, so the current tab's underline covers it
-        className="-mb-px flex min-w-0 flex-1 gap-5 sm:gap-6 overflow-x-auto [scrollbar-width:none]"
+        className="-mb-px flex min-w-0 flex-1 gap-5 sm:gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
       >
         {tabs.map((tab) => (
           <NavLink
