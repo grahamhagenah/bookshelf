@@ -3,7 +3,11 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { DashboardTabs } from "~/components/dashboard-tabs";
 import Layout from "~/components/layout";
-import ProjectionChart, { formatCount, monthYear } from "~/components/projection-chart";
+import ProjectionChart, {
+  formatCount,
+  monthYear,
+} from "~/components/projection-chart";
+import { getTabCounts } from "~/models/admin.server";
 import { getProjections } from "~/models/projections.server";
 import { isUserAdmin } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
@@ -15,7 +19,8 @@ import { requireUserId } from "~/session.server";
 // Where Stacks is heading if the last few weeks' pace keeps up: people,
 // paying subscribers, books and loans, each carried on two ways
 
-export const meta: MetaFunction = () => seo({ title: "Trends · Admin", noindex: true });
+export const meta: MetaFunction = () =>
+  seo({ title: "Trends · Admin", noindex: true });
 
 export const handle = {
   breadcrumb: () => <span>Admin Dashboard</span>,
@@ -23,11 +28,18 @@ export const handle = {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
-  if (!(await isUserAdmin(userId))) throw new Response("Forbidden", { status: 403 });
+  if (!(await isUserAdmin(userId)))
+    throw new Response("Forbidden", { status: 403 });
   const params = pageUrl(request).searchParams;
-  const horizon = HORIZONS.find((value) => String(value) === params.get("months")) ?? 12;
-  const window = WINDOWS.find((value) => String(value) === params.get("pace")) ?? 8;
-  return getProjections({ horizon, window });
+  const horizon =
+    HORIZONS.find((value) => String(value) === params.get("months")) ?? 12;
+  const window =
+    WINDOWS.find((value) => String(value) === params.get("pace")) ?? 8;
+  const [projections, tabCounts] = await Promise.all([
+    getProjections({ horizon, window }),
+    getTabCounts(),
+  ]);
+  return { ...projections, tabCounts };
 };
 
 const muted = "text-stone-500 dark:text-stone-400";
@@ -45,9 +57,18 @@ const METRICS = {
   loans: { title: "Loans", noun: ["loan", "loans"] },
 } as const satisfies Record<string, { title: string; noun: [string, string] }>;
 
-const horizonLabel = (months: number) => (months < 12 ? `${months} months` : months === 12 ? "1 year" : `${months / 12} years`);
+const horizonLabel = (months: number) =>
+  months < 12
+    ? `${months} months`
+    : months === 12
+      ? "1 year"
+      : `${months / 12} years`;
 const money = (cents: number) =>
-  (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  (cents / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  });
 
 // "Mar 2027", from weeks ahead of now; "not within 3 years" without one
 function when(now: number, weeks: number | null) {
@@ -58,12 +79,20 @@ function when(now: number, weeks: number | null) {
 
 function pace(perWeek: number, trend: number, noun: readonly [string, string]) {
   // A tenth only matters for small numbers
-  const rounded = Math.abs(perWeek) >= 10 ? Math.round(perWeek) : Math.round(perWeek * 10) / 10;
+  const rounded =
+    Math.abs(perWeek) >= 10
+      ? Math.round(perWeek)
+      : Math.round(perWeek * 10) / 10;
   if (rounded === 0) return "No change lately";
   const count = Math.abs(rounded);
   const sign = rounded > 0 ? "+" : "−";
   // Whether the weekly number has been going up or down across the weeks
-  const direction = rounded > 0 && trend > 0.01 ? ", picking up" : rounded > 0 && trend < -0.01 ? ", slowing" : "";
+  const direction =
+    rounded > 0 && trend > 0.01
+      ? ", picking up"
+      : rounded > 0 && trend < -0.01
+        ? ", slowing"
+        : "";
   return `${sign}${count.toLocaleString("en-US")} ${count === 1 ? noun[0] : noun[1]} a week${direction}`;
 }
 
@@ -82,27 +111,47 @@ function outlookRange(
 
 // "Mar 2027 (Jan–Aug 2027)": at the steady pace, then from picking up to
 // slowing; said once where they agree
-function milestoneWhen(now: number, milestone: { steady: number | null; slowing: number | null; rising: number | null }) {
+function milestoneWhen(
+  now: number,
+  milestone: {
+    steady: number | null;
+    slowing: number | null;
+    rising: number | null;
+  },
+) {
   const steady = when(now, milestone.steady);
   const early = when(now, milestone.rising);
-  const late = milestone.slowing === null ? "later" : when(now, milestone.slowing);
-  if (milestone.steady === null) return milestone.rising === null ? steady : `${steady} (${early} if it picks up)`;
-  return early === steady && late === steady ? steady : `${steady} (${early}–${late})`;
+  const late =
+    milestone.slowing === null ? "later" : when(now, milestone.slowing);
+  if (milestone.steady === null)
+    return milestone.rising === null
+      ? steady
+      : `${steady} (${early} if it picks up)`;
+  return early === steady && late === steady
+    ? steady
+    : `${steady} (${early}–${late})`;
 }
 
 export default function Trends() {
   const data = useLoaderData<typeof loader>();
   const { now, times, future, horizon, window, metrics } = data;
   const navigation = useNavigation();
-  const href = (months: Horizon, weeks: Window) => `?months=${months}&pace=${weeks}`;
+  const href = (months: Horizon, weeks: Window) =>
+    `?months=${months}&pace=${weeks}`;
   const paying = metrics.find((metric) => metric.key === "paying");
   const people = metrics.find((metric) => metric.key === "people");
   const monthly = (count: number) => count * data.revenuePerPaying;
 
   return (
-    <Layout title="Trends" header={<DashboardTabs current="trends" />}>
+    <Layout
+      title="Trends"
+      header={<DashboardTabs current="trends" counts={data.tabCounts} />}
+    >
       <section aria-labelledby="trends-heading">
-        <h2 id="trends-heading" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
+        <h2
+          id="trends-heading"
+          className="text-lg font-semibold text-stone-900 dark:text-stone-100"
+        >
           Trends
         </h2>
         <p className={`mt-1 text-sm ${muted}`}>
@@ -114,12 +163,19 @@ export default function Trends() {
             aria-labelledby="revenue-heading"
             className="mt-4 rounded-lg px-5 py-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800"
           >
-            <h3 id="revenue-heading" className="text-sm font-semibold text-stone-500 dark:text-stone-400">
+            <h3
+              id="revenue-heading"
+              className="text-sm font-semibold text-stone-500 dark:text-stone-400"
+            >
               Revenue
             </h3>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
-              {money((data.revenueAssumed ? monthly(paying.current) : data.mrr) * 12)}
-              <span className={`ml-1.5 text-sm font-normal ${muted}`}>a year now</span>
+              {money(
+                (data.revenueAssumed ? monthly(paying.current) : data.mrr) * 12,
+              )}
+              <span className={`ml-1.5 text-sm font-normal ${muted}`}>
+                a year now
+              </span>
             </p>
             <p className="mt-1 text-sm text-stone-700 dark:text-stone-300">
               In {horizonLabel(horizon)}:{" "}
@@ -138,15 +194,20 @@ export default function Trends() {
               {data.revenueAssumed
                 ? `Assumes ${money(data.revenuePerPaying)} a month each`
                 : `${money(data.revenuePerPaying)} a month each`}
-              {people.current ? ` · ${((paying.current / people.current) * 100).toFixed(1)}% of people pay` : ""} ·
-              before fees and tax
+              {people.current
+                ? ` · ${((paying.current / people.current) * 100).toFixed(1)}% of people pay`
+                : ""}{" "}
+              · before fees and tax
             </p>
           </section>
         ) : null}
 
         {/* The choices, in one row above the charts */}
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <nav aria-label="Look ahead" className="flex flex-wrap items-center gap-2">
+          <nav
+            aria-label="Look ahead"
+            className="flex flex-wrap items-center gap-2"
+          >
             <span className={`text-sm ${muted}`}>Ahead</span>
             {HORIZONS.map((months) => (
               <Link
@@ -160,7 +221,10 @@ export default function Trends() {
               </Link>
             ))}
           </nav>
-          <nav aria-label="Pace from" className="flex flex-wrap items-center gap-2">
+          <nav
+            aria-label="Pace from"
+            className="flex flex-wrap items-center gap-2"
+          >
             <span className={`text-sm ${muted}`}>Pace from the last</span>
             {WINDOWS.map((weeks) => (
               <Link
@@ -177,28 +241,73 @@ export default function Trends() {
         </div>
 
         {/* What the marks mean, once for every chart */}
-        <ul className={`mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs ${muted}`} aria-label="Key">
+        <ul
+          className={`mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs ${muted}`}
+          aria-label="Key"
+        >
           <li className="flex items-center gap-1.5">
-            <svg width="20" height="6" aria-hidden="true" className="text-forest-600 dark:text-forest-400">
-              <line x1="1" x2="19" y1="3" y2="3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <svg
+              width="20"
+              height="6"
+              aria-hidden="true"
+              className="text-forest-600 dark:text-forest-400"
+            >
+              <line
+                x1="1"
+                x2="19"
+                y1="3"
+                y2="3"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
             </svg>
             So far
           </li>
           <li className="flex items-center gap-1.5">
-            <svg width="20" height="6" aria-hidden="true" className="text-forest-600 dark:text-forest-400">
-              <line x1="1" x2="19" y1="3" y2="3" stroke="currentColor" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" />
+            <svg
+              width="20"
+              height="6"
+              aria-hidden="true"
+              className="text-forest-600 dark:text-forest-400"
+            >
+              <line
+                x1="1"
+                x2="19"
+                y1="3"
+                y2="3"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeDasharray="5 4"
+                strokeLinecap="round"
+              />
             </svg>
             Steady pace
           </li>
           <li className="flex items-center gap-1.5">
-            <svg width="20" height="10" aria-hidden="true" className="text-forest-600 dark:text-forest-400">
-              <rect x="1" y="1" width="18" height="8" rx="2" fill="currentColor" fillOpacity="0.14" />
+            <svg
+              width="20"
+              height="10"
+              aria-hidden="true"
+              className="text-forest-600 dark:text-forest-400"
+            >
+              <rect
+                x="1"
+                y="1"
+                width="18"
+                height="8"
+                rx="2"
+                fill="currentColor"
+                fillOpacity="0.14"
+              />
             </svg>
             Range: slowing to picking up
           </li>
         </ul>
 
-        <div className={`mt-6 grid gap-x-10 gap-y-10 sm:grid-cols-2 ${navigation.state === "loading" ? "opacity-60" : ""}`}>
+        <div
+          className={`mt-6 grid gap-x-10 gap-y-10 sm:grid-cols-2 ${navigation.state === "loading" ? "opacity-60" : ""}`}
+        >
           {metrics.map((metric) => {
             const { title, noun } = METRICS[metric.key];
             const steadyEnd = metric.steady.at(-1) ?? metric.current;
@@ -207,11 +316,15 @@ export default function Trends() {
             return (
               <figure key={metric.key} className="min-w-0">
                 <figcaption>
-                  <span className="text-sm font-semibold text-stone-500 dark:text-stone-400">{title}</span>
+                  <span className="text-sm font-semibold text-stone-500 dark:text-stone-400">
+                    {title}
+                  </span>
                   <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
                     {formatCount(metric.current)}
                   </p>
-                  <p className={`text-sm ${muted}`}>{pace(metric.perWeek, metric.trend, noun)}</p>
+                  <p className={`text-sm ${muted}`}>
+                    {pace(metric.perWeek, metric.trend, noun)}
+                  </p>
                 </figcaption>
                 <ProjectionChart
                   label={title}
@@ -225,8 +338,17 @@ export default function Trends() {
                 />
                 <p className="mt-2 text-sm text-stone-700 dark:text-stone-300">
                   In {horizonLabel(horizon)}:{" "}
-                  <span className="font-semibold tabular-nums">{formatCount(steadyEnd)}</span>
-                  <span className="tabular-nums">{outlookRange(slowingEnd, steadyEnd, risingEnd, formatCount)}</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatCount(steadyEnd)}
+                  </span>
+                  <span className="tabular-nums">
+                    {outlookRange(
+                      slowingEnd,
+                      steadyEnd,
+                      risingEnd,
+                      formatCount,
+                    )}
+                  </span>
                 </p>
                 {metric.milestones.length ? (
                   <ul className={`mt-1 space-y-0.5 text-sm ${muted}`}>
@@ -243,14 +365,17 @@ export default function Trends() {
           })}
         </div>
 
-
         <p className={`mt-6 text-sm ${muted}`}>
-          Leaves out demo sandboxes, unaccepted invites and anything deleted. Outlooks carry forward the number added
-          each week, not a percentage; slowing halves it every six months, and picking up adds at most 2% a week.
+          Leaves out demo sandboxes, unaccepted invites and anything deleted.
+          Outlooks carry forward the number added each week, not a percentage;
+          slowing halves it every six months, and picking up adds at most 2% a
+          week.
         </p>
 
         <details className="mt-6 text-sm">
-          <summary className={`cursor-pointer ${muted}`}>The numbers, month by month</summary>
+          <summary className={`cursor-pointer ${muted}`}>
+            The numbers, month by month
+          </summary>
           <NumbersTable data={data} />
         </details>
       </section>
@@ -259,14 +384,20 @@ export default function Trends() {
 }
 
 // Every chart's numbers about every four weeks, for reading without hovering
-function NumbersTable({ data }: { data: ReturnType<typeof useLoaderData<typeof loader>> }) {
+function NumbersTable({
+  data,
+}: {
+  data: ReturnType<typeof useLoaderData<typeof loader>>;
+}) {
   const { times, future, metrics } = data;
   const pastRows = times
     .map((time, index) => ({ time, index }))
     .filter(({ index }) => (times.length - 1 - index) % 4 === 0);
   const futureRows = future
     .map((time, index) => ({ time, index }))
-    .filter(({ index }) => (index + 1) % 4 === 0 || index === future.length - 1);
+    .filter(
+      ({ index }) => (index + 1) % 4 === 0 || index === future.length - 1,
+    );
   const cell = "px-2 py-1 text-right tabular-nums";
   return (
     <div className="mt-3 overflow-x-auto">
@@ -277,7 +408,11 @@ function NumbersTable({ data }: { data: ReturnType<typeof useLoaderData<typeof l
               Week of
             </th>
             {metrics.map((metric) => (
-              <th key={metric.key} scope="col" className={`${cell} font-medium`}>
+              <th
+                key={metric.key}
+                scope="col"
+                className={`${cell} font-medium`}
+              >
                 {METRICS[metric.key].title}
               </th>
             ))}
@@ -285,7 +420,10 @@ function NumbersTable({ data }: { data: ReturnType<typeof useLoaderData<typeof l
         </thead>
         <tbody>
           {pastRows.map(({ time, index }) => (
-            <tr key={time} className="border-b border-stone-100 dark:border-stone-900">
+            <tr
+              key={time}
+              className="border-b border-stone-100 dark:border-stone-900"
+            >
               <th scope="row" className="px-2 py-1 text-left font-normal">
                 {index === times.length - 1 ? "Today" : monthYear(time)}
               </th>
@@ -297,16 +435,27 @@ function NumbersTable({ data }: { data: ReturnType<typeof useLoaderData<typeof l
             </tr>
           ))}
           {futureRows.map(({ time, index }) => (
-            <tr key={time} className="border-b border-stone-100 italic dark:border-stone-900">
+            <tr
+              key={time}
+              className="border-b border-stone-100 italic dark:border-stone-900"
+            >
               <th scope="row" className="px-2 py-1 text-left font-normal">
                 {monthYear(time)} (projected)
               </th>
               {metrics.map((metric) => {
-                const low = Math.min(metric.steady[index], metric.slowing[index]);
-                const high = Math.max(metric.steady[index], metric.rising[index]);
+                const low = Math.min(
+                  metric.steady[index],
+                  metric.slowing[index],
+                );
+                const high = Math.max(
+                  metric.steady[index],
+                  metric.rising[index],
+                );
                 return (
                   <td key={metric.key} className={cell}>
-                    {Math.round(low) === Math.round(high) ? formatCount(low) : `${formatCount(low)}–${formatCount(high)}`}
+                    {Math.round(low) === Math.round(high)
+                      ? formatCount(low)
+                      : `${formatCount(low)}–${formatCount(high)}`}
                   </td>
                 );
               })}

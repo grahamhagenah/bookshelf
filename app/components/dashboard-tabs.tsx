@@ -22,7 +22,8 @@ export function DashboardTabs({
   counts,
 }: {
   current: Tab;
-  counts?: { people: number; groups: number; messages: number };
+  // From getTabCounts, on every admin page
+  counts?: { people: number; groups: number; plus: number; messages: number };
 }) {
   const count = (value: Tab) =>
     !counts
@@ -31,9 +32,11 @@ export function DashboardTabs({
         ? counts.people
         : value === "groups"
           ? counts.groups
-          : value === "messages" && counts.messages
-            ? counts.messages
-            : null;
+          : value === "plus"
+            ? counts.plus
+            : value === "messages" && counts.messages
+              ? counts.messages
+              : null;
   const row = useCurrentTabInView<HTMLElement>(current);
   return (
     <div className="mb-6 -mt-2 border-b border-stone-200 dark:border-stone-800">

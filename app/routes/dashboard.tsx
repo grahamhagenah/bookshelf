@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { data, Link, useFetcher, useLoaderData, useLocation, useRevalidator, useSearchParams } from "react-router";
-import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
+import {
+  data,
+  Link,
+  useFetcher,
+  useLoaderData,
+  useLocation,
+  useRevalidator,
+  useSearchParams,
+} from "react-router";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  MetaFunction,
+} from "react-router";
 
 import { DashboardTabs, TABS, type Tab } from "~/components/dashboard-tabs";
 import {
@@ -26,6 +38,7 @@ import {
   getGroupStats,
   getHealth,
   getLending,
+  getTabCounts,
   getNearLimit,
   getRevenue,
   setPlan,
@@ -70,7 +83,8 @@ async function emailAnnouncement(
       headline,
       message,
     });
-    if (!result.success) console.error("Announcement email not sent:", person.email, result.error);
+    if (!result.success)
+      console.error("Announcement email not sent:", person.email, result.error);
     await new Promise((resolve) => setTimeout(resolve, 600));
   }
 }
@@ -91,27 +105,44 @@ async function requireAdmin(request: Request) {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireAdmin(request);
-  const [health, revenue, nearLimit, funnel, feedback, lending, users, quality, emailChoices, groups, groupList, server] =
-    await Promise.all([
-      getHealth(),
-      getRevenue(),
-      getNearLimit(),
-      getFunnel(),
-      getFeedback(),
-      getLending(),
-      getAdminUsers(),
-      Promise.all([getDataQuality(), getCoverStatus()]).then(([quality, covers]) => ({
+  const [
+    health,
+    revenue,
+    nearLimit,
+    funnel,
+    feedback,
+    lending,
+    users,
+    quality,
+    emailChoices,
+    groups,
+    groupList,
+    server,
+    tabCounts,
+  ] = await Promise.all([
+    getHealth(),
+    getRevenue(),
+    getNearLimit(),
+    getFunnel(),
+    getFeedback(),
+    getLending(),
+    getAdminUsers(),
+    Promise.all([getDataQuality(), getCoverStatus()]).then(
+      ([quality, covers]) => ({
         ...quality,
         refill: getRefillStatus(),
         covers,
-      })),
-      getAdminEmailChoices(userId),
-      getGroupStats(),
-      getAdminGroups(),
-      getServerStats(),
-    ]);
+      }),
+    ),
+    getAdminEmailChoices(userId),
+    getGroupStats(),
+    getAdminGroups(),
+    getServerStats(),
+    getTabCounts(),
+  ]);
   return data({
     userId,
+    tabCounts,
     emailChoices,
     health,
     revenue,
@@ -152,7 +183,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const headline = String(form.get("headline") ?? "").trim();
     if (headline.length > HEADLINE_MAX) {
       return data(
-        { announceError: `Keep the headline under ${HEADLINE_MAX} characters.` },
+        {
+          announceError: `Keep the headline under ${HEADLINE_MAX} characters.`,
+        },
         { status: 400 },
       );
     }
@@ -169,7 +202,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     // In Activity the headline leads the message on one line; the email
     // sets it as a title
-    const sentTo = await createAnnouncement(userId, headline ? `${headline}: ${message}` : message);
+    const sentTo = await createAnnouncement(
+      userId,
+      headline ? `${headline}: ${message}` : message,
+    );
     const recipients = await getAnnouncementRecipients();
     // The emails go out one at a time behind the response, well under
     // the email service's rate limit, so the dashboard answers at once
@@ -184,7 +220,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await setAdminEmailChoices(userId, {
       signups: isSignupEmailChoice(signups) ? signups : undefined,
       feedback:
-        feedbackEmails === "on" ? true : feedbackEmails === "off" ? false : undefined,
+        feedbackEmails === "on"
+          ? true
+          : feedbackEmails === "off"
+            ? false
+            : undefined,
     });
     return data({ ok: true });
   }
@@ -355,14 +395,18 @@ function Stat({
             <Icon size={16} />
           </span>
         ) : null}
-        <span className={`min-w-0 break-words ${Icon ? "flex min-h-7 items-center" : ""}`}>
+        <span
+          className={`min-w-0 break-words ${Icon ? "flex min-h-7 items-center" : ""}`}
+        >
           {label}
         </span>
       </dt>
       <dd className="mt-2 text-2xl font-semibold leading-tight tabular-nums text-stone-900 dark:text-stone-50">
         {typeof value === "number" ? value.toLocaleString() : value}
       </dd>
-      <dd className={`mt-0.5 min-h-5 truncate text-sm ${note ? noteClass : ""}`}>
+      <dd
+        className={`mt-0.5 min-h-5 truncate text-sm ${note ? noteClass : ""}`}
+      >
         {note ?? ""}
       </dd>
     </div>
@@ -457,7 +501,13 @@ function DollarIcon({ size = 24 }: { size?: number }) {
 }
 
 // Who pays for Stacks Plus and what it comes to; gifts are Plus without pay
-function Plus({ revenue, nearLimit }: { revenue: Data["revenue"]; nearLimit: Data["nearLimit"] }) {
+function Plus({
+  revenue,
+  nearLimit,
+}: {
+  revenue: Data["revenue"];
+  nearLimit: Data["nearLimit"];
+}) {
   const split = [
     revenue.monthly ? `${revenue.monthly} monthly` : null,
     revenue.yearly ? `${revenue.yearly} yearly` : null,
@@ -559,16 +609,23 @@ function Plus({ revenue, nearLimit }: { revenue: Data["revenue"]; nearLimit: Dat
         </span>
       </h3>
       <p className={`mt-1 text-sm ${mutedClass}`}>
-        Free shelves at {Math.round(NEAR_LIMIT_SHARE * 100)}% or more of their limit (100 books, 200 shared), fullest
-        first.
+        Free shelves at {Math.round(NEAR_LIMIT_SHARE * 100)}% or more of their
+        limit (100 books, 200 shared), fullest first.
       </p>
       {nearLimit.shelves.length ? (
         <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
           {nearLimit.shelves.map((shelf) => (
-            <li key={shelf.id} className="flex items-baseline justify-between gap-4 py-2.5">
+            <li
+              key={shelf.id}
+              className="flex items-baseline justify-between gap-4 py-2.5"
+            >
               <span className="min-w-0">
-                <span className="font-medium text-stone-900 dark:text-stone-100">{shelf.names.join(" & ")}</span>
-                <span className={`block truncate ${mutedClass}`}>{shelf.email}</span>
+                <span className="font-medium text-stone-900 dark:text-stone-100">
+                  {shelf.names.join(" & ")}
+                </span>
+                <span className={`block truncate ${mutedClass}`}>
+                  {shelf.email}
+                </span>
               </span>
               <span
                 className={`flex-shrink-0 tabular-nums ${
@@ -583,7 +640,9 @@ function Plus({ revenue, nearLimit }: { revenue: Data["revenue"]; nearLimit: Dat
           ))}
         </ul>
       ) : (
-        <p className={`mt-2 text-sm ${mutedClass}`}>No free shelf is close yet.</p>
+        <p className={`mt-2 text-sm ${mutedClass}`}>
+          No free shelf is close yet.
+        </p>
       )}
     </section>
   );
@@ -662,7 +721,8 @@ function Health({ health }: { health: Data["health"] }) {
 // at what's busy when the CPU stays near full
 const SERVER_LIMITS = { memory: 0.8, swapMb: 64, disk: 0.7, load: 90 };
 
-const megabytes = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+const megabytes = (mb: number) =>
+  mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
 
 function upFor(seconds: number) {
   const days = Math.floor(seconds / 86400);
@@ -676,8 +736,12 @@ function upFor(seconds: number) {
 // the page loads, from the server's own view of itself
 function Server({ server }: { server: Data["server"] }) {
   const memoryShare = server.memory.usedMb / Math.max(1, server.memory.totalMb);
-  const diskShare = server.disk ? server.disk.usedMb / Math.max(1, server.disk.totalMb) : 0;
-  const memoryTight = memoryShare >= SERVER_LIMITS.memory || server.swap.usedMb >= SERVER_LIMITS.swapMb;
+  const diskShare = server.disk
+    ? server.disk.usedMb / Math.max(1, server.disk.totalMb)
+    : 0;
+  const memoryTight =
+    memoryShare >= SERVER_LIMITS.memory ||
+    server.swap.usedMb >= SERVER_LIMITS.swapMb;
   const diskTight = diskShare >= SERVER_LIMITS.disk;
   const busy = server.load >= SERVER_LIMITS.load;
   return (
@@ -714,14 +778,20 @@ function Server({ server }: { server: Data["server"] }) {
           note={busy ? "Busy: worth a look" : "over the last minute"}
           noteClass={busy ? warnText : mutedClass}
         />
-        <Stat label="Up for" value={upFor(server.upSeconds)} note="since the last deploy or restart" />
+        <Stat
+          label="Up for"
+          value={upFor(server.upSeconds)}
+          note="since the last deploy or restart"
+        />
       </dl>
       <p className={`mt-3 text-sm ${mutedClass}`}>
         Right now, as of this page loading: {megabytes(server.memory.usedMb)} of{" "}
         {megabytes(server.memory.totalMb)} memory
-        {server.disk ? `, ${megabytes(server.disk.usedMb)} of ${megabytes(server.disk.totalMb)} disk` : ""}. A
-        short &ldquo;up for&rdquo; with no deploy behind it means it has been restarting. Fly&apos;s own Metrics
-        page shows these over time.
+        {server.disk
+          ? `, ${megabytes(server.disk.usedMb)} of ${megabytes(server.disk.totalMb)} disk`
+          : ""}
+        . A short &ldquo;up for&rdquo; with no deploy behind it means it has
+        been restarting. Fly&apos;s own Metrics page shows these over time.
       </p>
     </section>
   );
@@ -741,7 +811,12 @@ function Groups({ groups }: { groups: Data["groups"] }) {
           icon={GroupsIcon}
           tone="violet"
         />
-        <Stat label="People in groups" value={groups.people} icon={UserIcon} tone="sky" />
+        <Stat
+          label="People in groups"
+          value={groups.people}
+          icon={UserIcon}
+          tone="sky"
+        />
         <Stat
           label="Joined by a link"
           value={groups.joinedByLink}
@@ -749,7 +824,13 @@ function Groups({ groups }: { groups: Data["groups"] }) {
           icon={LinkIcon}
           tone="forest"
         />
-        <Stat label="Average size" value={groups.averageSize} note="people" icon={GroupIcon} tone="amber" />
+        <Stat
+          label="Average size"
+          value={groups.averageSize}
+          note="people"
+          icon={GroupIcon}
+          tone="amber"
+        />
       </dl>
     </section>
   );
@@ -758,7 +839,10 @@ function Groups({ groups }: { groups: Data["groups"] }) {
 // A day, the same wherever the page is read, so the server's page and the
 // browser's agree
 const day = (date: string | Date) =>
-  new Date(date).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+  new Date(date).toLocaleDateString("en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
 
 // Every group: what it's called, what it's for, who's in it and how they
 // got there, and whether it's reading or meeting
@@ -766,7 +850,8 @@ function GroupList({ groups }: { groups: Data["groupList"] }) {
   return (
     <section aria-labelledby="group-list">
       <h2 id="group-list" className={sectionHeading}>
-        Every group <span className={`font-normal ${mutedClass}`}>{groups.length}</span>
+        Every group{" "}
+        <span className={`font-normal ${mutedClass}`}>{groups.length}</span>
       </h2>
       {groups.length ? (
         <ul className="mt-2 divide-y divide-stone-100 dark:divide-stone-800">
@@ -776,15 +861,19 @@ function GroupList({ groups }: { groups: Data["groupList"] }) {
                 <h3 className="font-semibold text-stone-900 dark:text-stone-100">
                   {group.name}{" "}
                   <span className={`font-normal ${mutedClass}`}>
-                    · {group.members.length} {group.members.length === 1 ? "person" : "people"}
+                    · {group.members.length}{" "}
+                    {group.members.length === 1 ? "person" : "people"}
                   </span>
                 </h3>
                 <span className={mutedClass}>
-                  Started {day(group.createdAt)} · active {ago(group.lastActive)}
+                  Started {day(group.createdAt)} · active{" "}
+                  {ago(group.lastActive)}
                 </span>
               </div>
               {group.description ? (
-                <p className={`mt-1 line-clamp-2 ${mutedClass}`}>{group.description}</p>
+                <p className={`mt-1 line-clamp-2 ${mutedClass}`}>
+                  {group.description}
+                </p>
               ) : null}
               {group.pick || group.meetsAt || !group.planning ? (
                 <p className="mt-1 text-stone-700 dark:text-stone-300">
@@ -940,7 +1029,11 @@ const ANNOUNCEMENT_MAX = 500;
 const HEADLINE_MAX = 80;
 
 function Announce({ people }: { people: number }) {
-  const fetcher = useFetcher<{ announced?: number; emailed?: number; announceError?: string }>();
+  const fetcher = useFetcher<{
+    announced?: number;
+    emailed?: number;
+    announceError?: string;
+  }>();
   const [text, setText] = useState("");
   const sending = fetcher.state !== "idle";
   const sent = fetcher.state === "idle" ? fetcher.data?.announced : undefined;
@@ -955,9 +1048,9 @@ function Announce({ people }: { people: number }) {
       <p className={`mt-1 text-sm ${mutedClass}`}>
         Goes to everyone with an account ({people}{" "}
         {people === 1 ? "person" : "people"}) as a notification in their
-        Activity, from Stacks, and by email to those who&apos;ve confirmed
-        their address and kept email notifications on. Demo visitors
-        don&apos;t get it.
+        Activity, from Stacks, and by email to those who&apos;ve confirmed their
+        address and kept email notifications on. Demo visitors don&apos;t get
+        it.
       </p>
       <fetcher.Form
         method="post"
@@ -1044,7 +1137,10 @@ function EmailChoice({
   const id = `admin-email-${name}`;
   return (
     <div className="rounded-lg border border-stone-200 dark:border-stone-800 px-4 py-3">
-      <p id={id} className="text-sm font-medium text-stone-900 dark:text-stone-100">
+      <p
+        id={id}
+        className="text-sm font-medium text-stone-900 dark:text-stone-100"
+      >
         {label}
       </p>
       <p className={`text-sm ${mutedClass}`}>{hint}</p>
@@ -1068,7 +1164,10 @@ function EmailChoice({
               value={option}
               checked={current === option}
               onChange={() =>
-                fetcher.submit({ intent: "adminEmails", [name]: option }, { method: "post" })
+                fetcher.submit(
+                  { intent: "adminEmails", [name]: option },
+                  { method: "post" },
+                )
               }
               className="sr-only"
             />
@@ -1147,7 +1246,9 @@ function Feedback({ feedback }: { feedback: Data["feedback"] }) {
           {/* Dismissed feedback stays out of the way until it's wanted */}
           {dismissed.length ? (
             <details className="group mt-3">
-              <summary className={`cursor-pointer select-none text-sm ${mutedClass} hover:text-stone-900 dark:hover:text-stone-100`}>
+              <summary
+                className={`cursor-pointer select-none text-sm ${mutedClass} hover:text-stone-900 dark:hover:text-stone-100`}
+              >
                 Dismissed ({dismissed.length})
               </summary>
               <ul className="mt-2 divide-y divide-stone-100 dark:divide-stone-800 rounded-xl border border-stone-200 dark:border-stone-800">
@@ -1281,6 +1382,21 @@ function RankedList({
   );
 }
 
+// Who has a book: a name only is someone the owner lent to who isn't on Stacks
+function Borrower({
+  person,
+}: {
+  person: { firstname: string; surname: string; nameOnly: boolean } | null;
+}) {
+  if (!person) return <>someone</>;
+  return (
+    <>
+      {person.firstname} {person.surname}
+      {person.nameOnly ? " (not on Stacks)" : ""}
+    </>
+  );
+}
+
 function Lending({ lending }: { lending: Data["lending"] }) {
   return (
     <section aria-labelledby="lending">
@@ -1288,45 +1404,97 @@ function Lending({ lending }: { lending: Data["lending"] }) {
         Lending
       </h2>
       <div className="mt-4">
-        <h3 className={subheadingClass}>Overdue</h3>
-        {lending.overdue.length ? (
+        <h3 className={subheadingClass}>
+          Out on loan now{" "}
+          <span className="font-normal tabular-nums">
+            ({lending.out.length})
+          </span>
+        </h3>
+        {lending.out.length ? (
           <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
-            {lending.overdue.map((book) => {
-              const late = Math.max(
-                1,
-                Math.floor(
-                  (Date.now() - new Date(book.dueDate ?? 0).getTime()) / DAY,
-                ),
-              );
+            {lending.out.map((loan) => {
+              const late = loan.dueDate
+                ? Math.floor(
+                    (Date.now() - new Date(loan.dueDate).getTime()) / DAY,
+                  )
+                : null;
               return (
                 <li
-                  key={book.id}
+                  key={loan.id}
                   className="flex items-baseline justify-between gap-3 py-2"
                 >
                   <span className="min-w-0">
                     <Link
-                      to={bookHref(book)}
+                      to={bookHref(loan)}
                       className={`font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
                     >
-                      {book.title}
+                      {loan.title}
                     </Link>
                     <span className={mutedClass}>
                       {" "}
-                      · {book.user.firstname} lent to {book.borrower?.firstname}{" "}
-                      {book.borrower?.surname}
+                      · {loan.user.firstname} {loan.user.surname} →{" "}
+                      <Borrower person={loan.borrower} />
+                      {loan.borrowedAt
+                        ? ` · since ${shortDate(loan.borrowedAt)}`
+                        : ""}
                     </span>
                   </span>
-                  <span
-                    className={`whitespace-nowrap font-medium tabular-nums ${warnText}`}
-                  >
-                    {late}d late
-                  </span>
+                  {late !== null && late >= 1 ? (
+                    <span
+                      className={`whitespace-nowrap font-medium tabular-nums ${warnText}`}
+                    >
+                      {late}d late
+                    </span>
+                  ) : loan.dueDate ? (
+                    <span
+                      className={`whitespace-nowrap tabular-nums ${mutedClass}`}
+                    >
+                      due {shortDate(loan.dueDate)}
+                    </span>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className={`mt-2 text-sm ${mutedClass}`}>Nothing overdue.</p>
+          <p className={`mt-2 text-sm ${mutedClass}`}>Nothing out on loan.</p>
+        )}
+      </div>
+      <div className="mt-8">
+        <h3 className={subheadingClass}>Recently returned</h3>
+        {lending.returned.length ? (
+          <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
+            {lending.returned.map((loan) => (
+              <li
+                key={loan.id}
+                className="flex items-baseline justify-between gap-3 py-2"
+              >
+                <span className="min-w-0">
+                  <Link
+                    to={bookHref(loan.book)}
+                    className={`font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
+                  >
+                    {loan.book.title}
+                  </Link>
+                  <span className={mutedClass}>
+                    {" "}
+                    · {loan.book.user.firstname} {loan.book.user.surname} →{" "}
+                    <Borrower person={loan.borrower} /> ·{" "}
+                    {shortDate(loan.borrowedAt)}
+                  </span>
+                </span>
+                {loan.returnedAt ? (
+                  <span
+                    className={`whitespace-nowrap tabular-nums ${mutedClass}`}
+                  >
+                    back {shortDate(loan.returnedAt)}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={`mt-2 text-sm ${mutedClass}`}>Nothing returned yet.</p>
         )}
       </div>
       <div className="mt-8 grid gap-8 sm:grid-cols-2 sm:gap-10">
@@ -1701,9 +1869,8 @@ function IconFiles() {
         Picture icons
       </h2>
       <p className={`mt-1 text-sm ${mutedClass}`}>
-        Every profile picture icon as its own SVG, the retired ones in a
-        folder of their own. Edit them anywhere; send the files back to swap
-        them in.
+        Every profile picture icon as its own SVG, the retired ones in a folder
+        of their own. Edit them anywhere; send the files back to swap them in.
       </p>
       <a
         href="/dashboard/icons.zip"
@@ -1720,17 +1887,27 @@ type GoogleStatus = Data["quality"]["refill"]["google"];
 
 // Whether the Google Books key is doing its job, from its last answer
 function googleProblem(google: GoogleStatus) {
-  return !google.configured || (google.last !== null && google.last.status !== 200);
+  return (
+    !google.configured || (google.last !== null && google.last.status !== 200)
+  );
 }
 
 function googleLine(google: GoogleStatus) {
   if (!google.configured) return "no key set, so only Open Library is asked.";
   const last = google.last;
   if (!last) return "key set, not asked yet since the last restart.";
-  const minutes = Math.round((Date.now() - new Date(last.at).getTime()) / 60000);
-  const when = minutes < 1 ? "just now" : minutes < 120 ? `${minutes} min ago` : `${Math.round(minutes / 60)}h ago`;
+  const minutes = Math.round(
+    (Date.now() - new Date(last.at).getTime()) / 60000,
+  );
+  const when =
+    minutes < 1
+      ? "just now"
+      : minutes < 120
+        ? `${minutes} min ago`
+        : `${Math.round(minutes / 60)}h ago`;
   if (last.status === 200) return `working (last answered ${when}).`;
-  if (last.status === 429) return `out of quota for today (${when}). It resets at midnight Pacific.`;
+  if (last.status === 429)
+    return `out of quota for today (${when}). It resets at midnight Pacific.`;
   if (last.status === 400 || last.status === 403)
     return `refused the key (${last.status}, ${when}). Check the Books API is enabled and the key isn't restricted to websites.`;
   if (last.status === "unreachable") return `didn't answer in time (${when}).`;
@@ -1741,10 +1918,12 @@ type CoverStatus = Data["quality"]["covers"];
 
 function coverBackupLine({ backup, run }: CoverStatus) {
   if (!backup.enabled) return "off, since the R2 backup secrets aren't set.";
-  if (run?.backupFailed) return "couldn't reach the R2 bucket on the last run. Check the token can read and write it.";
+  if (run?.backupFailed)
+    return "couldn't reach the R2 bucket on the last run. Check the token can read and write it.";
   if (run && !run.finishedAt && run.toBackUp !== null)
     return `copying to R2: ${run.backedUp} of ${Math.min(run.toBackUp, 1500)} so far.`;
-  if (backup.count === null) return "on, copied to R2 after each hourly run (not checked since the last restart).";
+  if (backup.count === null)
+    return "on, copied to R2 after each hourly run (not checked since the last restart).";
   return `${backup.count} covers copied to R2${run?.toBackUp ? `, ${run.backedUp} on the last run` : ""}. New ones are copied as they're kept.`;
 }
 
@@ -1757,10 +1936,13 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
   const keep = useFetcher({ key: "keep-covers" });
   const covers = quality.covers;
   const coverRun = covers.run;
-  const keeping = keep.state !== "idle" || Boolean(coverRun && !coverRun.finishedAt);
+  const keeping =
+    keep.state !== "idle" || Boolean(coverRun && !coverRun.finishedAt);
   // While a run is going, the numbers above count down by themselves
   const revalidator = useRevalidator();
-  const going = Boolean((run && !run.finishedAt) || (coverRun && !coverRun.finishedAt));
+  const going = Boolean(
+    (run && !run.finishedAt) || (coverRun && !coverRun.finishedAt),
+  );
   useEffect(() => {
     if (!going) return;
     const timer = setInterval(() => {
@@ -1793,17 +1975,15 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
           </p>
         </div>
       ) : null}
-      <p className={`mt-2 text-sm ${googleProblem(google) ? warnText : mutedClass}`}>
+      <p
+        className={`mt-2 text-sm ${googleProblem(google) ? warnText : mutedClass}`}
+      >
         Google Books: {googleLine(google)}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <keep.Form method="post">
           <input type="hidden" name="intent" value="keepCovers" />
-          <button
-            type="submit"
-            disabled={keeping}
-            className={outlineButton}
-          >
+          <button type="submit" disabled={keeping} className={outlineButton}>
             {keeping
               ? "Fetching covers…"
               : covers.backup.enabled
@@ -1816,10 +1996,14 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
           {coverRun
             ? ` · ${coverRun.finishedAt ? "last run" : "running"}: ${coverRun.done} of ${coverRun.total} tried, ${coverRun.kept} fetched, ${coverRun.missing} couldn't be had (tried again tomorrow)`
             : ". New ones are fetched every hour."}
-          {coverRun?.stoppedForSpace ? " Stopped: the disk is getting full." : ""}
+          {coverRun?.stoppedForSpace
+            ? " Stopped: the disk is getting full."
+            : ""}
         </p>
       </div>
-      <p className={`mt-2 text-sm ${coverRun?.backupFailed ? warnText : mutedClass}`}>
+      <p
+        className={`mt-2 text-sm ${coverRun?.backupFailed ? warnText : mutedClass}`}
+      >
         Cover backup: {coverBackupLine(covers)}
       </p>
       {quality.books.length ? (
@@ -1888,18 +2072,13 @@ export default function Dashboard() {
     groups,
     groupList,
     server,
+    tabCounts,
   } = useLoaderData<typeof loader>();
   const tab = useDashboardTab();
-  const openFeedback = feedback.filter((item) => !item.done).length;
   return (
     <Layout
       title="Admin Dashboard"
-      header={
-        <DashboardTabs
-          current={tab}
-          counts={{ people: users.length, groups: groupList.length, messages: openFeedback }}
-        />
-      }
+      header={<DashboardTabs current={tab} counts={tabCounts} />}
     >
       {tab === "overview" ? (
         <>
@@ -1960,4 +2139,3 @@ function useDashboardTab(): Tab {
   const named = TABS.find(([value]) => value === asked)?.[0];
   return named ?? TAB_OF_SECTION[hash.slice(1)] ?? "overview";
 }
-
