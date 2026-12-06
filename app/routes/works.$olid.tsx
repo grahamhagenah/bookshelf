@@ -6,6 +6,7 @@ import Avatar from "~/components/avatar";
 import BookCover from "~/components/book-cover";
 import ClampedText from "~/components/clamped-text";
 import ErrorPage from "~/components/error-page";
+import FixInCatalog from "~/components/fix-in-catalog";
 import { BookmarkIcon, CheckCircleIcon } from "~/components/icons";
 import ReaderNotes from "~/components/reader-notes";
 import SubjectTags from "~/components/subject-tags";
@@ -342,6 +343,7 @@ export default function WorkPage() {
           {details.join(" · ")}
         </p>
       ) : null}
+      <FixInCatalog workKey={work.key} className="mt-2 inline-block text-sm" />
     </>
   );
 

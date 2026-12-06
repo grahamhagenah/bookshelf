@@ -7,6 +7,7 @@ import Avatar from "~/components/avatar";
 import ClampedText from "~/components/clamped-text";
 import CoverPlaceholder from "~/components/cover-placeholder";
 import ErrorPage from "~/components/error-page";
+import FixInCatalog from "~/components/fix-in-catalog";
 import { LentIcon, PencilIcon } from "~/components/icons";
 import PersonLink from "~/components/person-link";
 import ReaderNotes, { HideToggle, PinToggle, quietAction } from "~/components/reader-notes";
@@ -2204,6 +2205,7 @@ export default function BookDetailsPage() {
       ) : lookingUp ? (
         <Placeholder className="mt-3 md:mt-4 w-48 max-w-full text-sm" />
       ) : null}
+      <FixInCatalog workKey={data.book.openLibraryKey} className="mt-2 inline-block text-sm" />
     </>
   );
 
