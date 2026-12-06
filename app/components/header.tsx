@@ -1,10 +1,11 @@
 import { Link, NavLink, useLocation, useMatches } from "react-router";
 
-import { BookIcon, BorrowIcon, FeedIcon, GroupIcon, HomeIcon } from "./icons";
+import { BookIcon, BorrowIcon, FeedIcon, GroupIcon } from "./icons";
 import PositionedMenu from "./menu";
+import { sectionOf } from "./nav-sections";
 import Notifications from "./notifications";
 import Search from "./search";
-import { hereIcon, phoneTab, phoneTabIcon, primaryButton } from "./ui";
+import { hereIcon, primaryButton } from "./ui";
 import Wordmark from "./wordmark";
 
 interface RootLoaderData {
@@ -34,6 +35,8 @@ export default function Header() {
   const user = rootData?.user;
   // The signed-out front page, where a word on what Stacks is helps
   const landing = !user && pathname === "/";
+  // Where you are, as the bottom bar on phones sees it too
+  const here = sectionOf(pathname);
 
   return (
     // Stays at the top while the page scrolls under it. See-through in
@@ -73,25 +76,17 @@ export default function Header() {
                 title="My shelf"
                 to="/books"
                 end
-                className={({ isActive }) =>
-                  navClass({
-                    isActive:
-                      isActive ||
-                      ["/want-to-read", "/read-elsewhere", "/history", "/stats"].includes(
-                        pathname,
-                      ),
-                  })
-                }
+                className={() => navClass({ isActive: here === "shelf" })}
               >
                 <BookIcon size={18} />
                 <span className={label}>My shelf</span>
               </NavLink>
               {/* Every friend's book as one shelf: what you could borrow */}
-              <NavLink title="Borrow" to="/friends/books" className={navClass}>
+              <NavLink title="Borrow" to="/friends/books" className={() => navClass({ isActive: here === "borrow" })}>
                 <BorrowIcon size={18} />
                 <span className={label}>Borrow</span>
               </NavLink>
-              <NavLink title="Feed" to="/feed" className={navClass}>
+              <NavLink title="Feed" to="/feed" className={() => navClass({ isActive: here === "feed" })}>
                 <FeedIcon size={18} strokeWidth={1.5} />
                 <span className={label}>Feed</span>
               </NavLink>
@@ -103,54 +98,14 @@ export default function Header() {
                 // Only /friends itself is "the page" to screen readers; the
                 // look covers the rest of its section, less Borrow
                 end
-                className={() =>
-                  navClass({
-                    isActive:
-                      (pathname.startsWith("/friends") &&
-                        !pathname.startsWith("/friends/books")) ||
-                      pathname.startsWith("/friend/") ||
-                      pathname.startsWith("/groups"),
-                  })
-                }
+                className={() => navClass({ isActive: here === "friends" })}
               >
                 <GroupIcon size={18} />
                 <span className={label}>Friends</span>
               </NavLink>
             </nav>
           ) : null}
-          {/* Phones get Home as a tab too: tapping the wordmark to go
-              home is a desktop habit */}
-          {user ? (
-            <Link
-              to="/"
-              aria-label="Home"
-              title="Home"
-              aria-current={pathname === "/" ? "page" : undefined}
-              className={`md:hidden ${phoneTab} ${
-                pathname === "/"
-                  ? hereIcon
-                  : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
-              }`}
-            >
-              <HomeIcon size={24} className={phoneTabIcon} filled={pathname === "/"} />
-            </Link>
-          ) : null}
           {user ? <Search as="icon" /> : null}
-          {user ? (
-            <Link
-              to="/friends/books"
-              aria-label="Borrow"
-              title="Borrow"
-              aria-current={pathname === "/friends/books" ? "page" : undefined}
-              className={`md:hidden ${phoneTab} ${
-                pathname === "/friends/books"
-                  ? hereIcon
-                  : "text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
-              }`}
-            >
-              <BorrowIcon size={24} className={phoneTabIcon} filled={pathname === "/friends/books"} />
-            </Link>
-          ) : null}
           {user ? <Notifications /> : null}
           {user ? (
             <PositionedMenu />

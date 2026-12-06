@@ -4,17 +4,7 @@ import { Form, Link, useLocation, useMatches } from "react-router";
 import { shelfPath } from "~/profile";
 
 import Avatar from "./avatar";
-import {
-  BookIcon,
-  UserIcon,
-  SettingsIcon,
-  CheckoutIcon,
-  GroupIcon,
-  BorrowIcon,
-  FeedIcon,
-  LogoutIcon,
-  DashboardIcon,
-} from "./icons";
+import { UserIcon, SettingsIcon, CheckoutIcon, LogoutIcon, DashboardIcon } from "./icons";
 
 interface RootLoaderData {
   user: {
@@ -155,41 +145,6 @@ export default function PositionedMenu() {
               )}
             </div>
           ) : null}
-          {/* The header has its own link on wider screens */}
-          <Link
-            to="/books"
-            onClick={() => setOpen(false)}
-            className={`md:hidden ${item}`}
-          >
-            <BookIcon size={18} />
-            <span>My shelf</span>
-          </Link>
-          <Link
-            to="/friends/books"
-            onClick={() => setOpen(false)}
-            className={`md:hidden ${item}`}
-          >
-            <BorrowIcon size={18} />
-            <span>Borrow</span>
-          </Link>
-          {/* On phones the header keeps its room for search, Borrow and
-              alerts; the feed is in here */}
-          <Link
-            to="/feed"
-            onClick={() => setOpen(false)}
-            className={`md:hidden ${item}`}
-          >
-            <FeedIcon size={18} strokeWidth={1.5} />
-            <span>Feed</span>
-          </Link>
-          <Link
-            to="/friends"
-            onClick={() => setOpen(false)}
-            className={`md:hidden ${item}`}
-          >
-            <GroupIcon size={18} />
-            <span>Friends</span>
-          </Link>
           <Link to="/checkout" onClick={() => setOpen(false)} className={item}>
             <CheckoutIcon size={18} />
             <span>Check-out desk</span>

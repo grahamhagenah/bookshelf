@@ -14,6 +14,7 @@ import stylesheet from "~/styles/tailwind.css?url";
 import { themeOf } from "~/utils";
 
 import Analytics from "./components/analytics";
+import BottomNav from "./components/bottom-nav";
 import Breadcrumbs from "./components/breadcrumbs";
 import DemoBanner from "./components/demo-banner";
 import ErrorPage from "./components/error-page";
@@ -199,6 +200,8 @@ export default function App() {
           <Outlet />
         </div>
         <Footer />
+        {/* On phones, the main places along the bottom */}
+        {user && !standalone ? <BottomNav /> : null}
         <ScrollRestoration />
         <Scripts />
         {/* Visits, on the live site only */}
