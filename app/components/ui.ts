@@ -20,11 +20,12 @@ export const textField =
 
 export const sectionHeading = "text-lg font-semibold text-stone-900 dark:text-stone-100";
 
-// The page you're on, in the header: a soft gray pill behind its icon
-// (and its name, from lg), in the usual dark. On phones the icon for the
-// page you're on also turns solid (each icon's `filled`)
+// The page you're on, in the header: a green bar under it on the
+// header's bottom edge, as tabs mark theirs, with its icon (and its name,
+// from lg) in the usual dark. On phones the icon for the page you're on
+// also turns solid (each icon's `filled`)
 export const hereIcon =
-  "bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100";
+  "relative text-stone-900 dark:text-stone-100 after:absolute after:inset-x-2.5 after:-bottom-[7px] after:h-0.5 after:rounded-full after:bg-forest-600 dark:after:bg-forest-400";
 
 // The header's icons on phones and tablets: icons alone, centred in a
 // circle (48px on phones, 42px on the smallest, under 360px, so five fit
