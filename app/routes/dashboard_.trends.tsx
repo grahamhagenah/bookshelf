@@ -59,34 +59,35 @@ function when(now: number, weeks: number | null) {
 function pace(perWeek: number, trend: number, noun: readonly [string, string]) {
   // A tenth only matters for small numbers
   const rounded = Math.abs(perWeek) >= 10 ? Math.round(perWeek) : Math.round(perWeek * 10) / 10;
-  if (rounded === 0) return "no change lately";
+  if (rounded === 0) return "No change lately";
   const count = Math.abs(rounded);
   const sign = rounded > 0 ? "+" : "−";
   // Whether the weekly number has been going up or down across the weeks
   const direction = rounded > 0 && trend > 0.01 ? ", picking up" : rounded > 0 && trend < -0.01 ? ", slowing" : "";
-  return `${sign}${count.toLocaleString("en-US")} ${count === 1 ? noun[0] : noun[1]} a week lately${direction}`;
+  return `${sign}${count.toLocaleString("en-US")} ${count === 1 ? noun[0] : noun[1]} a week${direction}`;
 }
 
-// " ($3,500 if it slows, $9,000 if it keeps picking up)", leaving out
-// an outlook that comes to the same as the steady pace
-function revenueRange(slowing: number, steady: number, rising: number) {
-  const parts = [
-    Math.round(slowing) !== Math.round(steady) ? `${money(slowing)} if it slows` : null,
-    Math.round(rising) !== Math.round(steady) ? `${money(rising)} if it keeps picking up` : null,
-  ].filter(Boolean);
-  return parts.length ? ` (${parts.join(", ")})` : "";
+// " (1,569–11.6k)": from slowing to picking up, around the steady pace;
+// nothing when they come to the same
+function outlookRange(
+  slowing: number,
+  steady: number,
+  rising: number,
+  format: (value: number) => string,
+) {
+  const low = format(Math.min(slowing, steady));
+  const high = format(Math.max(rising, steady));
+  return low === high ? "" : ` (${low}–${high})`;
 }
 
-// When a milestone comes, each way, said once where they agree
+// "Mar 2027 (Jan–Aug 2027)": at the steady pace, then from picking up to
+// slowing; said once where they agree
 function milestoneWhen(now: number, milestone: { steady: number | null; slowing: number | null; rising: number | null }) {
   const steady = when(now, milestone.steady);
-  const rising = when(now, milestone.rising);
-  const slowing = when(now, milestone.slowing);
-  if (steady === rising && steady === slowing) return `${steady} either way`;
-  const parts = [`${steady} at the steady pace`];
-  if (rising !== steady) parts.push(`${rising} if it keeps picking up`);
-  if (slowing !== steady) parts.push(`${slowing} if it slows`);
-  return parts.join("; ");
+  const early = when(now, milestone.rising);
+  const late = milestone.slowing === null ? "later" : when(now, milestone.slowing);
+  if (milestone.steady === null) return milestone.rising === null ? steady : `${steady} (${early} if it picks up)`;
+  return early === steady && late === steady ? steady : `${steady} (${early}–${late})`;
 }
 
 export default function Trends() {
@@ -105,13 +106,47 @@ export default function Trends() {
           Trends
         </h2>
         <p className={`mt-1 text-sm ${muted}`}>
-          Where Stacks is heading if the last {window} weeks&rsquo; pace keeps up. A guide, not a forecast: one good
-          week or a quiet month moves it a lot.
+          From the last {window} weeks&rsquo; pace. A guide, not a forecast.
         </p>
+
+        {paying && people ? (
+          <section
+            aria-labelledby="revenue-heading"
+            className="mt-4 rounded-lg px-5 py-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800"
+          >
+            <h3 id="revenue-heading" className="text-sm font-semibold text-stone-500 dark:text-stone-400">
+              Revenue
+            </h3>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
+              {money((data.revenueAssumed ? monthly(paying.current) : data.mrr) * 12)}
+              <span className={`ml-1.5 text-sm font-normal ${muted}`}>a year now</span>
+            </p>
+            <p className="mt-1 text-sm text-stone-700 dark:text-stone-300">
+              In {horizonLabel(horizon)}:{" "}
+              <span className="font-semibold tabular-nums">
+                {money(monthly(paying.steady.at(-1) ?? paying.current) * 12)}
+              </span>{" "}
+              a year
+              {outlookRange(
+                monthly(paying.slowing.at(-1) ?? paying.current) * 12,
+                monthly(paying.steady.at(-1) ?? paying.current) * 12,
+                monthly(paying.rising.at(-1) ?? paying.current) * 12,
+                money,
+              )}
+            </p>
+            <p className={`mt-1 text-sm ${muted}`}>
+              {data.revenueAssumed
+                ? `Assumes ${money(data.revenuePerPaying)} a month each`
+                : `${money(data.revenuePerPaying)} a month each`}
+              {people.current ? ` · ${((paying.current / people.current) * 100).toFixed(1)}% of people pay` : ""} ·
+              before fees and tax
+            </p>
+          </section>
+        ) : null}
 
         {/* The choices, in one row above the charts */}
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <nav aria-label="Look ahead" className="flex items-center gap-2">
+          <nav aria-label="Look ahead" className="flex flex-wrap items-center gap-2">
             <span className={`text-sm ${muted}`}>Ahead</span>
             {HORIZONS.map((months) => (
               <Link
@@ -125,7 +160,7 @@ export default function Trends() {
               </Link>
             ))}
           </nav>
-          <nav aria-label="Pace from" className="flex items-center gap-2">
+          <nav aria-label="Pace from" className="flex flex-wrap items-center gap-2">
             <span className={`text-sm ${muted}`}>Pace from the last</span>
             {WINDOWS.map((weeks) => (
               <Link
@@ -153,13 +188,13 @@ export default function Trends() {
             <svg width="20" height="6" aria-hidden="true" className="text-forest-600 dark:text-forest-400">
               <line x1="1" x2="19" y1="3" y2="3" stroke="currentColor" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" />
             </svg>
-            Steady pace: the same number added each week
+            Steady pace
           </li>
           <li className="flex items-center gap-1.5">
             <svg width="20" height="10" aria-hidden="true" className="text-forest-600 dark:text-forest-400">
               <rect x="1" y="1" width="18" height="8" rx="2" fill="currentColor" fillOpacity="0.14" />
             </svg>
-            Range: from growth slowing (half as many a week every six months) to it picking up as lately
+            Range: slowing to picking up
           </li>
         </ul>
 
@@ -190,20 +225,8 @@ export default function Trends() {
                 />
                 <p className="mt-2 text-sm text-stone-700 dark:text-stone-300">
                   In {horizonLabel(horizon)}:{" "}
-                  <span className="font-semibold tabular-nums">{formatCount(steadyEnd)}</span> at the steady pace
-                  {Math.round(slowingEnd) !== Math.round(risingEnd) ? (
-                    <>
-                      {" "}
-                      (<span className="tabular-nums">{formatCount(slowingEnd)}</span> if it slows
-                      {Math.round(risingEnd) !== Math.round(steadyEnd) ? (
-                        <>
-                          , <span className="tabular-nums">{formatCount(risingEnd)}</span> if it keeps picking up
-                        </>
-                      ) : null}
-                      )
-                    </>
-                  ) : null}
-                  .
+                  <span className="font-semibold tabular-nums">{formatCount(steadyEnd)}</span>
+                  <span className="tabular-nums">{outlookRange(slowingEnd, steadyEnd, risingEnd, formatCount)}</span>
                 </p>
                 {metric.milestones.length ? (
                   <ul className={`mt-1 space-y-0.5 text-sm ${muted}`}>
@@ -220,41 +243,10 @@ export default function Trends() {
           })}
         </div>
 
-        {paying && people ? (
-          <section aria-labelledby="revenue-heading" className="mt-10 rounded-lg px-5 py-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
-            <h3 id="revenue-heading" className="text-sm font-semibold text-stone-500 dark:text-stone-400">
-              Revenue
-            </h3>
-            <p className="mt-2 text-stone-700 dark:text-stone-300">
-              In {horizonLabel(horizon)}, Plus would bring in about{" "}
-              <span className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">
-                {money(monthly(paying.steady.at(-1) ?? paying.current) * 12)}
-              </span>{" "}
-              a year at the steady pace
-              {revenueRange(
-                monthly(paying.slowing.at(-1) ?? paying.current) * 12,
-                monthly(paying.steady.at(-1) ?? paying.current) * 12,
-                monthly(paying.rising.at(-1) ?? paying.current) * 12,
-              )}
-              . Now: {money((data.revenueAssumed ? monthly(paying.current) : data.mrr) * 12)} a year.
-            </p>
-            <p className={`mt-2 text-sm ${muted}`}>
-              {data.revenueAssumed
-                ? "No one pays yet, so this assumes the monthly price for each subscriber."
-                : `Each subscriber brings in ${money(data.revenuePerPaying)} a month on average.`}{" "}
-              {people.current
-                ? `${((paying.current / people.current) * 100).toFixed(1)}% of people pay now.`
-                : ""}{" "}
-              Before Stripe&rsquo;s fees, tax and server costs.
-            </p>
-          </section>
-        ) : null}
 
         <p className={`mt-6 text-sm ${muted}`}>
-          Counts leave out demo sandboxes and people invited who never joined. People and books since deleted
-          aren&rsquo;t in the past either, so growth reads a little low. Every outlook works from how many are added
-          each week, not a percentage of the total: a small app&rsquo;s weekly percentage is big only because it&rsquo;s
-          small, and can&rsquo;t keep up for long. Picking up is capped at 2% more each week.
+          Leaves out demo sandboxes, unaccepted invites and anything deleted. Outlooks carry forward the number added
+          each week, not a percentage; slowing halves it every six months, and picking up adds at most 2% a week.
         </p>
 
         <details className="mt-6 text-sm">
