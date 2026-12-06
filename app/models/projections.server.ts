@@ -15,9 +15,6 @@ const real = { demoGroup: null, invitedAt: null, nameOnly: false } as const;
 // 1,000" has an answer beyond the months shown
 const MILESTONE_WEEKS = horizonWeeks(36);
 
-// A year's revenue worth aiming for, in cents, before costs and fees
-export const REVENUE_GOAL = 10000 * 100;
-
 export async function getProjections({ horizon, window }: { horizon: Horizon; window: Window }) {
   const now = Date.now();
   const [people, books, loans, subscribers, revenue] = await Promise.all([
@@ -75,13 +72,6 @@ export async function getProjections({ horizon, window }: { horizon: Horizon; wi
     (user.planAmount ?? 0) / (user.planInterval === "year" ? 12 : 1);
   const mrr = revenue.reduce((sum, user) => sum + perMonth(user), 0);
   const revenuePerPaying = revenue.length ? mrr / revenue.length : PLUS_PRICES.monthly * 100;
-  // How many paying subscribers the goal takes, and when each way gets there
-  const payingNeeded = Math.ceil(REVENUE_GOAL / 12 / revenuePerPaying);
-  const payingLonger = project(series.paying, MILESTONE_WEEKS, window);
-  const reaches = (points: number[]) => {
-    const index = points.findIndex((point) => point >= payingNeeded);
-    return index === -1 ? null : index + 1;
-  };
   return {
     now,
     times,
@@ -93,12 +83,5 @@ export async function getProjections({ horizon, window }: { horizon: Horizon; wi
     // monthly price before anyone does
     revenuePerPaying,
     revenueAssumed: revenue.length === 0,
-    goal: {
-      yearly: REVENUE_GOAL,
-      payingNeeded,
-      // Weeks from now; null if not within three years, 0 if already there
-      steady: (series.paying.at(-1) ?? 0) >= payingNeeded ? 0 : reaches(payingLonger.steady),
-      compounding: (series.paying.at(-1) ?? 0) >= payingNeeded ? 0 : reaches(payingLonger.compounding),
-    },
   };
 }
