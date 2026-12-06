@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import {
   Await,
   data,
@@ -19,7 +19,12 @@ import { catalogIssues, ISSUE_LABELS, type IssueKey } from "~/catalog-issues";
 import BookCover from "~/components/book-cover";
 import { DashboardTabs } from "~/components/dashboard-tabs";
 import Layout from "~/components/layout";
-import { primaryButton } from "~/components/ui";
+import {
+  primaryButton,
+  quietButton,
+  sectionHeading,
+  textField,
+} from "~/components/ui";
 import { useTimeZone } from "~/components/use-time-zone";
 import { importCover } from "~/covers.server";
 import { formatDate } from "~/dates";
@@ -34,7 +39,6 @@ import {
   readCoverField,
   type CoverField,
   openLibraryCoverFor,
-  pickCatalogCover,
   refillCopies,
   undoCatalogFix,
   workKey,
@@ -200,15 +204,6 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       error: false,
     });
   }
-  if (intent === "pickCover") {
-    const coverId = Number(form.get("coverId"));
-    if (Number.isInteger(coverId) && coverId > 0) {
-      await pickCatalogCover(key, coverId);
-      // Picking one of Open Library's means using it, not a linked one
-      await removeWorkCover(key, await openLibraryCoverFor(key));
-    }
-    return data({ message: "Cover picked.", error: false });
-  }
   if (intent === "undo") {
     await undoCatalogFix(key);
     return data({
@@ -245,11 +240,10 @@ const coverHelp =
   "For the cover, give an Open Library cover ID, or a link to the image itself (https) from Open Library, Amazon, Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet Archive, under 5 MB. An Open Library edition's page works too.";
 
 const muted = "text-stone-500 dark:text-stone-400";
-const heading = "text-sm font-semibold text-stone-500 dark:text-stone-400";
-const button =
-  "rounded-md px-2.5 py-1 text-sm font-medium ring-1 ring-inset ring-stone-300 dark:ring-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-900 disabled:opacity-50 transition-colors";
-const field =
-  "mt-1 block w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100";
+// The same field labels and hints as a shelf book's Edit
+const labelClass =
+  "block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5";
+const hint = "mt-1.5 text-xs text-stone-400 dark:text-stone-500";
 const coverUrl = (id: number, size: "M" | "L" = "M") =>
   `https://covers.openlibrary.org/b/id/${id}-${size}.jpg`;
 
@@ -290,6 +284,8 @@ export default function CatalogBook() {
   const busy = navigation.state !== "idle";
   const olid = book.key.replace("/works/", "");
 
+  // Laid out as a book's own Edit on a shelf: the cover and facts down the
+  // side, the form beside them, and the rarer actions as rows under it
   return (
     <Layout
       title={book.title}
@@ -302,245 +298,347 @@ export default function CatalogBook() {
         ← Catalog
       </Link>
 
-      <div className="mt-4 flex gap-5">
-        <BookCover
-          cover={
-            linkedCover ?? (book.coverId ? coverUrl(book.coverId, "L") : null)
-          }
-          size="L"
-          title={book.title}
-          author={book.author}
-          className="aspect-[2/3] w-28 shrink-0 rounded sm:w-36"
-        />
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold text-stone-900 dark:text-stone-50">
-            {book.title}
-          </h2>
-          <p className="mt-0.5 text-stone-700 dark:text-stone-300">
-            {book.author ?? "No author"}
-          </p>
-          <p className={`mt-2 text-sm ${muted}`}>
-            {[
-              book.year,
-              book.pages ? `${book.pages} pages` : null,
-              book.editions
-                ? `${book.editions.toLocaleString("en-US")} ${book.editions === 1 ? "edition" : "editions"}`
-                : null,
-              `${copies.length} on shelves`,
-              `${wants} wanted`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          <p className={`mt-1 text-sm ${muted}`}>
-            {linkedCover
-              ? "A cover from a link, kept on Stacks."
-              : keptLine(cover)}
-          </p>
-          <p className={`mt-1 text-sm ${muted}`}>
-            {book.editedAt
-              ? `Fixed by hand ${formatDate(book.editedAt, { month: "short", day: "numeric", year: "numeric" }, timeZone)}: Open Library's searches only update its edition count.`
-              : "As Open Library's searches last gave it."}
-            {book.hidden ? " Hidden from search." : ""}
-          </p>
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <Link
-              to={`/works/${olid}`}
-              className="underline underline-offset-2"
-            >
-              Stacks page
-            </Link>
-            <a
-              href={`https://openlibrary.org${book.key}`}
-              className="underline underline-offset-2"
-              rel="noreferrer"
-              target="_blank"
-            >
-              Open Library
-            </a>
-          </p>
-        </div>
-      </div>
-
-      {done && !result ? (
-        <p
-          role="status"
-          className="mt-4 rounded-md px-3 py-2 text-sm text-stone-700 ring-1 ring-inset ring-stone-200 dark:text-stone-200 dark:ring-stone-700"
-        >
-          {done}
-        </p>
-      ) : null}
-
-      <NeedsALook
-        issues={issues}
-        next={next}
-        busy={busy}
-        hidden={book.hidden}
-      />
-
-      {result ? (
-        <p
-          role="status"
-          className={`mt-4 rounded-md px-3 py-2 text-sm ring-1 ring-inset ${
-            result.error
-              ? "text-danger-700 ring-danger-200 dark:text-danger-400 dark:ring-danger-900"
-              : "text-stone-700 ring-stone-200 dark:text-stone-200 dark:ring-stone-700"
-          }`}
-        >
-          {result.message}
-        </p>
-      ) : null}
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {/* Hiding is Junk: hide it, above */}
-        {book.hidden ? (
-          <Form method="post">
-            <input type="hidden" name="intent" value="unhide" />
-            <button type="submit" disabled={busy} className={button}>
-              Show in search again
-            </button>
-          </Form>
-        ) : null}
-        {book.editedAt ? (
-          <Form method="post">
-            <input type="hidden" name="intent" value="undo" />
-            <button type="submit" disabled={busy} className={button}>
-              Let Open Library update it again
-            </button>
-          </Form>
-        ) : null}
-        {copies.length ? (
-          <Form method="post">
-            <input type="hidden" name="intent" value="refill" />
-            <button type="submit" disabled={busy} className={button}>
-              Look up copies&rsquo; missing details
-            </button>
-          </Form>
-        ) : null}
-      </div>
-
-      <section aria-labelledby="fix-heading" className="mt-8">
-        <h3 id="fix-heading" className={heading}>
-          Fix the details
-        </h3>
-        <p className={`mt-1 text-sm ${muted}`}>
-          What search and suggestions show for this book, and what books added
-          from search take from now on, and, if you tick the box, the copies
-          already on shelves (their owners&rsquo; own covers stay). Use the
-          title as printed on the usual English edition, without &ldquo;[by]
-          Author&rdquo; or a translator.
-        </p>
-        <Form
-          method="post"
-          className="mt-3 grid gap-3 sm:grid-cols-2"
-          key={`${book.key}-${String(book.editedAt)}`}
-        >
-          <input type="hidden" name="intent" value="fix" />
-          <label className="text-sm text-stone-700 dark:text-stone-300 sm:col-span-2">
-            Title
-            <input
-              name="title"
-              required
-              defaultValue={book.title}
-              className={field}
-            />
-          </label>
-          <label className="text-sm text-stone-700 dark:text-stone-300">
-            Author
-            <input
-              name="author"
-              defaultValue={book.author ?? ""}
-              className={field}
-            />
-          </label>
-          <label className="text-sm text-stone-700 dark:text-stone-300">
-            Publisher
-            <input
-              name="publisher"
-              defaultValue={book.publisher ?? ""}
-              className={field}
-            />
-          </label>
-          <label className="text-sm text-stone-700 dark:text-stone-300">
-            First published
-            <input
-              name="year"
-              inputMode="numeric"
-              defaultValue={book.year ?? ""}
-              className={field}
-            />
-          </label>
-          <label className="text-sm text-stone-700 dark:text-stone-300">
-            Pages
-            <input
-              name="pages"
-              inputMode="numeric"
-              defaultValue={book.pages ?? ""}
-              className={field}
-            />
-          </label>
-          <label className="text-sm text-stone-700 dark:text-stone-300 sm:col-span-2">
-            Subjects, separated by commas: a few broad ones, like
-            &ldquo;Fiction, Science Fiction&rdquo;
-            <input
-              name="subjects"
-              defaultValue={book.subjects ?? ""}
-              className={field}
-            />
-          </label>
-          <label className="text-sm text-stone-700 dark:text-stone-300 sm:col-span-2">
-            Cover: an Open Library cover ID, or a link to the cover image
-            (right-click it, Copy Image Address) from Open Library, Amazon,
-            Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet
-            Archive
-            <input
-              name="cover"
-              defaultValue={linkedCover ?? book.coverId ?? ""}
-              placeholder="12345678 or https://"
-              className={field}
-            />
-          </label>
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:col-span-2">
-            <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
-              <input
-                type="checkbox"
-                name="copies"
-                defaultChecked
-                className="accent-forest-600"
-              />
-              Also update the {copies.length}{" "}
-              {copies.length === 1 ? "copy" : "copies"} on shelves
-            </label>
-            <button type="submit" disabled={busy} className={button}>
-              {navigation.formData?.get("intent") === "fix" &&
-              !navigation.formData?.get("then")
-                ? "Saving…"
-                : "Save fix"}
-            </button>
-            {next ? (
-              <button
-                type="submit"
-                name="then"
-                value="next"
-                disabled={busy}
-                className={primaryButton("sm")}
+      <div className="mt-6 flex flex-col gap-6 md:flex-row md:gap-12 lg:gap-16">
+        <aside className="flex-shrink-0 space-y-4 md:w-[200px] md:self-start lg:w-[240px]">
+          <BookCover
+            cover={
+              linkedCover ??
+              (book.coverId ? coverUrl(book.coverId, "L") : null)
+            }
+            size="L"
+            title={book.title}
+            author={book.author}
+            className="aspect-[2/3] w-[120px] rounded-xs shadow-sm ring-1 ring-stone-900/5 md:w-full dark:ring-white/10"
+          />
+          <div className={`space-y-1 text-sm ${muted}`}>
+            <p>
+              {[
+                book.editions
+                  ? `${book.editions.toLocaleString("en-US")} ${book.editions === 1 ? "edition" : "editions"}`
+                  : null,
+                `${copies.length} on shelves`,
+                `${wants} wanted`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <p>
+              {linkedCover
+                ? "A cover from a link, kept on Stacks."
+                : keptLine(cover)}
+            </p>
+            <p>
+              {book.editedAt
+                ? `Fixed by hand ${formatDate(book.editedAt, { month: "short", day: "numeric", year: "numeric" }, timeZone)}.`
+                : "As Open Library's searches last gave it."}
+              {book.hidden ? " Hidden from search." : ""}
+            </p>
+            <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+              <Link
+                to={`/works/${olid}`}
+                className="underline underline-offset-2 hover:text-stone-800 dark:hover:text-stone-200"
               >
-                {navigation.formData?.get("then") === "next"
-                  ? "Saving…"
-                  : "Save & next →"}
-              </button>
+                Stacks page
+              </Link>
+              <a
+                href={`https://openlibrary.org${book.key}`}
+                className="underline underline-offset-2 hover:text-stone-800 dark:hover:text-stone-200"
+                rel="noreferrer"
+                target="_blank"
+              >
+                Open Library
+              </a>
+            </p>
+          </div>
+        </aside>
+
+        <section className="min-w-0 flex-1">
+          {done && !result ? <Status>{done}</Status> : null}
+          {result ? <Status error={result.error}>{result.message}</Status> : null}
+
+          <NeedsALook
+            issues={issues}
+            next={next}
+            busy={busy}
+            hidden={book.hidden}
+          />
+
+          <h2 className="mt-8 text-xl font-semibold text-stone-900 dark:text-stone-100">
+            Edit book
+          </h2>
+          <p className={`mt-1 mb-6 text-sm ${muted}`}>
+            What search shows, and what books added from search take from now
+            on. Use the title as printed on the usual English edition.
+          </p>
+          <FixForm
+            key={`${book.key}-${String(book.editedAt)}`}
+            book={book}
+            linkedCover={linkedCover}
+            covers={covers}
+            copies={copies.length}
+            next={next}
+          />
+
+          {/* Kept outside the edit form: forms can't nest */}
+          <div className="mt-10 space-y-5 border-t border-stone-100 pt-6 dark:border-stone-800">
+            {book.hidden ? (
+              <SettingRow
+                title="Hidden from search"
+                body="People can't find it, and books added from search don't use it."
+                intent="unhide"
+                label="Show it again"
+                busy={busy}
+              />
+            ) : null}
+            {book.editedAt ? (
+              <SettingRow
+                title="Fixed by hand"
+                body="Open Library's searches only update its edition count until you let them."
+                intent="undo"
+                label="Let Open Library update it"
+                busy={busy}
+              />
+            ) : null}
+            {copies.length ? (
+              <SettingRow
+                title="Copies on shelves"
+                body="Fill in the covers, descriptions and subjects their copies are missing."
+                intent="refill"
+                label="Look them up"
+                busy={busy}
+              />
             ) : null}
           </div>
-        </Form>
-      </section>
 
-      <section aria-labelledby="covers-heading" className="mt-8">
-        <h3 id="covers-heading" className={heading}>
-          Open Library&rsquo;s covers for it
-        </h3>
-        <p className={`mt-1 text-sm ${muted}`}>
-          Pick the clearest front cover of an English edition, not a title page
-          or a spine.
+          <section aria-labelledby="copies-heading" className="mt-10">
+            <h3 id="copies-heading" className={sectionHeading}>
+              On shelves
+            </h3>
+            {copies.length ? (
+              <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
+                {copies.map((copy) => (
+                  <li key={copy.id} className="flex items-center gap-3 py-2">
+                    <BookCover
+                      cover={copy.cover}
+                      title={copy.title}
+                      author={copy.author}
+                      compact
+                      className="aspect-[2/3] w-8 shrink-0 rounded-sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-stone-900 dark:text-stone-100">
+                        {copy.title}
+                        <span className={muted}> · {copy.author}</span>
+                      </p>
+                      <p className={`truncate ${muted}`}>
+                        <Link
+                          to={`/dashboard/users/${copy.userId}`}
+                          className="underline-offset-2 hover:underline"
+                        >
+                          {copy.owner}
+                        </Link>
+                        {copy.demo ? " (demo)" : ""}
+                        {copy.isbn ? ` · ISBN ${copy.isbn}` : ""}
+                      </p>
+                    </div>
+                    <span className={`shrink-0 text-right ${muted}`}>
+                      {[
+                        !copy.cover && "no cover",
+                        !copy.description && "no description",
+                        !copy.subjects && "no subjects",
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "complete"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={`mt-2 text-sm ${muted}`}>
+                Not on anyone&rsquo;s shelf yet.
+              </p>
+            )}
+          </section>
+        </section>
+      </div>
+    </Layout>
+  );
+}
+
+function Status({
+  error = false,
+  children,
+}: {
+  error?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <p
+      role="status"
+      className={`mb-4 rounded-md px-3 py-2 text-sm ring-1 ring-inset ${
+        error
+          ? "text-danger-700 ring-danger-200 dark:text-danger-400 dark:ring-danger-900"
+          : "text-stone-700 ring-stone-200 dark:text-stone-200 dark:ring-stone-700"
+      }`}
+    >
+      {children}
+    </p>
+  );
+}
+
+// One of the rarer things to do with the book, as the rows under a shelf
+// book's Edit: what it is on the left, its button on the right
+function SettingRow({
+  title,
+  body,
+  intent,
+  label,
+  busy,
+}: {
+  title: string;
+  body: string;
+  intent: string;
+  label: string;
+  busy: boolean;
+}) {
+  return (
+    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="text-sm">
+        <p className="font-medium text-stone-800 dark:text-stone-200">
+          {title}
+        </p>
+        <p className={muted}>{body}</p>
+      </div>
+      <Form method="post" className="flex-shrink-0">
+        <input type="hidden" name="intent" value={intent} />
+        <button type="submit" disabled={busy} className={quietButton("lg")}>
+          {label}
+        </button>
+      </Form>
+    </div>
+  );
+}
+
+type Data = ReturnType<typeof useLoaderData<typeof loader>>;
+
+// The fields, as on a shelf book's Edit, with Open Library's covers under
+// the cover field: picking one fills it in, and Save keeps it
+function FixForm({
+  book,
+  linkedCover,
+  covers,
+  copies,
+  next,
+}: {
+  book: Data["book"];
+  linkedCover: Data["linkedCover"];
+  covers: Data["covers"];
+  copies: number;
+  next: string | null;
+}) {
+  const navigation = useNavigation();
+  const busy = navigation.state !== "idle";
+  const saving = navigation.formData?.get("intent") === "fix";
+  const [coverField, setCoverField] = useState(
+    String(linkedCover ?? book.coverId ?? ""),
+  );
+  return (
+    <Form method="post" className="space-y-5">
+      <input type="hidden" name="intent" value="fix" />
+      <div>
+        <label htmlFor="title" className={labelClass}>
+          Title
+        </label>
+        <input
+          id="title"
+          name="title"
+          required
+          defaultValue={book.title}
+          className={textField}
+        />
+      </div>
+      <div>
+        <label htmlFor="author" className={labelClass}>
+          Author
+        </label>
+        <input
+          id="author"
+          name="author"
+          defaultValue={book.author ?? ""}
+          className={textField}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_1fr_2fr]">
+        <div>
+          <label htmlFor="year" className={labelClass}>
+            Year
+          </label>
+          <input
+            id="year"
+            name="year"
+            inputMode="numeric"
+            placeholder="1984"
+            defaultValue={book.year ?? ""}
+            className={textField}
+          />
+        </div>
+        <div>
+          <label htmlFor="pages" className={labelClass}>
+            Pages
+          </label>
+          <input
+            id="pages"
+            name="pages"
+            inputMode="numeric"
+            defaultValue={book.pages ?? ""}
+            className={textField}
+          />
+        </div>
+        <div className="col-span-2 sm:col-span-1">
+          <label htmlFor="publisher" className={labelClass}>
+            Publisher
+          </label>
+          <input
+            id="publisher"
+            name="publisher"
+            defaultValue={book.publisher ?? ""}
+            className={textField}
+          />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="subjects" className={labelClass}>
+          Subjects
+        </label>
+        <input
+          id="subjects"
+          name="subjects"
+          placeholder="Fiction, Science Fiction"
+          defaultValue={book.subjects ?? ""}
+          className={textField}
+        />
+        <p className={hint}>Separate with commas. A few broad ones.</p>
+      </div>
+      <div>
+        <label htmlFor="cover" className={labelClass}>
+          Cover
+        </label>
+        <input
+          id="cover"
+          name="cover"
+          value={coverField}
+          onChange={(event) => setCoverField(event.target.value)}
+          placeholder="12345678 or https://"
+          className={textField}
+        />
+        <p className={hint}>
+          An Open Library cover ID, or an image link from Open Library,
+          Amazon, Goodreads, Google Books, Bookshop.org, Wikipedia or the
+          Internet Archive, under 5 MB.
+        </p>
+        <p className="mt-4 text-sm text-stone-700 dark:text-stone-300">
+          Or pick one of Open Library&rsquo;s: the clearest front cover of an
+          English edition
         </p>
         <Suspense
           fallback={
@@ -558,25 +656,19 @@ export default function CatalogBook() {
                   Open Library has no covers for it.
                 </p>
               ) : (
-                <ul className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-9">
-                  {ids.map((id) => (
-                    <li key={id}>
-                      <Form method="post">
-                        <input type="hidden" name="intent" value="pickCover" />
-                        <input type="hidden" name="coverId" value={id} />
+                <ul className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                  {ids.map((id) => {
+                    const picked = coverField === String(id);
+                    return (
+                      <li key={id}>
                         <button
-                          type="submit"
-                          disabled={
-                            busy || (!linkedCover && id === book.coverId)
-                          }
-                          aria-label={
-                            !linkedCover && id === book.coverId
-                              ? `Cover ${id}, the one shown`
-                              : `Use cover ${id}`
-                          }
-                          className={`block w-full overflow-hidden rounded ${
-                            !linkedCover && id === book.coverId
-                              ? "ring-2 ring-stone-900 dark:ring-stone-100"
+                          type="button"
+                          onClick={() => setCoverField(String(id))}
+                          aria-pressed={picked}
+                          aria-label={`Cover ${id}`}
+                          className={`block w-full overflow-hidden rounded-sm ${
+                            picked
+                              ? "ring-2 ring-stone-900 ring-offset-2 dark:ring-stone-100 dark:ring-offset-stone-950"
                               : "hover:opacity-80"
                           }`}
                         >
@@ -588,66 +680,50 @@ export default function CatalogBook() {
                             className="aspect-[2/3] w-full"
                           />
                         </button>
-                      </Form>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               )
             }
           </Await>
         </Suspense>
-      </section>
-
-      <section aria-labelledby="copies-heading" className="mt-8">
-        <h3 id="copies-heading" className={heading}>
-          On shelves
-        </h3>
-        {copies.length ? (
-          <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
-            {copies.map((copy) => (
-              <li key={copy.id} className="flex items-center gap-3 py-2">
-                <BookCover
-                  cover={copy.cover}
-                  title={copy.title}
-                  author={copy.author}
-                  compact
-                  className="aspect-[2/3] w-8 shrink-0 rounded-sm"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-stone-900 dark:text-stone-100">
-                    {copy.title}
-                    <span className={muted}> · {copy.author}</span>
-                  </p>
-                  <p className={`truncate ${muted}`}>
-                    <Link
-                      to={`/dashboard/users/${copy.userId}`}
-                      className="underline-offset-2 hover:underline"
-                    >
-                      {copy.owner}
-                    </Link>
-                    {copy.demo ? " (demo)" : ""}
-                    {copy.isbn ? ` · ISBN ${copy.isbn}` : ""}
-                  </p>
-                </div>
-                <span className={`shrink-0 text-right ${muted}`}>
-                  {[
-                    !copy.cover && "no cover",
-                    !copy.description && "no description",
-                    !copy.subjects && "no subjects",
-                  ]
-                    .filter(Boolean)
-                    .join(", ") || "complete"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={`mt-2 text-sm ${muted}`}>
-            Not on anyone&rsquo;s shelf yet.
-          </p>
-        )}
-      </section>
-    </Layout>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
+        <input
+          type="checkbox"
+          name="copies"
+          defaultChecked
+          className="accent-forest-600"
+        />
+        Also update the {copies} {copies === 1 ? "copy" : "copies"} on
+        shelves (their owners&rsquo; own covers stay)
+      </label>
+      <div className="flex flex-wrap items-center gap-2 pt-2">
+        {next ? (
+          <button
+            type="submit"
+            name="then"
+            value="next"
+            disabled={busy}
+            className={primaryButton("lg")}
+          >
+            {saving && navigation.formData?.get("then") === "next"
+              ? "Saving…"
+              : "Save & next →"}
+          </button>
+        ) : null}
+        <button
+          type="submit"
+          disabled={busy}
+          className={next ? quietButton("lg") : primaryButton("lg")}
+        >
+          {saving && !navigation.formData?.get("then")
+            ? "Saving…"
+            : "Save changes"}
+        </button>
+      </div>
+    </Form>
   );
 }
 
@@ -665,7 +741,7 @@ function NeedsALook({
   hidden: boolean;
 }) {
   return (
-    <div className="mt-4 rounded-xl p-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
+    <div className="rounded-xl p-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
       {issues.length ? (
         <>
           <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
@@ -691,7 +767,7 @@ function NeedsALook({
         {issues.length ? (
           <Form method="post">
             <input type="hidden" name="intent" value="review" />
-            <button type="submit" disabled={busy} className={button}>
+            <button type="submit" disabled={busy} className={quietButton("sm")}>
               Looks fine as it is
             </button>
           </Form>
@@ -700,7 +776,7 @@ function NeedsALook({
           <Form method="post">
             <input type="hidden" name="intent" value="hide" />
             <input type="hidden" name="then" value="next" />
-            <button type="submit" disabled={busy} className={button}>
+            <button type="submit" disabled={busy} className={quietButton("sm")}>
               Junk: hide it
             </button>
           </Form>
