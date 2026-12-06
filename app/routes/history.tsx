@@ -23,6 +23,7 @@ import Layout from "~/components/layout";
 import { useListFilter } from "~/components/list-filter";
 import PersonLink from "~/components/person-link";
 import ShelfTabs from "~/components/shelf-tabs";
+import { useTimeZone } from "~/components/use-time-zone";
 import { getHistory, getShelfCounts, hideFromHistory } from "~/models/history.server";
 import { getUserById } from "~/models/user.server";
 import { seo } from "~/seo";
@@ -68,6 +69,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 type Entry = LoaderData<typeof loader>["entries"][number];
 
 function HistoryRow({ entry, friendIds }: { entry: Entry; friendIds: string[] }) {
+  const timeZone = useTimeZone();
   const hide = useFetcher();
   const borrowed = entry.kind === "borrowed";
   // First names: the rows say enough without the rest, and stay short
@@ -81,8 +83,8 @@ function HistoryRow({ entry, friendIds }: { entry: Entry; friendIds: string[] })
   // dates out and back ("Since" only as a fallback)
   const who = borrowed ? <>You borrowed from {person}</> : <>You lent to {person}</>;
   const when = entry.returnedAt
-    ? `${rowDate(entry.borrowedAt)} – ${rowDate(entry.returnedAt)}`
-    : `Since ${rowDate(entry.borrowedAt)}`;
+    ? `${rowDate(entry.borrowedAt, timeZone)} – ${rowDate(entry.returnedAt, timeZone)}`
+    : `Since ${rowDate(entry.borrowedAt, timeZone)}`;
 
   // What was said about it lives on the book's page. The row's button goes
   // there, with a heart in it when the book was loved: yours on a book you

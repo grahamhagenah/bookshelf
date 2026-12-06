@@ -29,6 +29,8 @@ import {
 } from "~/components/icons";
 import Layout from "~/components/layout";
 import { primaryButton, sectionHeading } from "~/components/ui";
+import { useTimeZone } from "~/components/use-time-zone";
+import { formatDate, monthDay } from "~/dates";
 import { sendAnnouncementEmail } from "~/email.server";
 import {
   getAdminUsers,
@@ -302,15 +304,8 @@ const bookLink =
 
 const DAY = 24 * 60 * 60 * 1000;
 // "Oct 22", with the year when it isn't this one ("Oct 22, 2027")
-const shortDate = (date: string | Date) => {
-  const when = new Date(date);
-  return when.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year:
-      when.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
-  });
-};
+const shortDate = (date: string | Date, timeZone: string) =>
+  monthDay(date, timeZone);
 
 // "today", "3d ago", "5w ago", or the month once it's older than a few months
 // Where a book in these lists opens. Its owner's copy is private, even
@@ -320,15 +315,15 @@ function bookHref(book: { openLibraryKey: string | null; userId: string }) {
   return workPath(book.openLibraryKey) ?? `/dashboard/users/${book.userId}`;
 }
 
-function ago(date: string | Date) {
+function ago(date: string | Date, timeZone: string) {
   const days = Math.floor((Date.now() - new Date(date).getTime()) / DAY);
   if (days < 1) return "today";
   if (days < 14) return `${days}d ago`;
   if (days < 90) return `${Math.floor(days / 7)}w ago`;
-  return new Date(date).toLocaleDateString("en-US", {
+  return formatDate(date, {
     month: "short",
     year: "numeric",
-  });
+  }, timeZone);
 }
 
 // The stat's icon tile and its chart: the accent for the page's headline
@@ -416,12 +411,13 @@ function DailyBars({
   days: { day: string; count: number }[];
   noun: [string, string];
 }) {
+  const timeZone = useTimeZone();
   const peak = Math.max(...days.map((d) => d.count));
   const max = Math.max(1, peak);
   const label = (count: number) =>
     `${count} ${count === 1 ? noun[0] : noun[1]}`;
   // Noon UTC, so the date reads the same in every timezone
-  const dayDate = (day: string) => shortDate(`${day}T12:00:00Z`);
+  const dayDate = (day: string) => shortDate(`${day}T12:00:00Z`, timeZone);
   return (
     <figure>
       <figcaption className="flex items-baseline justify-between gap-3">
@@ -496,6 +492,7 @@ function Plus({
   revenue: Data["revenue"];
   nearLimit: Data["nearLimit"];
 }) {
+  const timeZone = useTimeZone();
   const split = [
     revenue.monthly ? `${revenue.monthly} monthly` : null,
     revenue.yearly ? `${revenue.yearly} yearly` : null,
@@ -571,9 +568,9 @@ function Plus({
                   {user.pastDue
                     ? "Payment failing"
                     : user.endsAt
-                      ? `Ends ${shortDate(user.endsAt)}`
+                      ? `Ends ${shortDate(user.endsAt, timeZone)}`
                       : user.renewsAt
-                        ? `${user.startedAt ? `Since ${shortDate(user.startedAt)} · ` : ""}renews ${shortDate(user.renewsAt)}`
+                        ? `${user.startedAt ? `Since ${shortDate(user.startedAt, timeZone)} · ` : ""}renews ${shortDate(user.renewsAt, timeZone)}`
                         : user.gift
                           ? "From the dashboard"
                           : ""}
@@ -835,6 +832,7 @@ const day = (date: string | Date) =>
 // Every group: what it's called, what it's for, who's in it and how they
 // got there, and whether it's reading or meeting
 function GroupList({ groups }: { groups: Data["groupList"] }) {
+  const timeZone = useTimeZone();
   return (
     <section aria-labelledby="group-list">
       <h2 id="group-list" className={sectionHeading}>
@@ -855,7 +853,7 @@ function GroupList({ groups }: { groups: Data["groupList"] }) {
                 </h3>
                 <span className={mutedClass}>
                   Started {day(group.createdAt)} · active{" "}
-                  {ago(group.lastActive)}
+                  {ago(group.lastActive, timeZone)}
                 </span>
               </div>
               {group.description ? (
@@ -1253,6 +1251,7 @@ function Feedback({ feedback }: { feedback: Data["feedback"] }) {
 }
 
 function FeedbackItem({ item }: { item: Data["feedback"][number] }) {
+  const timeZone = useTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   // Delete asks on the page rather than with confirm(), which Safari can
   // silently stop showing; it then answers "cancel" and nothing happens
@@ -1285,7 +1284,7 @@ function FeedbackItem({ item }: { item: Data["feedback"][number] }) {
               </a>
             </>
           ) : null}
-          {item.page ? <> · from {item.page}</> : null} · {ago(item.createdAt)}
+          {item.page ? <> · from {item.page}</> : null} · {ago(item.createdAt, timeZone)}
         </p>
       </div>
       <div className="flex flex-shrink-0 items-start gap-2">
@@ -1386,6 +1385,7 @@ function Borrower({
 }
 
 function Lending({ lending }: { lending: Data["lending"] }) {
+  const timeZone = useTimeZone();
   return (
     <section aria-labelledby="lending">
       <h2 id="lending" className={sectionHeading}>
@@ -1423,7 +1423,7 @@ function Lending({ lending }: { lending: Data["lending"] }) {
                       · {loan.user.firstname} {loan.user.surname} →{" "}
                       <Borrower person={loan.borrower} />
                       {loan.borrowedAt
-                        ? ` · since ${shortDate(loan.borrowedAt)}`
+                        ? ` · since ${shortDate(loan.borrowedAt, timeZone)}`
                         : ""}
                     </span>
                   </span>
@@ -1437,7 +1437,7 @@ function Lending({ lending }: { lending: Data["lending"] }) {
                     <span
                       className={`whitespace-nowrap tabular-nums ${mutedClass}`}
                     >
-                      due {shortDate(loan.dueDate)}
+                      due {shortDate(loan.dueDate, timeZone)}
                     </span>
                   ) : null}
                 </li>
@@ -1468,14 +1468,14 @@ function Lending({ lending }: { lending: Data["lending"] }) {
                     {" "}
                     · {loan.book.user.firstname} {loan.book.user.surname} →{" "}
                     <Borrower person={loan.borrower} /> ·{" "}
-                    {shortDate(loan.borrowedAt)}
+                    {shortDate(loan.borrowedAt, timeZone)}
                   </span>
                 </span>
                 {loan.returnedAt ? (
                   <span
                     className={`whitespace-nowrap tabular-nums ${mutedClass}`}
                   >
-                    back {shortDate(loan.returnedAt)}
+                    back {shortDate(loan.returnedAt, timeZone)}
                   </span>
                 ) : null}
               </li>
@@ -1683,6 +1683,7 @@ function PlanSwitch({ user }: { user: AdminUser }) {
 const userColumns = "sm:grid-cols-[minmax(0,1fr)_4rem_4rem_4.5rem_6rem_4.5rem]";
 
 function UserRow({ user, isYou }: { user: AdminUser; isYou: boolean }) {
+  const timeZone = useTimeZone();
   const [open, setOpen] = useState(false);
   return (
     <li>
@@ -1719,7 +1720,7 @@ function UserRow({ user, isYou }: { user: AdminUser; isYou: boolean }) {
           {user.borrowedCount}
         </span>
         <span className={`text-right ${mutedClass}`}>
-          {ago(user.lastActive)}
+          {ago(user.lastActive, timeZone)}
         </span>
         {/* Fixed width, so Edit and Close don't nudge the row */}
         <button
@@ -1738,9 +1739,7 @@ function UserRow({ user, isYou }: { user: AdminUser; isYou: boolean }) {
         <div className="space-y-3 pb-4 text-sm text-stone-800 dark:text-stone-200">
           <p className={mutedClass}>
             Joined{" "}
-            {new Date(user.createdAt).toLocaleDateString("en-US", {
-              dateStyle: "medium",
-            })}
+            {formatDate(user.createdAt, { dateStyle: "medium" }, timeZone)}
             <span className="sm:hidden">
               {" "}
               · {user.bookCount} books · {user.friendCount} friends · borrowed{" "}

@@ -11,6 +11,7 @@ import { OLD_HOSTS, SITE_URL, seo } from "~/seo";
 import { getUser, renewedSessionCookie } from "~/session.server";
 import { sharePromptDismissed } from "~/share-prompt.server";
 import stylesheet from "~/styles/tailwind.css?url";
+import { timeZoneFromRequest } from "~/time-zone";
 import { themeOf } from "~/utils";
 
 import Analytics from "./components/analytics";
@@ -22,6 +23,7 @@ import Footer from "./components/footer";
 import Header from "./components/header";
 import LoadingBar from "./components/loading-bar";
 import SharePrompt from "./components/share-prompt";
+import { useKeepTimeZone } from "./components/use-time-zone";
 import VerifyEmailBanner from "./components/verify-email-banner";
 
 // Fallback for any page without its own meta; those are signed-in pages
@@ -80,6 +82,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     user,
     // Invite people without a public link yet, until they say no thanks,
     // once there's something on the shelf to show
+    // The person's own time zone, once their browser has said it, so
+    // dates on the page fall on their day (see ~/time-zone)
+    timeZone: timeZoneFromRequest(request),
     sharePrompt: Boolean(
       user &&
         !user.shareToken &&
@@ -95,7 +100,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 const FOLLOW_DEVICE = `if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.classList.add("dark")`;
 
 export default function App() {
-  const { user, sharePrompt } = useLoaderData<typeof loader>();
+  const { user, sharePrompt, timeZone } = useLoaderData<typeof loader>();
+  useKeepTimeZone(timeZone);
   const { pathname } = useLocation();
   const theme = themeOf(user);
   // A page that stands on its own (a public shelf) leaves out the app's

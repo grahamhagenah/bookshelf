@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 
+import { formatDate as formatDay } from "~/dates";
 import { groupPath } from "~/group-links";
 import type { FriendActivity, getNotePrompts, Lender } from "~/models/activity.server";
 import { useOptionalUser, workPath } from "~/utils";
@@ -11,27 +12,25 @@ import { meetingPast, meetingWhen } from "./group-board";
 import { BookmarkIcon, HeartIcon, PencilIcon } from "./icons";
 import PersonLink from "./person-link";
 import { primaryButton, quietButton } from "./ui";
+import { useTimeZone } from "./use-time-zone";
 
 type FeedItem = FriendActivity;
 type FeedBook = Extract<FeedItem, { kind: "added" }>["books"][number];
 type ElsewhereItem = Extract<FeedItem, { kind: "elsewhere" }>;
 type PickItem = Extract<FeedItem, { kind: "pick" }>;
 
-const formatDate = (date: string | Date) =>
-  new Date(date).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+const formatDate = (date: string | Date, timeZone: string) =>
+  formatDay(date, { month: "short", day: "numeric" }, timeZone);
 
 // "2h", "3d", then the date, as a feed would
-function ago(date: string | Date) {
+function ago(date: string | Date, timeZone: string) {
   const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
   if (minutes < 60) return `${Math.max(1, minutes)}m`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d`;
-  return formatDate(date);
+  return formatDate(date, timeZone);
 }
 
 // A small cover beside words: bigger on a phone, where the feed has the
@@ -68,6 +67,7 @@ function CoverBeside({
   body: string | null;
   at: string | Date;
 }) {
+  const timeZone = useTimeZone();
   return (
     <div className="mt-2 flex items-start gap-3">
       <Link to={to} title={book.title} className="flex-shrink-0">
@@ -85,7 +85,7 @@ function CoverBeside({
         <p
           className={`text-xs text-stone-400 dark:text-stone-500 ${body ? "mt-1" : ""}`}
         >
-          {formatDate(at)}
+          {formatDate(at, timeZone)}
         </p>
       </div>
     </div>
@@ -146,6 +146,7 @@ export default function FriendActivityItem({
   item: FeedItem;
   friendIds: string[];
 }) {
+  const timeZone = useTimeZone();
   // Who's looking, to call them "you" among a group's people
   const viewer = useOptionalUser();
   const name = (
@@ -195,7 +196,7 @@ export default function FriendActivityItem({
               <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">
                 {item.meeting?.at
                   ? `${meetingPast(item.meeting.at) ? "Met" : "Meets"} ${meetingWhen(item.meeting.at)}`
-                  : formatDate(item.at)}
+                  : formatDate(item.at, timeZone)}
               </p>
             </div>
           </div>
@@ -296,7 +297,7 @@ export default function FriendActivityItem({
         ) : (
           <>
             <p className="text-xs text-stone-400 dark:text-stone-500 mt-0.5">
-              {formatDate(item.at)}
+              {formatDate(item.at, timeZone)}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {books.map((book) => (
@@ -828,6 +829,7 @@ export function FeedPost({
   friendIds: string[];
   userId: string;
 }) {
+  const timeZone = useTimeZone();
   // Your own notes show in your feed too, as friends will see them
   const name = (
     <strong className="font-semibold text-stone-900 dark:text-stone-100">
@@ -913,10 +915,12 @@ export function FeedPost({
             <span className="text-stone-400 dark:text-stone-500"> · </span>
             <time
               dateTime={new Date(item.at).toISOString()}
-              title={new Date(item.at).toLocaleString()}
+              title={new Date(item.at).toLocaleString("en-US", { timeZone })}
+              // "2h" can tick over between the server and the browser
+              suppressHydrationWarning
               className="text-sm text-stone-400 dark:text-stone-500"
             >
-              {ago(item.at)}
+              {ago(item.at, timeZone)}
             </time>
           </p>
         </div>

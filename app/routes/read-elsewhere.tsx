@@ -18,6 +18,7 @@ import EmptyList from "~/components/empty-list";
 import { ReadIcon } from "~/components/icons";
 import Layout from "~/components/layout";
 import ShelfTabs from "~/components/shelf-tabs";
+import { useTimeZone } from "~/components/use-time-zone";
 import { getShelfCounts } from "~/models/history.server";
 import { findImportedWorks } from "~/models/import.server";
 import { listMyWorkNotes, removeWorkNote } from "~/models/work-note.server";
@@ -93,6 +94,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 const isWork = (key: string) => key.startsWith("/works/");
 
 export default function ReadElsewhere() {
+  const timeZone = useTimeZone();
   const { items, counts } = useLoaderData<typeof loader>();
 
   return (
@@ -151,7 +153,7 @@ export default function ReadElsewhere() {
                     line={
                       <RowLine>
                         {item.readAt ? "You read it" : item.body ? "You left a note" : "You loved it"}
-                        {item.readAt ? <RowSub>{rowDate(item.readAt)}</RowSub> : null}
+                        {item.readAt ? <RowSub>{rowDate(item.readAt, timeZone)}</RowSub> : null}
                       </RowLine>
                     }
                     actions={

@@ -9,6 +9,8 @@ import Layout from "~/components/layout";
 import PersonLink from "~/components/person-link";
 import SideRail from "~/components/side-rail";
 import { primaryButton, quietButton, sectionHeading } from "~/components/ui";
+import { useTimeZone } from "~/components/use-time-zone";
+import { dayIn, formatDate } from "~/dates";
 import { prisma } from "~/db.server";
 import { sendRequestAnswerEmail } from "~/email.server";
 import { groupPath } from "~/group-links";
@@ -228,19 +230,16 @@ const NEEDS_ACTION = new Set([
 
 const DAY = 24 * 60 * 60 * 1000;
 
-function startOfDay(date: Date) {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  ).getTime();
-}
+// Days since the date, by the calendar where the person is
+const daysAgo = (date: string | Date, timeZone: string) =>
+  Math.round((dayIn(new Date(), timeZone) - dayIn(date, timeZone)) / DAY);
 
 // "Today", "Yesterday", then the date
-function when(dateString: string | Date, withTime = false) {
+function when(dateString: string | Date, timeZone: string, withTime = false) {
   const date = new Date(dateString);
-  const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / DAY);
-  const time = date.toLocaleTimeString(undefined, {
+  const days = daysAgo(date, timeZone);
+  const time = date.toLocaleTimeString("en-US", {
+    timeZone,
     hour: "numeric",
     minute: "2-digit",
   });
@@ -249,18 +248,13 @@ function when(dateString: string | Date, withTime = false) {
       ? "Today"
       : days === 1
         ? "Yesterday"
-        : date.toLocaleDateString(undefined, {
-            month: "short",
-            day: "numeric",
-          });
+        : formatDate(date, { month: "short", day: "numeric" }, timeZone);
   return withTime || days <= 1 ? `${day}, ${time}` : day;
 }
 
 // Which bunch an older notification goes in
-function bucket(dateString: string | Date) {
-  const days = Math.round(
-    (startOfDay(new Date()) - startOfDay(new Date(dateString))) / DAY,
-  );
+function bucket(dateString: string | Date, timeZone: string) {
+  const days = daysAgo(dateString, timeZone);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return "This week";
@@ -395,6 +389,7 @@ function joinedNames(names: string[]) {
 // Everyone who joined one of your groups lately, as one notice rather than
 // one each: a club's first evening can bring a dozen
 function JoinedTogether({ notifications }: { notifications: ActivityNotification[] }) {
+  const timeZone = useTimeZone();
   const [latest] = notifications;
   const group = latest.message ?? "the group";
   return (
@@ -405,7 +400,7 @@ function JoinedTogether({ notifications }: { notifications: ActivityNotification
       <Card
         type="GROUP_JOINED"
         person={{ name: latest.senderName, icon: latest.sender?.profileEmoji }}
-        date={when(latest.createdAt)}
+        date={when(latest.createdAt, timeZone)}
         actions={
           latest.groupId ? (
             <a href={groupPath({ id: latest.groupId, name: group })} className={quietAction}>
@@ -457,6 +452,7 @@ function ActivityItem({
   // A return the owner can still say never happened
   canUndoReturn?: boolean;
 }) {
+  const timeZone = useTimeZone();
   const type = notification.type || "FRIEND_REQUEST";
   const name = (
     <strong className="font-semibold">
@@ -808,7 +804,7 @@ function ActivityItem({
           name: notification.senderName,
           icon: notification.sender?.profileEmoji,
         }}
-        date={when(notification.createdAt)}
+        date={when(notification.createdAt, timeZone)}
         actions={actions}
         dismiss={dismissable}
       >
@@ -982,6 +978,7 @@ function SectionHeading({
 const BUCKETS = ["Today", "Yesterday", "This week", "This month", "Older"];
 
 export default function Activity() {
+  const timeZone = useTimeZone();
   const data = useLoaderData<typeof loader>();
   const unread = data.user?.notificationsReceived ?? [];
   const needsAction = unread.filter((n) =>
@@ -998,7 +995,7 @@ export default function Activity() {
   );
   const earlier = BUCKETS.map((label) => ({
     label,
-    items: history.filter((n) => bucket(n.createdAt) === label),
+    items: history.filter((n) => bucket(n.createdAt, timeZone) === label),
   })).filter((group) => group.items.length > 0);
   const section = "max-w-3xl";
   const list = "space-y-3";
@@ -1094,7 +1091,7 @@ export default function Activity() {
                   person={{
                     name: `${request.receiver.firstname} ${request.receiver.surname}`,
                   }}
-                  date={`Asked ${when(request.createdAt).toLowerCase()}`}
+                  date={`Asked ${when(request.createdAt, timeZone).toLowerCase()}`}
                   actions={
                     <a
                       href={`/books/${request.bookId}`}
@@ -1144,7 +1141,7 @@ export default function Activity() {
                           {getHistoryText(notification, data.friendIds)}
                         </span>
                         <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">
-                          {when(notification.createdAt, true)}
+                          {when(notification.createdAt, timeZone, true)}
                         </span>
                       </div>
                     </li>

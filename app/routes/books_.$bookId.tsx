@@ -19,8 +19,9 @@ import {
   sectionHeading,
   textField,
 } from "~/components/ui";
+import { useDates } from "~/components/use-time-zone";
 import { importCover, isOpenLibraryCover } from "~/covers.server";
-import { daysUntil, dueText, dueTone } from "~/due";
+import { formatDate, isThisYear } from "~/dates";
 import { sendBookRequestEmail } from "~/email.server";
 import { isNotLending, lendingAgainOn, NOT_LENDING_CHOICES, notLendingEnd, REQUEST_NOTE_MAX } from "~/lending";
 import {
@@ -98,19 +99,8 @@ import {
 import type { CoversResponse } from "~/routes/api.covers";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
+import { timeZoneFromRequest } from "~/time-zone";
 import { cleanSubjects, coverSrc, editionPublisher, ENGLISH_EDITION_FIELDS, ENGLISH_EDITION_PARAMS, type LoaderData, badReadDate, parseReadDate, stripMarkdown, workPath } from "~/utils";
-
-// "Oct 21", adding the year only when it isn't this year
-const monthDay = (date: string | Date) => {
-  const d = new Date(date);
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(d.getFullYear() !== new Date().getFullYear()
-      ? { year: "numeric" }
-      : {}),
-  });
-};
 
 // A fix offered right where something's missing
 const gapLink =
@@ -402,6 +392,7 @@ export const handle = {
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
+  const timeZone = timeZoneFromRequest(request);
   invariant(params.bookId, "bookId not found");
 
   let book = await getBookById(params.bookId);
@@ -476,13 +467,14 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     const loan = lendingHistory.find((entry) => entry.borrower.id === writerId);
     if (!loan) return null;
     if (!loan.returnedAt) return "Borrowing this copy now";
-    const when = new Date(loan.borrowedAt);
-    return `Borrowed this copy in ${when.toLocaleDateString("en-US", {
-      month: "long",
-      ...(when.getFullYear() !== new Date().getFullYear()
-        ? { year: "numeric" }
-        : {}),
-    })}`;
+    return `Borrowed this copy in ${formatDate(
+      loan.borrowedAt,
+      {
+        month: "long",
+        ...(isThisYear(loan.borrowedAt, timeZone) ? {} : { year: "numeric" }),
+      },
+      timeZone,
+    )}`;
   };
   const notes = [
     ...readerNotes.map((note) => ({ ...note, context: copyTie(note.user.id) })),
@@ -1209,6 +1201,7 @@ function useNotLending(until: string | Date | null) {
 
 // On the page itself, only while it's off: easy to forget otherwise
 function NotLendingNotice({ until }: { until: string | Date | null }) {
+  const { monthDay } = useDates();
   const { fetcher, off, againOn } = useNotLending(until);
   if (!off) return null;
   return (
@@ -1234,6 +1227,7 @@ function NotLendingNotice({ until }: { until: string | Date | null }) {
 
 // Under Edit details, beside Refresh and Delete: rarely needed
 function NotLendingSetting({ until }: { until: string | Date | null }) {
+  const { monthDay } = useDates();
   const { fetcher, off, againOn } = useNotLending(until);
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1459,6 +1453,7 @@ type BookData = LoaderData<typeof loader>;
 // A few facts beside the cover: where the book is, when it arrived, how
 // often it's been lent
 function BookFacts({ data }: { data: BookData }) {
+  const { daysUntil, dueText } = useDates();
   const { book } = data;
   const rows: [string, React.ReactNode][] = [];
 
@@ -1632,6 +1627,7 @@ function CoverPicker({
 // history: who, until when, and what you can do about it, each choice
 // under a line saying what it's for
 function LoanCard({ data }: { data: BookData }) {
+  const { daysUntil, dueTone, monthDay } = useDates();
   const reminder = useFetcher<{ reminderSent?: boolean }>();
   const extend = useFetcher<{ loanExtended?: boolean }>();
   const returned = useFetcher();
@@ -1814,6 +1810,7 @@ function LoanCard({ data }: { data: BookData }) {
 // When the copy that's out is due back. The owner and the borrower are
 // told if it's late; anyone else just sees that someone has it.
 function CurrentLoan({ data }: { data: BookData }) {
+  const { dueTone, monthDay } = useDates();
   const due = data.book.dueDate;
   if (!due) return <>has it now</>;
   const tone = dueTone(due);
@@ -1923,6 +1920,7 @@ function LendingSummary({ data }: { data: BookData }) {
 }
 
 function LendingHistory({ data }: { data: BookData }) {
+  const { monthDay } = useDates();
   const {
     book,
     currentUser,
@@ -2068,6 +2066,7 @@ function LendingHistory({ data }: { data: BookData }) {
 }
 
 export default function BookDetailsPage() {
+  const { monthDay } = useDates();
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>() as {
     success?: boolean;

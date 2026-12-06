@@ -1,7 +1,6 @@
 import { Fragment } from "react";
 import { Link, useFetcher } from "react-router";
 
-import { daysUntil, dueText, dueTone } from "~/due";
 import type { FriendActivity } from "~/models/activity.server";
 import type { getHomeBooks } from "~/models/book.server";
 
@@ -12,6 +11,7 @@ import { InviteButtons } from "./invite-message";
 import ShareShelfOffer from "./share-shelf-offer";
 import { AddLink } from "./shelf-tabs";
 import { dueToneText, sectionHeading } from "./ui";
+import { useDates } from "./use-time-zone";
 
 // The signed-in home page: a row of your newest books, a row from your
 // want-to-read list, then your loans both ways side by side, with what
@@ -50,7 +50,10 @@ const COMING_UP_DAYS = 7;
 // How a loan's due date reads in the lists: in words (see dueText), a
 // little heavier once it's within the week, amber in the last couple of
 // days and red once it's late
-function dueLabel(dueDate: string | Date) {
+function dueLabel(
+  dueDate: string | Date,
+  { daysUntil, dueText, dueTone }: ReturnType<typeof useDates>,
+) {
   const tone = dueTone(dueDate);
   return {
     text: dueText(dueDate),
@@ -85,10 +88,11 @@ export interface LoanEntry {
 }
 
 function LoanRows({ entries, personLabel }: { entries: LoanEntry[]; personLabel: string }) {
+  const dates = useDates();
   return (
     <ul className="divide-y divide-stone-100 dark:divide-stone-900">
       {entries.map(({ book, person, note, line }) => {
-        const due = !line && book.dueDate ? dueLabel(book.dueDate) : null;
+        const due = !line && book.dueDate ? dueLabel(book.dueDate, dates) : null;
         return (
           <li key={book.id}>
             <Link

@@ -1,4 +1,5 @@
-import { dueText, dueTone } from "./due";
+import { monthDay } from "./dates";
+import { daysUntil, dueText, dueTone } from "./due";
 
 test("due dates read the way you'd say them", () => {
   // A Monday, midday
@@ -34,4 +35,16 @@ test("a loan is due soon within two days and late once its day has passed", () =
   expect(dueTone(on(0), now)).toBe("soon");
   expect(dueTone(on(2), now)).toBe("soon");
   expect(dueTone(on(3), now)).toBe(null);
+});
+
+test("due dates go by the calendar where the person is", () => {
+  // 3am on Mar 3 in UTC is still the evening of Mar 2 in Chicago
+  const now = new Date(Date.UTC(2026, 2, 3, 3));
+  const due = new Date(Date.UTC(2026, 2, 3, 15));
+  expect(daysUntil(due, now, "UTC")).toBe(0);
+  expect(dueText(due, now, "UTC")).toBe("due today");
+  expect(daysUntil(due, now, "America/Chicago")).toBe(1);
+  expect(dueText(due, now, "America/Chicago")).toBe("due tomorrow");
+  expect(dueTone(new Date(Date.UTC(2026, 2, 3, 1)), now, "America/Chicago")).toBe("soon");
+  expect(monthDay(new Date(Date.UTC(2026, 2, 3, 1)), "America/Chicago")).toBe("Mar 2");
 });

@@ -3,6 +3,8 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import invariant from "tiny-invariant";
 
 import Library from "~/components/library";
+import { useTimeZone } from "~/components/use-time-zone";
+import { formatDate } from "~/dates";
 import { getBookListItems } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
 import { getLoveCounts } from "~/models/note.server";
@@ -46,6 +48,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 };
 
 export default function AdminShelf() {
+  const timeZone = useTimeZone();
   const { name, email, joined, shared, bookListItems } = useLoaderData<typeof loader>();
   return (
     <Library
@@ -63,7 +66,7 @@ export default function AdminShelf() {
           <h1 className="mt-2 text-xl font-semibold text-stone-900 dark:text-stone-50">{name}&rsquo;s shelf</h1>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             {email} · joined{" "}
-            {new Date(joined).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} ·{" "}
+            {formatDate(joined, { month: "short", day: "numeric", year: "numeric" }, timeZone)} ·{" "}
             {bookListItems.length} {bookListItems.length === 1 ? "book" : "books"}
             {shared ? " · a shared shelf" : ""}
           </p>
