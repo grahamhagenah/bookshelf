@@ -1,6 +1,7 @@
 import { prisma } from "~/db.server";
 import type { Book, User } from "~/generated/prisma/client";
 import { isNotLending } from "~/lending";
+import { tidyTitle } from "~/utils";
 import type { Work } from "~/works";
 import { normalizeTitle, sameWork } from "~/works";
 
@@ -79,7 +80,7 @@ export async function addWantToRead(
   return prisma.wantToRead.create({
     data: {
       userId,
-      title: book.title,
+      title: tidyTitle(book.title, book.author),
       author: book.author,
       cover: await withSharedCover(book.cover, book),
       openLibraryKey: book.openLibraryKey ?? null,

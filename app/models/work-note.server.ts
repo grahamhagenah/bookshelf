@@ -1,5 +1,6 @@
 import { prisma } from "~/db.server";
 import type { Book, User } from "~/generated/prisma/client";
+import { tidyTitle } from "~/utils";
 import { sameWork } from "~/works";
 
 import { shelfIds } from "./household.server";
@@ -176,7 +177,7 @@ export async function saveWorkNote(
   const readAt =
     change.read === undefined ? undefined : change.read ? (change.readAt ?? new Date()) : null;
   const snapshot = {
-    title: work.title,
+    title: tidyTitle(work.title, work.author),
     author: work.author,
     cover: await withSharedCover(work.cover, { openLibraryKey: work.key }),
   };

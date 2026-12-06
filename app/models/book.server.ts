@@ -1,6 +1,6 @@
 import { prisma } from "~/db.server";
 import type { User, Book } from "~/generated/prisma/client";
-import { cleanSubjects, hasTranslationSubjects } from "~/utils";
+import { cleanSubjects, hasTranslationSubjects, tidyTitle } from "~/utils";
 import type { Work } from "~/works";
 import { sameWork } from "~/works";
 
@@ -190,7 +190,7 @@ export async function createBook({
 }) {
   const book = await prisma.book.create({
     data: {
-      title,
+      title: tidyTitle(title, author),
       author,
       body,
       // A cover someone else picked for this book, over Open Library's
