@@ -292,13 +292,44 @@ export const isCollection = (doc: SearchDoc) =>
   COLLECTION.test(doc.title ?? "");
 
 // The same title twice: a real book and a thin listing of its name. The
-// thin one goes.
+// thin one goes. "The Great Gatsby: A Novel" and "Great Gatsby" are one title.
 const titleKey = (title: string) =>
   title
     .split(":")[0]
+    .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+    .trim()
+    .replace(/^(the|a|an) /, "");
+
+// Whose it is, by first initial and surname, so "F. Scott Fitzgerald" and
+// "Francis Scott Fitzgerald" are one person and Frank and Brian Herbert two
+const authorKey = (doc: SearchDoc) => {
+  const names = (doc.author_name?.[0] ?? "")
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z\s]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  return names.length ? `${names[0][0]} ${names[names.length - 1]}` : "";
+};
+
+// Open Library keeps many listings of a well-known book besides the real
+// one: an edition someone added on its own, never joined up. Same title,
+// same author: one row, the listing with the most editions, which is the
+// one other people's copies are joined to. It takes the place of the
+// first of them in the results.
+function oneRowPerBook<T extends SearchDoc>(docs: T[]): T[] {
+  // Map keeps the order keys were first seen in
+  const best = new Map<string, T>();
+  for (const doc of docs) {
+    const key = `${titleKey(doc.title ?? "")}|${authorKey(doc)}`;
+    const kept = best.get(key);
+    if (!kept || (doc.edition_count ?? 0) > (kept.edition_count ?? 0)) best.set(key, doc);
+  }
+  return [...best.values()];
+}
 
 export function tidySearchResults<T extends SearchDoc>(docs: T[]): T[] {
   const kept = docs.filter((doc) => !isKnockoff(doc));
@@ -310,11 +341,13 @@ export function tidySearchResults<T extends SearchDoc>(docs: T[]): T[] {
       Math.max(strongest.get(key) ?? 0, doc.edition_count ?? 0),
     );
   }
-  const real = kept.filter((doc) => {
-    const best = strongest.get(titleKey(doc.title ?? "")) ?? 0;
-    const copycat = (doc.edition_count ?? 0) <= 1 && thin(doc) && best >= 5;
-    return !copycat;
-  });
+  const real = oneRowPerBook(
+    kept.filter((doc) => {
+      const best = strongest.get(titleKey(doc.title ?? "")) ?? 0;
+      const copycat = (doc.edition_count ?? 0) <= 1 && thin(doc) && best >= 5;
+      return !copycat;
+    }),
+  );
   // Box sets and omnibus editions after the books themselves
   return [
     ...real.filter((doc) => !isCollection(doc)),
