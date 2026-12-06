@@ -41,9 +41,7 @@ function AddFromSuggestion({
   const added = fetcher.data?.success === true;
   const owned = book.inLibrary || fetcher.data?.alreadyExists === true;
   // Which of the two was pressed, while it's saving
-  const pending = fetcher.formData
-    ? (fetcher.formData.get("intent") ?? "add")
-    : null;
+  const pending = fetcher.formData ? fetcher.formData.get("intent") ?? "add" : null;
   // Every state sits in the same fixed box, so the row doesn't shift when
   // "+ Add" turns into "Adding…" and then "Added ✓"
   const slot = `inline-flex h-6 flex-shrink-0 items-center justify-end gap-1.5 ${
@@ -73,11 +71,7 @@ function AddFromSuggestion({
       <span
         className={`${slot} whitespace-nowrap text-xs text-stone-400 dark:text-stone-500`}
       >
-        {added
-          ? fetcher.data?.wanted
-            ? "On your list ✓"
-            : "Added ✓"
-          : "On your shelf"}
+        {added ? (fetcher.data?.wanted ? "On your list ✓" : "Added ✓") : "On your shelf"}
       </span>
     );
   }
@@ -110,8 +104,7 @@ function AddFromSuggestion({
   if (want) {
     // On the list the moment it's pressed, rather than a "Saving…" that
     // flashes past
-    if (book.wanted || pending === "want")
-      return <span className={slot}>{listed}</span>;
+    if (book.wanted || pending === "want") return <span className={slot}>{listed}</span>;
     return (
       <span className={slot}>
         <button
@@ -275,81 +268,63 @@ export default function SearchBox({
   const isLoading = !fromOpenLibrary && openLibraryFetcher.state === "loading";
 
   return (
-    // In the header on a phone, the suggestions hang from the header itself
-    // (sticky, so they're placed against it), the screen's width less its
-    // margins; elsewhere, from the box
-    <div className={inHeader ? "flex-1 md:relative" : "relative flex-1"}>
-      <div className="relative">
-        <div
-          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${
-            inHeader
-              ? "left-3 md:left-2.5 text-stone-400/80 dark:text-stone-500"
-              : "left-3 text-stone-400"
-          }`}
-        >
-          <SearchIcon size={inHeader ? 15 : 18} />
-        </div>
-        {/* The header's placeholder, shorter on a phone: an input's own
-          can't change with the screen. Gone once there's something typed */}
-        {inHeader && !value ? (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-9 right-3 flex items-center truncate text-base text-stone-400 md:left-8 md:text-sm dark:text-stone-500"
-          >
-            <span className="truncate md:hidden">Search books</span>
-            <span className="hidden truncate md:inline">
-              Search or add books
-            </span>
-          </span>
-        ) : null}
-        <input
-          ref={inputRef}
-          type="text"
-          name="q"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setOpen(true);
-            setActive(-1);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
-          onKeyDown={onKeyDown}
-          placeholder={inHeader ? undefined : "Search by title or author"}
-          aria-label={
-            inHeader ? "Search or add books" : "Search by title or author"
-          }
-          // Arriving on an empty search page (e.g. from Add books), start typing
-          // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus={!inHeader && !defaultValue ? true : undefined}
-          role="combobox"
-          aria-expanded={showList}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={active >= 0 ? optionId(active) : undefined}
-          autoComplete="off"
-          // Phone keyboards label their Enter key "Search"
-          enterKeyHint="search"
-          className={`w-full rounded-md border focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10 transition-colors ${
-            inHeader
-              ? // Quiet until used: no border, a faint fill, outlined on focus.
-                // 16px on phones, or iPhones zoom the page in when it's tapped
-                "h-10 pl-9 text-base md:h-8 md:pl-8 md:text-sm pr-3 border-stone-200 hover:border-stone-300 bg-stone-50 hover:bg-stone-100 focus:bg-white dark:border-stone-700 dark:hover:border-stone-600 dark:bg-stone-900 dark:hover:bg-stone-800 dark:focus:bg-stone-900 placeholder:text-stone-400 dark:placeholder:text-stone-500"
-              : "pl-10 pr-4 py-2.5 text-base border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 placeholder:text-stone-400"
-          }`}
-        />
+    <div className="relative flex-1">
+      <div
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${
+          inHeader
+            ? "left-2.5 text-stone-400/80 dark:text-stone-500"
+            : "left-3 text-stone-400"
+        }`}
+      >
+        <SearchIcon size={inHeader ? 15 : 18} />
       </div>
+      <input
+        ref={inputRef}
+        type="text"
+        name="q"
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setOpen(true);
+          setActive(-1);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKeyDown}
+        placeholder={
+          inHeader ? "Search or add books" : "Search by title or author"
+        }
+        aria-label={
+          inHeader ? "Search or add books" : "Search by title or author"
+        }
+        // Arriving on an empty search page (e.g. from Add books), start typing
+        // eslint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus={!inHeader && !defaultValue ? true : undefined}
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+        autoComplete="off"
+        // Phone keyboards label their Enter key "Search"
+        enterKeyHint="search"
+        className={`w-full rounded-md border focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10 transition-colors ${
+          inHeader
+            ? // Quiet until used: no border, a faint fill, outlined on focus
+              "h-8 pl-8 pr-3 text-sm border-stone-200 hover:border-stone-300 bg-stone-50 hover:bg-stone-100 focus:bg-white dark:border-stone-700 dark:hover:border-stone-600 dark:bg-stone-900 dark:hover:bg-stone-800 dark:focus:bg-stone-900 placeholder:text-stone-400 dark:placeholder:text-stone-500"
+            : "pl-10 pr-4 py-2.5 text-base border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 placeholder:text-stone-400"
+        }`}
+      />
 
       {showList ? (
         <ul
           id={listId}
           role="listbox"
           aria-label="Suggestions"
-          // In the header the box is narrow, so the list can be wider than
-          // it; on a phone, the screen's width under the header
+          // In the header the box is narrow, so the list can be wider than it
           className={`absolute top-full z-30 mt-1 overflow-hidden ${
             inHeader
-              ? "inset-x-4 md:inset-x-auto md:left-0 md:min-w-full md:w-[min(26rem,calc(100vw-2rem))]"
+              ? "left-0 min-w-full w-[min(26rem,calc(100vw-2rem))]"
               : "left-0 right-0"
           } rounded-lg border border-stone-200/80 dark:border-stone-800 bg-white dark:bg-stone-900 py-1 shadow-soft text-left`}
           // Keep focus in the input so a click registers before blur closes it
