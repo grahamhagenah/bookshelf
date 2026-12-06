@@ -19,6 +19,16 @@ export const sessionStorage = createCookieSessionStorage({
 });
 
 const USER_SESSION_KEY = "userId";
+// Whether this login was asked to last (not on a shared computer), and
+// when its cookie was last sent again
+const REMEMBER_KEY = "remember";
+const RENEWED_KEY = "renewedAt";
+
+// A remembered login lasts a year from the last visit; browsers keep a
+// cookie for 400 days at most
+const REMEMBER_SECONDS = 60 * 60 * 24 * 365;
+// Sent again at most once a day, not on every request
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export async function getSession(request: Request) {
   const cookie = request.headers.get("Cookie");
@@ -68,15 +78,30 @@ export async function createUserSession({
 }) {
   const session = await getSession(request);
   session.set(USER_SESSION_KEY, userId);
+  session.set(REMEMBER_KEY, remember);
+  session.set(RENEWED_KEY, Date.now());
   return redirect(redirectTo, {
     headers: {
       "Set-Cookie": await sessionStorage.commitSession(session, {
-        maxAge: remember
-          ? 60 * 60 * 24 * 7 // 7 days
-          : undefined,
+        // Without it, the login ends when the browser closes
+        maxAge: remember ? REMEMBER_SECONDS : undefined,
       }),
     },
   });
+}
+
+// A remembered login's cookie, sent again so it lasts a year from now,
+// when it was last sent more than a day ago; null when it needn't be.
+// Logins from before this was kept count as remembered.
+export async function renewedSessionCookie(request: Request, now = Date.now()) {
+  const session = await getSession(request);
+  if (!session.get(USER_SESSION_KEY)) return null;
+  if (session.get(REMEMBER_KEY) === false) return null;
+  const renewedAt = session.get(RENEWED_KEY);
+  if (typeof renewedAt === "number" && now - renewedAt < RENEW_AFTER_MS) return null;
+  session.set(REMEMBER_KEY, true);
+  session.set(RENEWED_KEY, now);
+  return sessionStorage.commitSession(session, { maxAge: REMEMBER_SECONDS });
 }
 
 export async function logout(request: Request) {

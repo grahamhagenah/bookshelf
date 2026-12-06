@@ -39,7 +39,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
   // Signed straight in with the new password
-  return createUserSession({ request, userId, remember: false, redirectTo: "/" });
+  return createUserSession({ request, userId, remember: true, redirectTo: "/" });
 };
 
 

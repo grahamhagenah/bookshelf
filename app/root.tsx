@@ -8,7 +8,7 @@ import { hasBooks } from "~/models/book.server";
 import { markDemoExplored } from "~/models/demo.server";
 import { pageUrl } from "~/page-url";
 import { OLD_HOSTS, SITE_URL, seo } from "~/seo";
-import { getUser } from "~/session.server";
+import { getUser, renewedSessionCookie } from "~/session.server";
 import { sharePromptDismissed } from "~/share-prompt.server";
 import stylesheet from "~/styles/tailwind.css?url";
 import { themeOf } from "~/utils";
@@ -73,6 +73,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (user?.demoGroup && !user.demoExploredAt && pageUrl(request).pathname !== "/") {
     await markDemoExplored(user.id);
   }
+  // Someone who keeps using Stacks stays logged in
+  const renewed = user ? await renewedSessionCookie(request) : null;
   return data({
     user,
     // Invite people without a public link yet, until they say no thanks,
@@ -83,7 +85,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         !sharePromptDismissed(request) &&
         (await hasBooks(user.id)),
     ),
-  });
+  }, renewed ? { headers: { "Set-Cookie": renewed } } : undefined);
 };
 
 // For "match my device": goes dark before the first paint, so a dark
