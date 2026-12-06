@@ -512,14 +512,6 @@ export async function applyFixToCopies(key: string) {
   return count;
 }
 
-// Picks one of Open Library's covers for the work, as a hand fix
-export async function pickCatalogCover(key: string, coverId: number) {
-  await prisma.catalogBook.update({
-    where: { key },
-    data: { coverId, editedAt: new Date() },
-  });
-}
-
 // Open Library's cover for the work as books keep it, or none
 export async function openLibraryCoverFor(key: string) {
   const book = await prisma.catalogBook.findUnique({
