@@ -6,6 +6,11 @@ import { renderToPipeableStream } from "react-dom/server";
 import type { EntryContext } from "react-router";
 import { ServerRouter } from "react-router";
 
+import { startCoverKeeper } from "~/models/cover-keeper.server";
+
+// Fetches covers ahead of time, so nobody waits on Open Library for one
+startCoverKeeper();
+
 // How long a page may keep streaming deferred data before the server
 // gives up on it. The search page waits up to twelve seconds for Open
 // Library, so this has to outlast that.

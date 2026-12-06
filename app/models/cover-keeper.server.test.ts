@@ -1,0 +1,66 @@
+// @vitest-environment node
+import { makeBook, makeUser, prisma } from "../../test/db";
+
+import { coverPaths, getCoverStatus, keepCovers, wantedCoverPaths } from "./cover-keeper.server";
+
+const shelve = async (userId: string, cover: string) => {
+  const book = await makeBook(userId);
+  await prisma.book.update({ where: { id: book.id }, data: { cover } });
+};
+
+const unique = () => String(Math.floor(Math.random() * 1e9) + 1e9);
+
+test("a stored cover maps to its medium and large paths under /covers", () => {
+  expect(coverPaths("https://covers.openlibrary.org/b/id/123-L.jpg")).toEqual([
+    "b/id/123-M.jpg",
+    "b/id/123-L.jpg",
+  ]);
+  expect(coverPaths(`/covers/custom/${"a".repeat(40)}-L.jpg`)).toEqual([
+    `custom/${"a".repeat(40)}-M.jpg`,
+    `custom/${"a".repeat(40)}-L.jpg`,
+  ]);
+  // Kept somewhere else, or none at all: nothing to fetch
+  expect(coverPaths("https://example.com/cover.jpg")).toEqual([]);
+  expect(coverPaths("")).toEqual([]);
+});
+
+test("shelf covers and widely read search results are wanted, obscure ones aren't", async () => {
+  const user = await makeUser();
+  const shelf = unique();
+  const popular = unique();
+  const obscure = unique();
+  await shelve(user.id, `https://covers.openlibrary.org/b/id/${shelf}-L.jpg`);
+  await prisma.catalogBook.createMany({
+    data: [
+      { key: `/works/OL${popular}W`, title: "Popular", coverId: Number(popular), editions: 300 },
+      { key: `/works/OL${obscure}W`, title: "Obscure", coverId: Number(obscure), editions: 2 },
+    ],
+  });
+  const paths = await wantedCoverPaths();
+  expect(paths).toContain(`b/id/${shelf}-M.jpg`);
+  expect(paths).toContain(`b/id/${shelf}-L.jpg`);
+  expect(paths).toContain(`b/id/${popular}-M.jpg`);
+  expect(paths.some((path) => path.includes(obscure))).toBe(false);
+});
+
+test("keepCovers fetches covers not kept yet, and the status counts them", async () => {
+  const user = await makeUser();
+  const id = unique();
+  await shelve(user.id, `https://covers.openlibrary.org/b/id/${id}-L.jpg`);
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(String(url));
+    return String(url).includes(id)
+      ? new Response(new Uint8Array(900), { status: 200 })
+      : new Response("", { status: 404 });
+  });
+  const run = await keepCovers();
+  await vi.waitFor(() => expect(run.finishedAt).not.toBeNull(), { timeout: 5000 });
+  vi.unstubAllGlobals();
+
+  expect(asked).toContain(`https://covers.openlibrary.org/b/id/${id}-M.jpg`);
+  expect(asked).toContain(`https://covers.openlibrary.org/b/id/${id}-L.jpg`);
+  const status = await getCoverStatus();
+  expect(status.kept).toBeGreaterThanOrEqual(2);
+  expect(status.run).toBe(run);
+});
