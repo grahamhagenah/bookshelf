@@ -44,7 +44,7 @@ export async function wantedCoverPaths() {
     prisma.group.findMany({ select: { pickCover: true }, where: { pickCover: { not: null } } }),
     prisma.catalogBook.findMany({
       select: { coverId: true },
-      where: { coverId: { gt: 0 }, editions: { gte: POPULAR_MIN_EDITIONS } },
+      where: { coverId: { gt: 0 }, editions: { gte: POPULAR_MIN_EDITIONS }, hidden: false },
       orderBy: { editions: "desc" },
       take: POPULAR_BOOKS,
     }),
@@ -179,6 +179,11 @@ export async function getCoverStatus() {
       count: listed ? paths.filter((path) => listed.has(path)).length : null,
     },
   };
+}
+
+// Whether the backup had a cover at its last check; null before one
+export function coverBackedUp(path: string) {
+  return state.backedUp ? state.backedUp.has(path) : null;
 }
 
 // Runs keepCovers now and then, in production only

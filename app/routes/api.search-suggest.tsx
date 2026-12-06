@@ -9,6 +9,7 @@ import {
   fromSearchResult,
   onShelves,
   rememberBooks,
+  withFixes,
 } from "~/models/catalog.server";
 import type { CatalogEntry } from "~/models/catalog.server";
 import { shelfIds } from "~/models/household.server";
@@ -172,7 +173,7 @@ async function suggestFromOpenLibrary(query: string): Promise<CatalogEntry[]> {
     .filter((entry) => entry !== null)
     .filter((entry) => matchesTyped(query, entry.title, entry.author));
   await rememberBooks(found);
-  return found;
+  return withFixes(found);
 }
 
 // The books Stacks has come across that match
