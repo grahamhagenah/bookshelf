@@ -19,8 +19,8 @@ import {
 import { inEnglish } from "~/models/openlibrary.server";
 import { getWantToReadWorks, sameWork } from "~/models/wish.server";
 import { pageUrl } from "~/page-url";
+import { openLibrarySearchUrl } from "~/search.server";
 import { requireUserId } from "~/session.server";
-import { ENGLISH_EDITION_FIELDS, ENGLISH_EDITION_PARAMS } from "~/utils";
 
 const FRIEND_LIMIT = 4;
 const OPEN_LIBRARY_LIMIT = 5;
@@ -132,14 +132,13 @@ async function searchOpenLibrary(
   q: string,
   { englishEdition }: { englishEdition: boolean },
 ) {
-  const edition = englishEdition
-    ? `&${ENGLISH_EDITION_PARAMS}&fields=${FIELDS},${ENGLISH_EDITION_FIELDS}`
-    : `&fields=${FIELDS}`;
+  // The plain search is the search page's own first page, so pressing
+  // Enter finds it already asked for
+  const url = englishEdition
+    ? openLibrarySearchUrl({ query: q })
+    : `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=40&fields=${FIELDS}`;
   try {
-    const body = await openLibraryJson(
-      `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=40${edition}`,
-      { timeoutMs: 4000, maxAgeMs: SEARCH_MAX_AGE_MS },
-    );
+    const body = await openLibraryJson(url, { timeoutMs: 4000, maxAgeMs: SEARCH_MAX_AGE_MS });
     if (!Array.isArray(body.docs)) return [];
     // Open Library's results, loosely typed as they always were here
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
