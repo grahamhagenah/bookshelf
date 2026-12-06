@@ -8,7 +8,7 @@ import EmptyList from "~/components/empty-list";
 import { CameraIcon, CheckoutIcon } from "~/components/icons";
 import Layout from "~/components/layout";
 import { primaryButton, quietButton, sectionHeading, textField } from "~/components/ui";
-import { dueText } from "~/due";
+import { daysUntil, dueText } from "~/due";
 import { isbnForms } from "~/isbn";
 import { LOAN_WEEKS, loanWeeks } from "~/models/book.server";
 import { checkIn, checkOut, findOnShelf, loansOut, shelfBookCount } from "~/models/checkout.server";
@@ -169,8 +169,17 @@ function byBook(copies: Copy[]) {
 function Late({ dueDate }: { dueDate: string | Date | null }) {
   if (!dueDate) return null;
   const text = dueText(dueDate);
+  const days = daysUntil(dueDate);
   return (
-    <span className={/late|yesterday/.test(text) ? "font-medium text-red-700 dark:text-red-400" : undefined}>
+    <span
+      className={
+        days < 0
+          ? "font-medium text-danger-700 dark:text-danger-400"
+          : days <= 2
+            ? "font-medium text-warn-700 dark:text-warn-400"
+            : undefined
+      }
+    >
       {text}
     </span>
   );
@@ -444,7 +453,7 @@ export default function Checkout() {
             </p>
           ) : null}
           {result && "error" in result && !("about" in result) ? (
-            <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">
+            <p role="alert" className="mt-4 text-sm text-danger-700 dark:text-danger-400">
               {result.error}
             </p>
           ) : null}
@@ -531,7 +540,7 @@ export default function Checkout() {
         {result && "about" in result ? (
           <p
             role={"error" in result ? "alert" : "status"}
-            className={`mt-3 text-sm ${"error" in result ? "text-red-700 dark:text-red-400" : "font-medium text-forest-700 dark:text-forest-400"}`}
+            className={`mt-3 text-sm ${"error" in result ? "text-danger-700 dark:text-danger-400" : "font-medium text-forest-700 dark:text-forest-400"}`}
           >
             {"error" in result ? result.error : result.done}
           </p>

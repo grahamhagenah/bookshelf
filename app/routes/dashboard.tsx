@@ -346,7 +346,7 @@ const tones = {
 type Tone = keyof typeof tones;
 
 // Overdue loans and open feedback: something to look at
-const warnText = "text-red-700 dark:text-red-400";
+const warnText = "text-danger-700 dark:text-danger-400";
 
 function Stat({
   label,
@@ -1091,7 +1091,7 @@ function Announce({ people }: { people: number }) {
           </span>
           <span role="status" className="text-sm">
             {error ? (
-              <span className="text-red-700 dark:text-red-400">{error}</span>
+              <span className="text-danger-700 dark:text-danger-400">{error}</span>
             ) : sent !== undefined ? (
               <span className="text-forest-700 dark:text-forest-400">
                 Sent to {sent} {sent === 1 ? "person" : "people"}
@@ -1303,7 +1303,7 @@ function FeedbackItem({ item }: { item: Data["feedback"][number] }) {
             <input type="hidden" name="feedbackId" value={item.id} />
             <button
               type="submit"
-              className="rounded-md bg-red-700 px-2.5 py-1 text-sm font-medium text-white hover:bg-red-800 dark:bg-red-600 dark:hover:bg-red-700 transition-colors"
+              className="rounded-md bg-danger-600 px-2.5 py-1 text-sm font-medium text-white hover:bg-danger-700 dark:bg-danger-600 dark:hover:bg-danger-700 transition-colors"
             >
               Delete for good
             </button>
@@ -1326,7 +1326,7 @@ function FeedbackItem({ item }: { item: Data["feedback"][number] }) {
         )}
       </div>
       {fetcher.state === "idle" && fetcher.data?.error ? (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
           {fetcher.data.error}
         </p>
       ) : null}
@@ -1622,8 +1622,8 @@ function EditUser({ user, isYou }: { user: AdminUser; isYou: boolean }) {
               // Same width either way, so the fields beside it don't move
               className={`w-full whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ring-1 ring-inset disabled:opacity-50 transition-colors sm:w-32 ${
                 armed || deleting
-                  ? "bg-red-600 text-white ring-red-600 hover:bg-red-700"
-                  : "text-red-700 ring-red-200 hover:bg-red-50 dark:text-red-400 dark:ring-red-900 dark:hover:bg-red-950/40"
+                  ? "bg-danger-600 text-white ring-danger-600 hover:bg-danger-700"
+                  : "text-danger-700 ring-danger-200 hover:bg-danger-50 dark:text-danger-400 dark:ring-danger-900 dark:hover:bg-danger-950/40"
               }`}
             >
               {deleting

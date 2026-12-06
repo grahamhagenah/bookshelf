@@ -549,7 +549,7 @@ export function ShowcaseDesk() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium text-stone-900 dark:text-stone-100">{title}</p>
                 <p className="truncate text-[11px] text-stone-500 dark:text-stone-400">
-                  {who} · <span className={late ? "font-semibold text-red-700 dark:text-red-400" : ""}>{due}</span>
+                  {who} · <span className={late ? "font-semibold text-danger-700 dark:text-danger-400" : ""}>{due}</span>
                 </p>
               </div>
               <span className="flex-shrink-0 rounded-md border border-stone-200 dark:border-stone-700 px-2 py-0.5 text-[11px] text-stone-700 dark:text-stone-200">

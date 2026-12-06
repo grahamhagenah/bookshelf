@@ -380,7 +380,7 @@ export default function CatalogBook() {
           role="status"
           className={`mt-4 rounded-md px-3 py-2 text-sm ring-1 ring-inset ${
             result.error
-              ? "text-red-700 ring-red-200 dark:text-red-400 dark:ring-red-900"
+              ? "text-danger-700 ring-danger-200 dark:text-danger-400 dark:ring-danger-900"
               : "text-stone-700 ring-stone-200 dark:text-stone-200 dark:ring-stone-700"
           }`}
         >

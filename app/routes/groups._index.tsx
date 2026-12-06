@@ -182,7 +182,7 @@ export default function Groups() {
         </button>
       </Form>
       {actionData?.error ? (
-        <p id="group-error" className="mt-2 text-sm text-rose-700 dark:text-rose-400">
+        <p id="group-error" className="mt-2 text-sm text-danger-700 dark:text-danger-400">
           {actionData.error}
         </p>
       ) : null}

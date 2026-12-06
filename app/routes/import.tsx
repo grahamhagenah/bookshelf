@@ -374,7 +374,7 @@ export default function Import() {
             )}
 
             {result && "error" in result && !("list" in result) ? (
-              <p className="mt-4 text-sm text-red-700 dark:text-red-400">{result.error}</p>
+              <p className="mt-4 text-sm text-danger-700 dark:text-danger-400">{result.error}</p>
             ) : null}
 
             <button
@@ -408,7 +408,7 @@ export default function Import() {
               />
             </label>
             {result && "error" in result && "list" in result ? (
-              <p className="mt-3 text-sm text-red-700 dark:text-red-400">{result.error}</p>
+              <p className="mt-3 text-sm text-danger-700 dark:text-danger-400">{result.error}</p>
             ) : null}
             <button
               type="submit"

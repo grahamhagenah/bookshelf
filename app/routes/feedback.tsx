@@ -155,7 +155,7 @@ export default function Feedback() {
           </label>
         ) : null}
         {actionData?.error ? (
-          <p id="feedback-error" className="text-sm text-rose-700 dark:text-rose-400">
+          <p id="feedback-error" className="text-sm text-danger-700 dark:text-danger-400">
             {actionData.error}
           </p>
         ) : null}

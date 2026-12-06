@@ -406,7 +406,7 @@ function FriendCard({ friend }: { friend: Friend }) {
             <button
               type="submit"
               disabled={removing}
-              className="text-sm text-stone-400 dark:text-stone-500 hover:text-rose-700 dark:hover:text-rose-400 transition-colors"
+              className="text-sm text-stone-400 dark:text-stone-500 hover:text-danger-700 dark:hover:text-danger-400 transition-colors"
             >
               {removing ? "Removing…" : "Remove"}
             </button>

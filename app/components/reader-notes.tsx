@@ -261,7 +261,7 @@ export function PinToggle({ page }: { page: PageStanding }) {
         </span>
       </button>
       {fetcher.data?.pinError ? (
-        <span role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <span role="alert" className="text-sm text-danger-700 dark:text-danger-400">
           {fetcher.data.pinError}
         </span>
       ) : null}
