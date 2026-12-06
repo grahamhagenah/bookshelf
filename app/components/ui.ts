@@ -27,10 +27,11 @@ export const hereIcon =
   "bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100";
 
 // The header's icons on phones and tablets: icons alone, centred in a
-// circle (48px on phones, 44px on tablets), named for screen readers and in
+// circle (48px on phones, 42px on the smallest, under 360px, so five fit
+// beside the wordmark; 44px on tablets), named for screen readers and in
 // a tooltip. From lg, their names sit beside them
 export const phoneTab =
-  "inline-flex items-center justify-center w-12 h-12 md:w-11 md:h-11 rounded-full transition-colors";
+  "inline-flex items-center justify-center w-[42px] h-[42px] min-[360px]:w-12 min-[360px]:h-12 md:w-11 md:h-11 rounded-full transition-colors";
 // And one line weight for all of their icons, a little heavier than the
 // wider screens' 1.5, for their size
 export const phoneTabIcon = "[stroke-width:1.75]";
