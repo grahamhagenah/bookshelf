@@ -255,7 +255,9 @@ function WorkLink({
   const path = workPath(workKey);
   if (!path) return <span className={className}>{children}</span>;
   return (
-    <Link to={path} className={className}>
+    // Its page starts loading on hover or touch, so a slow Open Library
+    // has often answered by the time of the click
+    <Link to={path} prefetch="intent" className={className}>
       {children}
     </Link>
   );
@@ -341,6 +343,9 @@ function SearchResultItem({
     addedKey: string;
   }>();
   const intent = fetcher.formData?.get("intent");
+  // Its page asked for and still on its way
+  const navigation = useNavigation();
+  const opening = navigation.state === "loading" && navigation.location.pathname === workPath(book.key);
   const today = useLocalToday();
   const isAdding = fetcher.state === "submitting" && intent !== "want" && intent !== "read";
   // Read the moment it's pressed
@@ -385,7 +390,15 @@ function SearchResultItem({
             </WorkLink>
           </h3>
           <p className="text-stone-500 dark:text-stone-400">{author}</p>
-          {details.length > 0 ? (
+          {opening ? (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-stone-500 dark:text-stone-400" role="status">
+              <span
+                className="h-3 w-3 animate-spin rounded-full border-2 border-stone-300 border-t-stone-600 dark:border-stone-600 dark:border-t-stone-300"
+                aria-hidden
+              />
+              Opening…
+            </p>
+          ) : details.length > 0 ? (
             <p className="mt-1 text-sm text-stone-400 dark:text-stone-500 truncate">
               {details.join(" · ")}
             </p>

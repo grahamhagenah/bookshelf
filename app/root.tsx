@@ -19,6 +19,7 @@ import DemoBanner from "./components/demo-banner";
 import ErrorPage from "./components/error-page";
 import Footer from "./components/footer";
 import Header from "./components/header";
+import LoadingBar from "./components/loading-bar";
 import SharePrompt from "./components/share-prompt";
 import VerifyEmailBanner from "./components/verify-email-banner";
 
@@ -179,6 +180,7 @@ export default function App() {
           { "--page-max": wide ? "72rem" : "64rem" } as React.CSSProperties
         }
       >
+        <LoadingBar />
         {standalone ? null : (
           <>
             <Header />
