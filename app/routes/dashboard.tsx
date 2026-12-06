@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { data, Link, useFetcher, useLoaderData, useLocation, useRevalidator, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 
+import { DashboardTabs, TABS, type Tab } from "~/components/dashboard-tabs";
 import {
   BookIcon,
   CheckCircleIcon,
@@ -1932,15 +1933,6 @@ export default function Dashboard() {
 }
 
 // The dashboard's parts, a tab each
-const TABS = [
-  ["overview", "Overview"],
-  ["people", "People"],
-  ["books", "Books"],
-  ["groups", "Groups"],
-  ["plus", "Plus"],
-  ["messages", "Messages"],
-] as const;
-type Tab = (typeof TABS)[number][0];
 
 // Which tab a section's old #link belongs to, so links from before the
 // tabs (the feedback email's /dashboard#feedback) still land in place
@@ -1968,57 +1960,3 @@ function useDashboardTab(): Tab {
   return named ?? TAB_OF_SECTION[hash.slice(1)] ?? "overview";
 }
 
-// As My shelf's tabs, along the top
-function DashboardTabs({
-  current,
-  counts,
-}: {
-  current: Tab;
-  counts: { people: number; groups: number; messages: number };
-}) {
-  const count = (value: Tab) =>
-    value === "people"
-      ? counts.people
-      : value === "groups"
-        ? counts.groups
-        : value === "messages" && counts.messages
-          ? counts.messages
-          : null;
-  return (
-    <nav
-      aria-label="Dashboard"
-      className="mb-6 -mt-2 flex gap-5 overflow-x-auto border-b border-stone-200 dark:border-stone-800 [scrollbar-width:none] sm:gap-6"
-    >
-      {TABS.map(([value, label]) => {
-        const on = value === current;
-        const n = count(value);
-        return (
-          <Link
-            key={value}
-            to={value === "overview" ? "?" : `?tab=${value}`}
-            preventScrollReset
-            aria-current={on ? "page" : undefined}
-            className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-1 pb-2.5 font-medium transition-colors ${
-              on
-                ? "border-stone-900 dark:border-stone-100 text-stone-900 dark:text-stone-100"
-                : "border-transparent text-stone-500 dark:text-stone-400 hover:border-stone-300 dark:hover:border-stone-600 hover:text-stone-800 dark:hover:text-stone-200"
-            }`}
-          >
-            {label}
-            {n !== null ? (
-              <span
-                className={
-                  value === "messages"
-                    ? "rounded-full bg-amber-100 px-1.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                    : "font-normal text-stone-400 dark:text-stone-500"
-                }
-              >
-                {n}
-              </span>
-            ) : null}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}

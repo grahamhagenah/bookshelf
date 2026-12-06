@@ -1,4 +1,4 @@
-import { catalogCandidates, rememberSearchResults } from "~/models/catalog.server";
+import { catalogCandidates, rememberSearchResults, searchResultsWithFixes } from "~/models/catalog.server";
 import {
   openLibraryJson,
   SEARCH_MAX_AGE_MS,
@@ -133,6 +133,7 @@ export async function searchOpenLibrary({
     if (!Array.isArray(body.docs)) throw new Error("Open Library answered without results");
     data = { ...body, docs: tidySearchResults(await inEnglish(body.docs)) };
     await rememberSearchResults(data.docs);
+    data.docs = await searchResultsWithFixes(data.docs);
   } catch {
     // Slow, down, or a query it rejects ("the"): say so
     return { ...NO_RESULTS, failed: true };

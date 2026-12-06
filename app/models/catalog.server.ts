@@ -58,6 +58,15 @@ export async function rememberBooks(entries: CatalogEntry[]) {
   );
   if (works.length === 0) return;
   try {
+    // A book fixed by hand keeps the fix: only its edition count moves on
+    const edited = new Set(
+      (
+        await prisma.catalogBook.findMany({
+          where: { key: { in: works.map((entry) => entry.key) }, editedAt: { not: null } },
+          select: { key: true },
+        })
+      ).map((entry) => entry.key),
+    );
     await prisma.$transaction(
       works.map((entry) => {
         const known = Object.fromEntries(
@@ -66,7 +75,9 @@ export async function rememberBooks(entries: CatalogEntry[]) {
         return prisma.catalogBook.upsert({
           where: { key: entry.key },
           create: entry,
-          update: known,
+          update: edited.has(entry.key)
+            ? entry.editions !== null ? { editions: entry.editions } : {}
+            : known,
         });
       }),
     );
@@ -81,6 +92,7 @@ export async function catalogCandidates(typed: string[], limit = 50) {
   if (typed.length === 0) return [];
   return prisma.catalogBook.findMany({
     where: {
+      hidden: false,
       AND: typed.map((word) => ({
         OR: [{ title: { contains: word } }, { author: { contains: word } }],
       })),
@@ -102,4 +114,68 @@ export async function onShelves(keys: string[]) {
     distinct: ["openLibraryKey"],
   });
   return new Set(copies.map((copy) => copy.openLibraryKey as string));
+}
+
+// Hand fixes from the dashboard's catalog for these works: what to show
+// instead of what Open Library says, and which to leave out
+async function fixesFor(keys: (string | undefined)[]) {
+  const wanted = keys.filter((key): key is string => Boolean(key));
+  if (wanted.length === 0) return new Map<string, CatalogEntry & { hidden: boolean }>();
+  const rows = await prisma.catalogBook.findMany({
+    where: { key: { in: wanted }, OR: [{ editedAt: { not: null } }, { hidden: true }] },
+    select: {
+      key: true,
+      title: true,
+      author: true,
+      coverId: true,
+      year: true,
+      pages: true,
+      subjects: true,
+      publisher: true,
+      editions: true,
+      hidden: true,
+    },
+  });
+  return new Map(rows.map((row) => [row.key, row]));
+}
+
+// Catalog entries with the hand fixes laid over them, hidden ones left out
+export async function withFixes(entries: CatalogEntry[]) {
+  const fixes = await fixesFor(entries.map((entry) => entry.key));
+  return entries
+    .filter((entry) => !fixes.get(entry.key)?.hidden)
+    .map((entry) => {
+      const fix = fixes.get(entry.key);
+      return fix ? { ...entry, ...fix, editions: entry.editions ?? fix.editions } : entry;
+    });
+}
+
+// Open Library search results with the hand fixes laid over them, hidden
+// ones left out
+export async function searchResultsWithFixes<
+  T extends {
+    key?: string;
+    title?: string;
+    author_name?: string[];
+    cover_i?: number;
+    first_publish_year?: number;
+    number_of_pages_median?: number;
+  },
+>(docs: T[]): Promise<T[]> {
+  const fixes = await fixesFor(docs.map((doc) => doc.key));
+  if (fixes.size === 0) return docs;
+  return docs
+    .filter((doc) => !(doc.key && fixes.get(doc.key)?.hidden))
+    .map((doc) => {
+      const fix = doc.key ? fixes.get(doc.key) : undefined;
+      if (!fix) return doc;
+      return {
+        ...doc,
+        title: fix.title,
+        author_name: fix.author ? [fix.author] : doc.author_name,
+        cover_i: fix.coverId ?? undefined,
+        first_publish_year: fix.year ?? doc.first_publish_year,
+        number_of_pages_median: fix.pages ?? doc.number_of_pages_median,
+      };
+    });
 }

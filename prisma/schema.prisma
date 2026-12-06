@@ -297,6 +297,11 @@ model CatalogBook {
   // How many editions Open Library lists: how widely read it is, which
   // ranks suggestions
   editions  Int?
+  // Fixed by hand in the dashboard's catalog: from then on Open Library's
+  // searches only update the edition count, and the fix shows in search
+  editedAt  DateTime?
+  // Left out of search by hand: junk, or not a real book
+  hidden    Boolean  @default(false)
   updatedAt DateTime @updatedAt
 }
 

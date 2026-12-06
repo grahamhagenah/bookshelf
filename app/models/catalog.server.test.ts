@@ -6,6 +6,8 @@ import {
   fromSearchResult,
   onShelves,
   rememberBooks,
+  searchResultsWithFixes,
+  withFixes,
 } from "./catalog.server";
 
 // A work key of its own for each test
@@ -74,4 +76,37 @@ test("a search result becomes an entry; one without a work key doesn't", () => {
     }),
   ).toMatchObject({ key: "/works/OL1W", author: "Susanna Clarke", coverId: 10, year: 2020, pages: 245, subjects: "Fantasy" });
   expect(fromSearchResult({ title: "Piranesi" })).toBeNull();
+});
+
+test("a book fixed by hand keeps the fix; only its edition count moves on", async () => {
+  const key = aKey();
+  await rememberBooks([entry(key, "Piranesi [by] Susanna Clarke", { coverId: 10, editions: 5 })]);
+  await prisma.catalogBook.update({ where: { key }, data: { title: "Piranesi", coverId: 22, editedAt: new Date() } });
+  await rememberBooks([entry(key, "Piranesi [by] Susanna Clarke", { coverId: 10, editions: 9 })]);
+  expect(await prisma.catalogBook.findUniqueOrThrow({ where: { key } })).toMatchObject({
+    title: "Piranesi",
+    coverId: 22,
+    editions: 9,
+  });
+});
+
+test("hidden books stay out of search, and fixes show over Open Library's results", async () => {
+  const hidden = aKey();
+  const fixed = aKey();
+  const word = `Zq${crypto.randomUUID().slice(0, 6)}`;
+  await rememberBooks([entry(hidden, `${word} Summary`), entry(fixed, `${word} [by] Someone`, { coverId: 1 })]);
+  await prisma.catalogBook.update({ where: { key: hidden }, data: { hidden: true } });
+  await prisma.catalogBook.update({ where: { key: fixed }, data: { title: word, coverId: 7, editedAt: new Date() } });
+
+  expect((await catalogCandidates([word.toLowerCase()])).map((book) => book.key)).toEqual([fixed]);
+  const docs = await searchResultsWithFixes([
+    { key: hidden, title: `${word} Summary` },
+    { key: fixed, title: `${word} [by] Someone`, cover_i: 1, author_name: ["Someone"] },
+    { key: "/works/OL1W", title: "Untouched" },
+  ]);
+  expect(docs).toEqual([
+    { key: fixed, title: word, cover_i: 7, author_name: ["Susanna Clarke"] },
+    { key: "/works/OL1W", title: "Untouched" },
+  ]);
+  expect((await withFixes([entry(hidden, "x"), entry(fixed, "y")])).map((book) => book.title)).toEqual([word]);
 });
