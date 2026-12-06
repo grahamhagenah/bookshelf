@@ -3,6 +3,7 @@ import {
   coverSrc,
   editionPublisher,
   englishTitle,
+  tidyTitle,
   isLatin,
   readableName,
   isDemoEmail,
@@ -415,4 +416,19 @@ test("filledHoneypot is only true when the hidden field has something in it", ()
   expect(filledHoneypot(signupForm({}))).toBe(false);
   expect(filledHoneypot(signupForm({ website: "" }))).toBe(false);
   expect(filledHoneypot(signupForm({ website: "http://spam.example" }))).toBe(true);
+});
+
+test("an edition's title loses the author a library catalog wrote into it", () => {
+  expect(tidyTitle("Flowers for Algernon [by] Daniel Keyes")).toBe("Flowers for Algernon");
+  expect(tidyTitle("Beloved / by Toni Morrison")).toBe("Beloved");
+  expect(tidyTitle("Beloved / Toni Morrison", "Toni Morrison")).toBe("Beloved");
+  expect(tidyTitle("Carrie by Stephen King", "Stephen King")).toBe("Carrie");
+  // A real "by" stays
+  expect(tidyTitle("Stand by Me", "Stephen King")).toBe("Stand by Me");
+  expect(tidyTitle("Death by Black Hole", "Neil deGrasse Tyson")).toBe("Death by Black Hole");
+  expect(tidyTitle("Either/Or", "Søren Kierkegaard")).toBe("Either/Or");
+  // And the English edition's title is the work's once tidied
+  expect(
+    englishTitle("Flowers for Algernon", { title: "Flowers for Algernon [by] Daniel Keyes", language: ["eng"] }),
+  ).toBe("Flowers for Algernon");
 });

@@ -1,5 +1,5 @@
 import { prisma } from "~/db.server";
-import { cleanSubjects, editionPublisher } from "~/utils";
+import { cleanSubjects, editionPublisher, tidyTitle } from "~/utils";
 
 // Every book Stacks has come across, by Open Library work: what's on a
 // shelf or wanted, and what Open Library's searches turn up. It answers
@@ -25,7 +25,7 @@ export function fromSearchResult(doc: Record<string, any>): CatalogEntry | null 
   if (typeof doc.key !== "string" || typeof doc.title !== "string") return null;
   return {
     key: doc.key,
-    title: doc.title,
+    title: tidyTitle(doc.title, typeof doc.author_name?.[0] === "string" ? doc.author_name[0] : ""),
     author: typeof doc.author_name?.[0] === "string" ? doc.author_name[0] : null,
     coverId: typeof doc.cover_i === "number" ? doc.cover_i : null,
     year:

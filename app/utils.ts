@@ -179,13 +179,30 @@ export function readableName(author: {
   return alternate?.trim() || name;
 }
 
+// Library catalogs write who it's by into an edition's title: "Flowers
+// for Algernon [by] Daniel Keyes", "Beloved / by Toni Morrison". The title
+// alone. A plain "by" is cut only when the author's surname follows it, so
+// "Stand by Me" stays as it is.
+export function tidyTitle(title: string, author = "") {
+  let tidied = title
+    .trim()
+    .replace(/\s*\[by\]\s.*$/i, "")
+    .replace(/\s+\/\s+(?:\[?by\]?|edited by|written by)\s.*$/i, "");
+  const surname = author.trim().split(/\s+/).pop()?.toLowerCase();
+  const tail = tidied.match(/\s+(?:\/|by)\s+([^/]+)$/i);
+  if (surname && surname.length > 1 && tail && tail[1].toLowerCase().includes(surname))
+    tidied = tidied.slice(0, tail.index);
+  tidied = tidied.replace(/[\s/:;,]+$/, "").trim();
+  return tidied || title.trim();
+}
+
 // A translated book's title as its English edition has it. Only when they
 // really differ, so "Sapiens" keeps its short title and its capitals.
 export function englishTitle(
   workTitle: string,
   edition: { title?: string; language?: string[] } | undefined,
 ): string {
-  const title = edition?.title?.trim();
+  const title = edition?.title ? tidyTitle(edition.title) : "";
   if (!title || !edition?.language?.includes("eng")) return workTitle;
   const main = (text: string) => text.split(":")[0].trim().toLowerCase();
   return main(title) === main(workTitle) ? workTitle : title;
