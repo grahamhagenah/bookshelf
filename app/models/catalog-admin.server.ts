@@ -1,4 +1,10 @@
 import type { CatalogFilter } from "~/catalog-filters";
+import {
+  catalogIssues,
+  issueWeight,
+  reach,
+  type IssueKey,
+} from "~/catalog-issues";
 import { hasCover } from "~/covers.server";
 import { prisma } from "~/db.server";
 import type { Prisma } from "~/generated/prisma/client";
@@ -27,12 +33,19 @@ export async function listCatalog({
   query,
   filter,
   page,
+  queue,
 }: {
   query: string;
   filter: CatalogFilter;
   page: number;
+  // The keys of the books that need a look, in order, when already known
+  queue?: string[];
 }) {
   const shelved = await shelvedKeys();
+  const needs =
+    filter !== "needs"
+      ? []
+      : (queue ?? (await getFixQueue()).queue.map((book) => book.key));
   const words = query.trim().split(/\s+/).filter(Boolean);
   const where: Prisma.CatalogBookWhereInput = {
     AND: [
@@ -53,19 +66,32 @@ export async function listCatalog({
         ? { OR: [{ subjects: null }, { subjects: "" }] }
         : {},
       filter === "edited" ? { editedAt: { not: null } } : {},
+      filter === "needs" ? { key: { in: needs } } : {},
     ],
   };
   const [rows, matching, total, hidden, edited, onShelves, unmatched] =
     await Promise.all([
-      prisma.catalogBook.findMany({
-        where,
-        orderBy: [
-          { editions: { sort: "desc", nulls: "last" } },
-          { title: "asc" },
-        ],
-        skip: (page - 1) * CATALOG_PAGE_SIZE,
-        take: CATALOG_PAGE_SIZE,
-      }),
+      filter === "needs"
+        ? // In the list's own order, most worth fixing first
+          prisma.catalogBook
+            .findMany({ where })
+            .then((found) =>
+              found
+                .sort((a, b) => needs.indexOf(a.key) - needs.indexOf(b.key))
+                .slice(
+                  (page - 1) * CATALOG_PAGE_SIZE,
+                  page * CATALOG_PAGE_SIZE,
+                ),
+            )
+        : prisma.catalogBook.findMany({
+            where,
+            orderBy: [
+              { editions: { sort: "desc", nulls: "last" } },
+              { title: "asc" },
+            ],
+            skip: (page - 1) * CATALOG_PAGE_SIZE,
+            take: CATALOG_PAGE_SIZE,
+          }),
       prisma.catalogBook.count({ where }),
       prisma.catalogBook.count(),
       prisma.catalogBook.count({ where: { hidden: true } }),
@@ -82,7 +108,7 @@ export async function listCatalog({
       }),
     ]);
   const keys = rows.map((row) => row.key);
-  const [copies, wants] = await Promise.all([
+  const [copies, wants, linked] = await Promise.all([
     prisma.book.groupBy({
       by: ["openLibraryKey"],
       where: { openLibraryKey: { in: keys } },
@@ -93,6 +119,7 @@ export async function listCatalog({
       where: { openLibraryKey: { in: keys } },
       _count: true,
     }),
+    linkedCovers(keys),
   ]);
   const copyCount = new Map(
     copies.map((row) => [row.openLibraryKey, row._count]),
@@ -112,6 +139,17 @@ export async function listCatalog({
         subjects: Boolean(row.subjects),
         edited: Boolean(row.editedAt),
         hidden: row.hidden,
+        issues: row.reviewedAt
+          ? []
+          : catalogIssues({
+              title: row.title,
+              author: row.author,
+              coverId: row.coverId,
+              subjects: row.subjects,
+              year: row.year,
+              edited: Boolean(row.editedAt),
+              linkedCover: linked.has(row.key),
+            }),
         copies: copyCount.get(row.key) ?? 0,
         wants: wantCount.get(row.key) ?? 0,
         coverKept: row.coverId
@@ -123,6 +161,143 @@ export async function listCatalog({
     pages: Math.max(1, Math.ceil(matching / CATALOG_PAGE_SIZE)),
     counts: { total, hidden, edited, onShelves, unmatched },
   };
+}
+
+// How many of the most widely read books to look over beyond the ones on
+// shelves or wanted
+const QUEUE_POPULAR = 2000;
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+// Covers people picked or linked for each of these works
+async function linkedCovers(keys: string[]) {
+  const rows = await prisma.sharedCover.findMany({
+    where: { key: { in: keys } },
+    select: { key: true },
+  });
+  return new Set(rows.map((row) => row.key));
+}
+
+// The books that need a look, the ones most people see first: everything
+// on a shelf or wanted, and the most widely read, less what's hidden or
+// already looked over and left as it is. Ranked by how many people a fix
+// reaches, times how much is wrong.
+export async function getFixQueue() {
+  const [shelved, wanted] = await Promise.all([
+    shelvedKeys(),
+    prisma.wantToRead.findMany({
+      where: { openLibraryKey: { startsWith: "/works/" } },
+      select: { openLibraryKey: true },
+      distinct: ["openLibraryKey"],
+    }),
+  ]);
+  const seen = [
+    ...new Set([
+      ...shelved,
+      ...wanted.map((row) => row.openLibraryKey as string),
+    ]),
+  ];
+  const [mine, popular] = await Promise.all([
+    prisma.catalogBook.findMany({
+      where: { key: { in: seen }, hidden: false },
+    }),
+    prisma.catalogBook.findMany({
+      where: {
+        key: { notIn: seen },
+        hidden: false,
+        editions: { gte: POPULAR_EDITIONS },
+      },
+      orderBy: { editions: "desc" },
+      take: QUEUE_POPULAR,
+    }),
+  ]);
+  const books = [...mine, ...popular];
+  const keys = books.map((book) => book.key);
+  const [copies, wants, linked, fixedThisWeek] = await Promise.all([
+    prisma.book.groupBy({
+      by: ["openLibraryKey"],
+      where: { openLibraryKey: { in: seen } },
+      _count: true,
+    }),
+    prisma.wantToRead.groupBy({
+      by: ["openLibraryKey"],
+      where: { openLibraryKey: { in: seen } },
+      _count: true,
+    }),
+    linkedCovers(keys),
+    prisma.catalogBook.count({
+      where: {
+        OR: [
+          { editedAt: { gte: new Date(Date.now() - WEEK) } },
+          { reviewedAt: { gte: new Date(Date.now() - WEEK) } },
+        ],
+      },
+    }),
+  ]);
+  const copyCount = new Map(
+    copies.map((row) => [row.openLibraryKey, row._count]),
+  );
+  const wantCount = new Map(
+    wants.map((row) => [row.openLibraryKey, row._count]),
+  );
+
+  const looked = books.map((book) => {
+    const counts = {
+      copies: copyCount.get(book.key) ?? 0,
+      wants: wantCount.get(book.key) ?? 0,
+      editions: book.editions,
+    };
+    const issues: IssueKey[] = book.reviewedAt
+      ? []
+      : catalogIssues({
+          title: book.title,
+          author: book.author,
+          coverId: book.coverId,
+          subjects: book.subjects,
+          year: book.year,
+          edited: Boolean(book.editedAt),
+          linkedCover: linked.has(book.key),
+        });
+    return {
+      key: book.key,
+      title: book.title,
+      author: book.author,
+      coverId: book.coverId,
+      ...counts,
+      issues,
+      score: reach(counts) * issueWeight(issues),
+    };
+  });
+  const queue = looked
+    .filter((book) => book.issues.length)
+    .sort((a, b) => b.score - a.score);
+  return {
+    queue,
+    // The share of these books with nothing left to fix
+    healthy: books.length
+      ? Math.round(((books.length - queue.length) / books.length) * 100)
+      : 100,
+    fixedThisWeek,
+  };
+}
+
+// The book to look at after this one: the next in line, or the first
+// when this one has dropped off the list
+export async function nextInQueue(after: string) {
+  const { queue } = await getFixQueue();
+  const at = queue.findIndex((book) => book.key === after);
+  return (
+    queue.slice(at + 1).find((book) => book.key !== after)?.key ??
+    queue.find((book) => book.key !== after)?.key ??
+    null
+  );
+}
+
+// Looked over and left as it is
+export async function reviewCatalogBook(key: string) {
+  await prisma.catalogBook.update({
+    where: { key },
+    data: { reviewedAt: new Date() },
+  });
 }
 
 // A work's key from its Open Library ID, OL45804W; null for anything else

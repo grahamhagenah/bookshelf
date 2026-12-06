@@ -2,7 +2,13 @@
 import { makeUser, prisma } from "../../test/db";
 
 import { createBook } from "./book.server";
-import { applyFixToCopies, readCoverField } from "./catalog-admin.server";
+import {
+  applyFixToCopies,
+  getFixQueue,
+  nextInQueue,
+  readCoverField,
+  reviewCatalogBook,
+} from "./catalog-admin.server";
 
 const work = () => `/works/OL${Math.floor(Math.random() * 1e9)}W`;
 
@@ -79,4 +85,59 @@ test("the cover field takes an ID, Open Library's links, or a link elsewhere", (
   });
   expect(readCoverField("javascript:alert(1)")).toEqual({ kind: "bad" });
   expect(readCoverField("not a cover")).toEqual({ kind: "bad" });
+});
+
+test("the fix queue puts the most-seen broken books first and moves on past one marked fine", async () => {
+  const owner = await makeUser("Quinn");
+  const [seen, unseen, fine] = [work(), work(), work()];
+  await prisma.catalogBook.createMany({
+    data: [
+      {
+        key: seen,
+        title: "SEEN BOOK",
+        author: "A Writer",
+        year: 2000,
+        subjects: "Fiction",
+        coverId: 1,
+      },
+      {
+        key: unseen,
+        title: "Unseen",
+        author: null,
+        editions: 5000,
+        year: 2000,
+        subjects: "Fiction",
+        coverId: 1,
+      },
+      {
+        key: fine,
+        title: "Fine [sic]",
+        author: "A Writer",
+        year: 2000,
+        subjects: "Fiction",
+        coverId: 1,
+      },
+    ],
+  });
+  for (const key of [seen, fine])
+    await createBook({
+      title: "x",
+      author: "",
+      body: "",
+      cover: "",
+      openLibraryKey: key,
+      userId: owner.id,
+    });
+
+  const { queue } = await getFixQueue();
+  const at = (key: string) => queue.findIndex((book) => book.key === key);
+  expect(queue[at(seen)].issues).toEqual(["title-caps"]);
+  expect(at(unseen)).toBeGreaterThan(-1);
+  expect(at(fine)).toBeGreaterThan(-1);
+
+  await reviewCatalogBook(fine);
+  const after = (await getFixQueue()).queue;
+  expect(after.some((book) => book.key === fine)).toBe(false);
+  // Next after one that's dropped off is the first that isn't it
+  expect(await nextInQueue(fine)).toBe(after[0].key);
 });

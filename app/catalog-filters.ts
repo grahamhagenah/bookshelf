@@ -2,6 +2,7 @@
 
 export const CATALOG_FILTERS = [
   ["all", "All"],
+  ["needs", "Needs a look"],
   ["shelves", "On shelves"],
   ["popular", "Popular"],
   ["no-cover", "No cover"],
