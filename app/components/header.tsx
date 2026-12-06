@@ -59,7 +59,7 @@ export default function Header() {
             </p>
           ) : null}
           {/* The way to find and add books, so first after the wordmark */}
-          {user ? <Search as="box" /> : null}
+          {user ? <Search /> : null}
         </div>
         <div className="ml-2 md:ml-4 flex items-center md:gap-2 flex-shrink-0">
           {/* Your shelf, and what your friends are up to, are what you come
@@ -105,7 +105,6 @@ export default function Header() {
               </NavLink>
             </nav>
           ) : null}
-          {user ? <Search as="icon" /> : null}
           {user ? <Notifications /> : null}
           {user ? (
             <PositionedMenu />
