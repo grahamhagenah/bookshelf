@@ -1736,6 +1736,17 @@ function googleLine(google: GoogleStatus) {
   return `answered with an error (${last.status}, ${when}).`;
 }
 
+type CoverStatus = Data["quality"]["covers"];
+
+function coverBackupLine({ backup, run }: CoverStatus) {
+  if (!backup.enabled) return "off, since the R2 backup secrets aren't set.";
+  if (run?.backupFailed) return "couldn't reach the R2 bucket on the last run. Check the token can read and write it.";
+  if (run && !run.finishedAt && run.toBackUp !== null)
+    return `copying to R2: ${run.backedUp} of ${Math.min(run.toBackUp, 1500)} so far.`;
+  if (backup.count === null) return "on, copied to R2 after each hourly run (not checked since the last restart).";
+  return `${backup.count} covers copied to R2${run?.toBackUp ? `, ${run.backedUp} on the last run` : ""}. New ones are copied as they're kept.`;
+}
+
 function DataQuality({ quality }: { quality: Data["quality"] }) {
   const fetcher = useFetcher<typeof action>({ key: "clear-demos" });
   const clearing = fetcher.state !== "idle";
@@ -1789,10 +1800,14 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
           <input type="hidden" name="intent" value="keepCovers" />
           <button
             type="submit"
-            disabled={keeping || covers.kept === covers.wanted}
+            disabled={keeping}
             className={outlineButton}
           >
-            {keeping ? "Fetching covers…" : "Fetch missing covers now"}
+            {keeping
+              ? "Fetching covers…"
+              : covers.backup.enabled
+                ? "Fetch and back up covers now"
+                : "Fetch missing covers now"}
           </button>
         </keep.Form>
         <p className={`text-sm ${mutedClass}`}>
@@ -1802,6 +1817,9 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
             : ". New ones are fetched every hour."}
         </p>
       </div>
+      <p className={`mt-2 text-sm ${coverRun?.backupFailed ? warnText : mutedClass}`}>
+        Cover backup: {coverBackupLine(covers)}
+      </p>
       {quality.books.length ? (
         <ul className="mt-4 divide-y divide-stone-100 text-sm dark:divide-stone-800">
           {quality.books.map((book) => (

@@ -64,3 +64,35 @@ test("keepCovers fetches covers not kept yet, and the status counts them", async
   expect(status.kept).toBeGreaterThanOrEqual(2);
   expect(status.run).toBe(run);
 });
+
+test("a run copies kept covers the backup doesn't have yet", async () => {
+  vi.stubEnv("LITESTREAM_BUCKET", "bucket");
+  vi.stubEnv("LITESTREAM_ENDPOINT", "https://r2.example.test");
+  vi.stubEnv("LITESTREAM_ACCESS_KEY_ID", "id");
+  vi.stubEnv("LITESTREAM_SECRET_ACCESS_KEY", "secret");
+  const user = await makeUser();
+  const id = unique();
+  await shelve(user.id, `https://covers.openlibrary.org/b/id/${id}-L.jpg`);
+  const stored = new Set<string>();
+  vi.stubGlobal("fetch", async (input: Request | string) => {
+    const request = input instanceof Request ? input : new Request(input);
+    const url = new URL(request.url);
+    if (url.hostname === "r2.example.test") {
+      if (url.searchParams.get("list-type")) return new Response("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
+      if (request.method === "PUT") stored.add(url.pathname);
+      return new Response("", { status: request.method === "PUT" ? 200 : 404 });
+    }
+    return url.pathname.includes(id)
+      ? new Response(new Uint8Array(900), { status: 200 })
+      : new Response("", { status: 404 });
+  });
+  const run = await keepCovers();
+  await vi.waitFor(() => expect(run.finishedAt).not.toBeNull(), { timeout: 5000 });
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+
+  expect(run.backupFailed).toBe(false);
+  expect(stored).toContain(`/bucket/covers/b/id/${id}-M.jpg`);
+  expect(stored).toContain(`/bucket/covers/b/id/${id}-L.jpg`);
+  expect((await getCoverStatus()).backup.count).toBeGreaterThanOrEqual(2);
+});

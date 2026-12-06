@@ -1,3 +1,4 @@
+import { backedUpCoverPaths, backUpCover, coverBackupEnabled } from "~/cover-backup.server";
 import { hasCover, loadCover } from "~/covers.server";
 import { prisma } from "~/db.server";
 import { singleton } from "~/singleton.server";
@@ -68,13 +69,53 @@ export interface CoverRun {
   done: number;
   kept: number;
   missing: number;
+  // Copying kept covers to the backup, after fetching: how many weren't
+  // there yet, and how many have been copied. Null when there's no backup
+  // or it couldn't be listed (backupFailed)
+  toBackUp: number | null;
+  backedUp: number;
+  backupFailed: boolean;
 }
 
 const state = singleton("cover-keeper", () => ({
   run: null as CoverRun | null,
   gaveUp: new Map<string, number>(),
   timer: null as NodeJS.Timeout | null,
+  // What the backup held at its last listing, plus what's been copied since
+  backedUp: null as Set<string> | null,
 }));
+
+// Runs `work` over `items`, a few at a time
+async function inTurn<T>(items: T[], work: (item: T) => Promise<void>) {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await work(items[next++]);
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+}
+
+// Copies kept covers the backup doesn't have yet
+async function backUpKept(paths: string[], run: CoverRun) {
+  if (!coverBackupEnabled()) return;
+  const listed = await backedUpCoverPaths();
+  if (!listed) {
+    run.backupFailed = true;
+    return;
+  }
+  state.backedUp = listed;
+  const todo: string[] = [];
+  for (const path of paths) {
+    if (!listed.has(path) && (await hasCover(path))) todo.push(path);
+  }
+  run.toBackUp = todo.length;
+  await inTurn(todo.slice(0, PER_RUN), async (path) => {
+    const bytes = await loadCover(path).catch(() => null);
+    if (bytes && (await backUpCover(path, bytes))) {
+      listed.add(path);
+      run.backedUp += 1;
+    }
+  });
+}
 
 async function pathsToFetch(paths: string[]) {
   const now = Date.now();
@@ -91,7 +132,8 @@ async function pathsToFetch(paths: string[]) {
 // is left to finish
 export async function keepCovers() {
   if (state.run && !state.run.finishedAt) return state.run;
-  const todo = (await pathsToFetch(await wantedCoverPaths())).slice(0, PER_RUN);
+  const wanted = await wantedCoverPaths();
+  const todo = (await pathsToFetch(wanted)).slice(0, PER_RUN);
   const run: CoverRun = {
     startedAt: new Date(),
     finishedAt: null,
@@ -99,33 +141,44 @@ export async function keepCovers() {
     done: 0,
     kept: 0,
     missing: 0,
+    toBackUp: null,
+    backedUp: 0,
+    backupFailed: false,
   };
   state.run = run;
-  let next = 0;
-  const worker = async () => {
-    while (next < todo.length) {
-      const path = todo[next++];
-      const bytes = await loadCover(path).catch(() => null);
-      if (bytes) run.kept += 1;
-      else {
-        run.missing += 1;
-        state.gaveUp.set(path, Date.now());
-      }
-      run.done += 1;
+  void inTurn(todo, async (path) => {
+    const bytes = await loadCover(path).catch(() => null);
+    if (bytes) run.kept += 1;
+    else {
+      run.missing += 1;
+      state.gaveUp.set(path, Date.now());
     }
-  };
-  void Promise.all(Array.from({ length: CONCURRENCY }, worker)).finally(() => {
-    run.finishedAt = new Date();
-  });
+    run.done += 1;
+  })
+    .then(() => backUpKept(wanted, run))
+    .catch(() => undefined)
+    .finally(() => {
+      run.finishedAt = new Date();
+    });
   return run;
 }
 
-// How many of the covers Stacks uses are kept on its own disk
+// How many of the covers Stacks uses are kept on its own disk, and how
+// many of those the backup had at its last check (null before one)
 export async function getCoverStatus() {
   const paths = await wantedCoverPaths();
   let kept = 0;
   for (const path of paths) if (await hasCover(path)) kept += 1;
-  return { wanted: paths.length, kept, run: state.run };
+  const listed = state.backedUp;
+  return {
+    wanted: paths.length,
+    kept,
+    run: state.run,
+    backup: {
+      enabled: coverBackupEnabled(),
+      count: listed ? paths.filter((path) => listed.has(path)).length : null,
+    },
+  };
 }
 
 // Runs keepCovers now and then, in production only
