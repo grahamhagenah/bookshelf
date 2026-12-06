@@ -188,15 +188,17 @@ export async function inEnglish<
     docs.map(async (doc) => {
       const title =
         typeof doc.title === "string" ? englishTitle(doc.title, doc.editions?.docs?.[0]) : doc.title;
+      // The work's own title too, for the catalog (see catalogTitle)
+      const work_title = doc.title;
       const [first, ...rest] = doc.author_name ?? [];
       const key = doc.author_key?.[0];
-      if (!first || !key || isLatin(first)) return { ...doc, title };
+      if (!first || !key || isLatin(first)) return { ...doc, title, work_title };
       let name = names.get(key);
       if (!name) {
         name = englishAuthorName(key, first);
         names.set(key, name);
       }
-      return { ...doc, title, author_name: [await name, ...rest] };
+      return { ...doc, title, work_title, author_name: [await name, ...rest] };
     }),
   );
 }
@@ -243,7 +245,7 @@ export async function lookupWork(
   const name = doc.author_name?.[0];
   const title = typeof doc.title === "string" ? englishTitle(doc.title, doc.editions?.docs?.[0]) : null;
   const author = name ? await englishAuthorName(doc.author_key?.[0], name) : null;
-  await rememberSearchResults([{ ...doc, title, author_name: author ? [author] : [] }]);
+  await rememberSearchResults([{ ...doc, title, work_title: doc.title, author_name: author ? [author] : [] }]);
   return {
     title,
     author,

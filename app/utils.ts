@@ -208,6 +208,27 @@ export function englishTitle(
   return main(title) === main(workTitle) ? workTitle : title;
 }
 
+// Whether a title reads as English: Latin letters and a common English
+// word ("The Parallel Bible", not "Le Petit Prince" or "Cien años de
+// soledad"). A one-word title can't be told; it counts as not.
+const ENGLISH_WORDS = new Set([
+  "the", "of", "and", "to", "for", "with", "from", "my", "your", "his", "her",
+  "how", "what", "why", "who", "when", "an", "is", "are", "was", "this", "that",
+]);
+export function looksEnglish(title: string) {
+  if (!isLatin(title)) return false;
+  return title.toLowerCase().split(/[^a-z']+/).some((word) => ENGLISH_WORDS.has(word));
+}
+
+// The title the catalog keeps for a work. Search shows the edition that
+// best matches what was typed, which can be one of a big work's many
+// editions ("The Devotional Bible for Dads" for the Bible): right for that
+// search, wrong for everyone else's. So a work whose own title is English
+// keeps it; one in another language takes its English edition's.
+export function catalogTitle(workTitle: string | undefined, shownTitle: string) {
+  return workTitle && looksEnglish(workTitle) ? tidyTitle(workTitle) : shownTitle;
+}
+
 // A work's publisher list mixes in every translation's, in no useful order
 // (a Basque publisher first for Raymond Carver). Searching with these asks
 // for the English edition too, whose publisher matches the copy people own.
