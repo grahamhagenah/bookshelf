@@ -4,6 +4,7 @@ import {
   data,
   Form,
   Link,
+  redirect,
   useActionData,
   useLoaderData,
   useNavigation,
@@ -14,9 +15,11 @@ import type {
   MetaFunction,
 } from "react-router";
 
+import { catalogIssues, ISSUE_LABELS, type IssueKey } from "~/catalog-issues";
 import BookCover from "~/components/book-cover";
 import { DashboardTabs } from "~/components/dashboard-tabs";
 import Layout from "~/components/layout";
+import { primaryButton } from "~/components/ui";
 import { importCover } from "~/covers.server";
 import { getTabCounts } from "~/models/admin.server";
 import {
@@ -24,6 +27,8 @@ import {
   getCatalogBook,
   applyFixToCopies,
   hideCatalogBook,
+  nextInQueue,
+  reviewCatalogBook,
   readCoverField,
   type CoverField,
   openLibraryCoverFor,
@@ -39,6 +44,7 @@ import {
   workCover,
 } from "~/models/shared-cover.server";
 import { isUserAdmin } from "~/models/user.server";
+import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 
@@ -78,13 +84,67 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   })
     .then((list) => list.map((cover) => cover.id))
     .catch(() => null);
+  const [linkedCover, next] = await Promise.all([
+    workCover(found.book.key),
+    nextInQueue(found.book.key),
+  ]);
+  const { book } = found;
   return {
     ...found,
     covers,
     tabCounts,
-    linkedCover: await workCover(found.book.key),
+    linkedCover,
+    issues: book.reviewedAt
+      ? []
+      : catalogIssues({
+          title: book.title,
+          author: book.author,
+          coverId: book.coverId,
+          subjects: book.subjects,
+          year: book.year,
+          edited: Boolean(book.editedAt),
+          linkedCover: Boolean(linkedCover),
+        }),
+    // The next book that needs a look, for Skip and the buttons that move on
+    next: next ? olidOf(next) : null,
+    // What was just done to the book before this one, when moving on
+    done: doneMessage(pageUrl(request).searchParams),
   };
 };
+
+const olidOf = (key: string) => key.replace("/works/", "");
+
+// Puts right what's asked and moves on to the next book that needs a look,
+// saying what was done; back to the catalog when there's none
+async function onToNext(key: string, done: string, copies?: number) {
+  const next = await nextInQueue(key);
+  const search = new URLSearchParams({
+    done,
+    ...(copies === undefined ? {} : { copies: String(copies) }),
+  });
+  return redirect(
+    next
+      ? `/dashboard/catalog/${olidOf(next)}?${search}`
+      : `/dashboard/catalog?${search}`,
+  );
+}
+
+function doneMessage(params: URLSearchParams) {
+  const copies = Number(params.get("copies"));
+  const updated = params.has("copies")
+    ? `, and ${copies} ${copies === 1 ? "copy" : "copies"} on shelves updated`
+    : "";
+  switch (params.get("done")) {
+    case "saved":
+      return `Saved${updated}. Here's the next one.`;
+    case "fine":
+      return "Marked as looking fine. Here's the next one.";
+    case "hidden":
+      return "Hidden from search. Here's the next one.";
+    default:
+      return null;
+  }
+}
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const userId = await requireAdmin(request);
@@ -125,12 +185,14 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       await removeWorkCover(key, await openLibraryCoverFor(key));
     }
 
-    if (form.get("copies") !== "on")
+    const count =
+      form.get("copies") === "on" ? await applyFixToCopies(key) : undefined;
+    if (form.get("then") === "next") return onToNext(key, "saved", count);
+    if (count === undefined)
       return data({
         message: "Saved. Search shows the fix from now on.",
         error: false,
       });
-    const count = await applyFixToCopies(key);
     return data({
       message: `Saved, and ${count} ${count === 1 ? "copy" : "copies"} on shelves updated.`,
       error: false,
@@ -152,8 +214,14 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       error: false,
     });
   }
+  if (intent === "review") {
+    await reviewCatalogBook(key);
+    return onToNext(key, "fine");
+  }
   if (intent === "hide" || intent === "unhide") {
     await hideCatalogBook(key, intent === "hide");
+    if (intent === "hide" && form.get("then") === "next")
+      return onToNext(key, "hidden");
     return data({
       message: intent === "hide" ? "Hidden from search." : "Back in search.",
       error: false,
@@ -202,8 +270,18 @@ function keptLine(
 }
 
 export default function CatalogBook() {
-  const { book, cover, wants, copies, covers, tabCounts, linkedCover } =
-    useLoaderData<typeof loader>();
+  const {
+    book,
+    cover,
+    wants,
+    copies,
+    covers,
+    tabCounts,
+    linkedCover,
+    issues,
+    next,
+    done,
+  } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -243,7 +321,7 @@ export default function CatalogBook() {
               book.year,
               book.pages ? `${book.pages} pages` : null,
               book.editions
-                ? `${book.editions.toLocaleString("en-US")} editions`
+                ? `${book.editions.toLocaleString("en-US")} ${book.editions === 1 ? "edition" : "editions"}`
                 : null,
               `${copies.length} on shelves`,
               `${wants} wanted`,
@@ -281,6 +359,22 @@ export default function CatalogBook() {
         </div>
       </div>
 
+      {done && !result ? (
+        <p
+          role="status"
+          className="mt-4 rounded-md px-3 py-2 text-sm text-stone-700 ring-1 ring-inset ring-stone-200 dark:text-stone-200 dark:ring-stone-700"
+        >
+          {done}
+        </p>
+      ) : null}
+
+      <NeedsALook
+        issues={issues}
+        next={next}
+        busy={busy}
+        hidden={book.hidden}
+      />
+
       {result ? (
         <p
           role="status"
@@ -295,16 +389,15 @@ export default function CatalogBook() {
       ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Form method="post">
-          <input
-            type="hidden"
-            name="intent"
-            value={book.hidden ? "unhide" : "hide"}
-          />
-          <button type="submit" disabled={busy} className={button}>
-            {book.hidden ? "Show in search again" : "Hide from search"}
-          </button>
-        </Form>
+        {/* Hiding is Junk: hide it, above */}
+        {book.hidden ? (
+          <Form method="post">
+            <input type="hidden" name="intent" value="unhide" />
+            <button type="submit" disabled={busy} className={button}>
+              Show in search again
+            </button>
+          </Form>
+        ) : null}
         {book.editedAt ? (
           <Form method="post">
             <input type="hidden" name="intent" value="undo" />
@@ -416,10 +509,24 @@ export default function CatalogBook() {
               {copies.length === 1 ? "copy" : "copies"} on shelves
             </label>
             <button type="submit" disabled={busy} className={button}>
-              {navigation.formData?.get("intent") === "fix"
+              {navigation.formData?.get("intent") === "fix" &&
+              !navigation.formData?.get("then")
                 ? "Saving…"
                 : "Save fix"}
             </button>
+            {next ? (
+              <button
+                type="submit"
+                name="then"
+                value="next"
+                disabled={busy}
+                className={primaryButton("sm")}
+              >
+                {navigation.formData?.get("then") === "next"
+                  ? "Saving…"
+                  : "Save & next →"}
+              </button>
+            ) : null}
           </div>
         </Form>
       </section>
@@ -538,5 +645,72 @@ export default function CatalogBook() {
         )}
       </section>
     </Layout>
+  );
+}
+
+// What looks wrong with the book, and the ways on from it: it's fine as it
+// is, it's junk, or come back to it later
+function NeedsALook({
+  issues,
+  next,
+  busy,
+  hidden,
+}: {
+  issues: IssueKey[];
+  next: string | null;
+  busy: boolean;
+  hidden: boolean;
+}) {
+  return (
+    <div className="mt-4 rounded-xl p-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
+      {issues.length ? (
+        <>
+          <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
+            {issues.length} {issues.length === 1 ? "thing" : "things"} to fix
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            {issues.map((issue) => (
+              <li
+                key={issue}
+                className="rounded-full px-2 py-0.5 text-stone-700 ring-1 ring-inset ring-stone-300 dark:text-stone-200 dark:ring-stone-600"
+              >
+                {ISSUE_LABELS[issue]}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-sm text-stone-700 dark:text-stone-300">
+          Nothing looks wrong with this one.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {issues.length ? (
+          <Form method="post">
+            <input type="hidden" name="intent" value="review" />
+            <button type="submit" disabled={busy} className={button}>
+              Looks fine as it is
+            </button>
+          </Form>
+        ) : null}
+        {hidden ? null : (
+          <Form method="post">
+            <input type="hidden" name="intent" value="hide" />
+            <input type="hidden" name="then" value="next" />
+            <button type="submit" disabled={busy} className={button}>
+              Junk: hide it
+            </button>
+          </Form>
+        )}
+        {next ? (
+          <Link
+            to={`/dashboard/catalog/${next}`}
+            className={`ml-auto text-sm hover:text-stone-900 dark:hover:text-stone-100 ${muted}`}
+          >
+            Skip for now →
+          </Link>
+        ) : null}
+      </div>
+    </div>
   );
 }

@@ -8,11 +8,13 @@ import {
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { CATALOG_FILTERS, catalogFilter } from "~/catalog-filters";
+import { ISSUE_LABELS, type IssueKey } from "~/catalog-issues";
 import BookCover from "~/components/book-cover";
 import { DashboardTabs } from "~/components/dashboard-tabs";
 import Layout from "~/components/layout";
+import { primaryButton } from "~/components/ui";
 import { getTabCounts } from "~/models/admin.server";
-import { listCatalog } from "~/models/catalog-admin.server";
+import { getFixQueue, listCatalog } from "~/models/catalog-admin.server";
 import { isUserAdmin } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
@@ -34,15 +36,27 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     throw new Response("Forbidden", { status: 403 });
   const params = pageUrl(request).searchParams;
   const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
+  const fixes = await getFixQueue();
   const [catalog, tabCounts] = await Promise.all([
     listCatalog({
       query: params.get("q") ?? "",
       filter: catalogFilter(params.get("show")),
       page,
+      queue: fixes.queue.map((book) => book.key),
     }),
     getTabCounts(),
   ]);
-  return { ...catalog, tabCounts };
+  return {
+    ...catalog,
+    tabCounts,
+    fixes: {
+      // The one to start on, and a few after it
+      upNext: fixes.queue.slice(0, 7),
+      needing: fixes.queue.length,
+      healthy: fixes.healthy,
+      fixedThisWeek: fixes.fixedThisWeek,
+    },
+  };
 };
 
 const muted = "text-stone-500 dark:text-stone-400";
@@ -56,7 +70,7 @@ const chip = (on: boolean) =>
 const number = (n: number) => n.toLocaleString("en-US");
 
 export default function Catalog() {
-  const { books, matching, pages, counts, tabCounts } =
+  const { books, matching, pages, counts, tabCounts, fixes } =
     useLoaderData<typeof loader>();
   const [params] = useSearchParams();
   const navigation = useNavigation();
@@ -93,6 +107,8 @@ export default function Catalog() {
             ? ` · ${number(counts.unmatched)} shelf ${counts.unmatched === 1 ? "copy" : "copies"} with no Open Library work`
             : ""}
         </p>
+
+        <FixStrip {...fixes} />
 
         <Guide />
 
@@ -138,7 +154,7 @@ export default function Catalog() {
         <p className={`mt-4 text-sm ${muted}`} aria-live="polite">
           {navigation.state === "loading"
             ? "Loading…"
-            : `${number(matching)} ${matching === 1 ? "book" : "books"}${query ? ` matching “${query}”` : ""}, most editions first`}
+            : `${number(matching)} ${matching === 1 ? "book" : "books"}${query ? ` matching “${query}”` : ""}, ${filter === "needs" ? "most worth fixing first" : "most editions first"}`}
         </p>
 
         {books.length ? (
@@ -168,7 +184,7 @@ export default function Catalog() {
                       book.author ?? "No author",
                       book.year,
                       book.editions
-                        ? `${number(book.editions)} editions`
+                        ? `${number(book.editions)} ${book.editions === 1 ? "edition" : "editions"}`
                         : null,
                     ]
                       .filter(Boolean)
@@ -183,12 +199,12 @@ export default function Catalog() {
                   {book.wants ? `${book.wants} wanted` : null}
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-1 text-xs sm:w-44">
-                  {!book.coverId ? (
-                    <Flag>No cover</Flag>
-                  ) : !book.coverKept ? (
+                  {book.issues.map((issue) => (
+                    <Flag key={issue}>{ISSUE_LABELS[issue]}</Flag>
+                  ))}
+                  {book.coverId && !book.coverKept ? (
                     <Flag>Cover not kept</Flag>
                   ) : null}
-                  {!book.subjects ? <Flag>No subjects</Flag> : null}
                   {book.edited ? <Flag>Fixed</Flag> : null}
                   {book.hidden ? <Flag>Hidden</Flag> : null}
                 </div>
@@ -234,6 +250,173 @@ export default function Catalog() {
   );
 }
 
+const olid = (key: string) => key.replace("/works/", "");
+const coverOf = (coverId: number | null) =>
+  coverId ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg` : null;
+
+// Where things stand and what to fix next: how many books need a look, how
+// many were put right this week, how complete the books people see are,
+// then the one most worth fixing, big, and the few after it
+function FixStrip({
+  upNext,
+  needing,
+  healthy,
+  fixedThisWeek,
+}: {
+  upNext: {
+    key: string;
+    title: string;
+    author: string | null;
+    coverId: number | null;
+    copies: number;
+    wants: number;
+    editions: number | null;
+    issues: IssueKey[];
+  }[];
+  needing: number;
+  healthy: number;
+  fixedThisWeek: number;
+}) {
+  const [first, ...then] = upNext;
+  return (
+    <div className="mt-5">
+      <dl className="grid grid-cols-3 gap-3">
+        <Stat label="need a look" value={number(needing)} />
+        <Stat label="fixed this week" value={number(fixedThisWeek)} />
+        <div className="rounded-lg px-3 py-2.5 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
+          <dt className="sr-only">Complete</dt>
+          <dd className="text-xl font-semibold tabular-nums text-stone-900 dark:text-stone-100">
+            {healthy}%
+          </dd>
+          <dd className={`text-xs ${muted}`}>complete</dd>
+          <dd
+            className="mt-1.5 h-1 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800"
+            aria-hidden="true"
+          >
+            <div
+              className="h-full rounded-full bg-forest-600 dark:bg-forest-400"
+              style={{ width: `${healthy}%` }}
+            />
+          </dd>
+        </div>
+      </dl>
+
+      {first ? (
+        <div className="mt-4 rounded-xl p-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800 sm:p-5">
+          <p className={`text-xs font-medium uppercase tracking-wide ${muted}`}>
+            Up next
+          </p>
+          <div className="mt-3 flex gap-4">
+            <Link
+              to={`/dashboard/catalog/${olid(first.key)}`}
+              className="shrink-0"
+            >
+              <BookCover
+                cover={coverOf(first.coverId)}
+                title={first.title}
+                author={first.author}
+                className="aspect-[2/3] w-20 rounded sm:w-24"
+              />
+            </Link>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-semibold leading-snug text-stone-900 dark:text-stone-50">
+                {first.title}
+              </p>
+              <p className="text-sm text-stone-700 dark:text-stone-300">
+                {first.author ?? "No author"}
+              </p>
+              <p className={`mt-1 text-sm ${muted}`}>{seenBy(first)}</p>
+              <div className="mt-2 flex flex-wrap gap-1 text-xs">
+                {first.issues.map((issue) => (
+                  <Flag key={issue}>{ISSUE_LABELS[issue]}</Flag>
+                ))}
+              </div>
+              <Link
+                to={`/dashboard/catalog/${olid(first.key)}`}
+                className={`mt-4 inline-block ${primaryButton("sm")}`}
+              >
+                Start fixing →
+              </Link>
+            </div>
+          </div>
+          {then.length ? (
+            <>
+              <p
+                className={`mt-5 text-xs font-medium uppercase tracking-wide ${muted}`}
+              >
+                Then
+              </p>
+              <ul className="mt-2 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
+                {then.map((book) => (
+                  <li key={book.key} className="w-20 shrink-0 sm:w-24">
+                    <Link
+                      to={`/dashboard/catalog/${olid(book.key)}`}
+                      className="group block"
+                      title={`${book.title}: ${book.issues.map((issue) => ISSUE_LABELS[issue]).join(", ")}`}
+                    >
+                      <BookCover
+                        cover={coverOf(book.coverId)}
+                        title={book.title}
+                        author={book.author}
+                        compact
+                        className="aspect-[2/3] w-full rounded-sm transition-opacity group-hover:opacity-80"
+                      />
+                      <span className="mt-1 block truncate text-xs text-stone-700 dark:text-stone-300">
+                        {book.title}
+                      </span>
+                      <span className={`block text-xs ${muted}`}>
+                        {book.issues.length}{" "}
+                        {book.issues.length === 1 ? "thing" : "things"} to fix
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : (
+        <p className="mt-4 rounded-xl p-5 text-center text-sm text-stone-700 ring-1 ring-inset ring-stone-200 dark:text-stone-300 dark:ring-stone-800">
+          Nothing needs a look: every book people see has what it needs.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg px-3 py-2.5 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
+      <dt className="sr-only">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums text-stone-900 dark:text-stone-100">
+        {value}
+      </dd>
+      <dd className={`text-xs ${muted}`}>{label}</dd>
+    </div>
+  );
+}
+
+// Who'd see the fix
+function seenBy(book: {
+  copies: number;
+  wants: number;
+  editions: number | null;
+}) {
+  return [
+    book.copies
+      ? `On ${book.copies} ${book.copies === 1 ? "shelf" : "shelves"}`
+      : null,
+    book.wants
+      ? `${book.wants} ${book.wants === 1 ? "wants" : "want"} it`
+      : null,
+    book.editions
+      ? `${number(book.editions)} ${book.editions === 1 ? "edition" : "editions"}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 // How to work through the catalog, folded away once it's familiar
 function Guide() {
   const step = "mt-3 first:mt-0";
@@ -247,15 +430,19 @@ function Guide() {
         <p>
           The catalog is what Stacks knows about each book: the title, author,
           cover and subjects that search, suggestions and the instant results
-          show. A fix here is seen by everyone from then on, and books added
-          from search afterwards take the fixed title and cover. Copies already
-          on someone&rsquo;s shelf keep their own details.
+          show. A fix here is seen by everyone from then on, books added from
+          search afterwards take it, and with the box ticked so do the copies
+          already on shelves.
         </p>
         <ol className="mt-3 list-decimal space-y-0 pl-5">
           <li className={step}>
-            <span className={name}>Start with On shelves, then Popular.</span>{" "}
-            These are the books people actually see. Fix them first; an obscure
-            book with one edition can wait.
+            <span className={name}>Work through Up next.</span> It lists the
+            books people actually see (on shelves, wanted, or widely read) with
+            something wrong, the most worth fixing first. On each book, fix
+            what&rsquo;s flagged and Save &amp; next; Looks fine as it is takes
+            it off the list when the flag is wrong or there&rsquo;s nothing to
+            be done; Junk: hide it for what isn&rsquo;t a real book; Skip for
+            now to come back to it.
           </li>
           <li className={step}>
             <span className={name}>Wrong title or author.</span> Open the book,
@@ -284,8 +471,8 @@ function Guide() {
           <li className={step}>
             <span className={name}>Junk.</span> Study guides, summaries, books
             about a book, workbooks and listings that aren&rsquo;t a real book:
-            Hide from search. Hide only what nobody would want to add; a real
-            book that happens to be obscure stays.
+            Junk: hide it. Hide only what nobody would want to add; a real book
+            that happens to be obscure stays.
           </li>
           <li className={step}>
             <span className={name}>Cover not kept.</span> Nothing to do. Covers

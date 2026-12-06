@@ -302,6 +302,9 @@ model CatalogBook {
   editedAt  DateTime?
   // Left out of search by hand: junk, or not a real book
   hidden    Boolean  @default(false)
+  // Looked over in the dashboard's catalog and left as it is: off the
+  // list of books that need a look
+  reviewedAt DateTime?
   updatedAt DateTime @updatedAt
 }
 
