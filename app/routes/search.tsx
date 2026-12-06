@@ -285,7 +285,7 @@ function SearchingOpenLibrary() {
   return (
     <div aria-busy="true">
       <p className="sr-only" role="status">
-        Searching Open Library…
+        Searching…
       </p>
       <ul
         className="divide-y divide-stone-100 dark:divide-stone-800 motion-safe:animate-pulse"
@@ -317,8 +317,8 @@ function SearchingOpenLibrary() {
 function OpenLibraryDown({ onRetry }: { onRetry: () => void }) {
   return (
     <p className="py-2 text-sm text-stone-500 dark:text-stone-400">
-      Open Library didn&apos;t answer. It&apos;s slow right now; give it a
-      moment and{" "}
+      Book search isn&apos;t answering right now. Give it a moment
+      and{" "}
       <button
         type="button"
         onClick={onRetry}
@@ -381,8 +381,9 @@ function SearchResultItem({
     <li className="py-4">
       <fetcher.Form method="post" className="flex gap-4">
         {/* The cover and title open the book's own page; the buttons stay here */}
-        <WorkLink workKey={book.key} className="flex-shrink-0 self-stretch">
+        <WorkLink workKey={book.key} className="flex-shrink-0 self-start">
           <BookCover
+            shape
             cover={
               sharedCover ??
               (book.cover_i
@@ -391,7 +392,7 @@ function SearchResultItem({
             }
             title={book.title}
             author={author}
-            className="w-[74px] h-full"
+            className="w-[74px]"
           />
         </WorkLink>
         <div className="flex-1 min-w-0">
@@ -743,7 +744,8 @@ export default function Search() {
                 Add to your shelf
                 {results && results.numFound > 0 ? (
                   <span className="ml-2 font-normal text-stone-400 dark:text-stone-500">
-                    {results.numFound.toLocaleString()} on Open Library
+                    {results.numFound.toLocaleString()}{" "}
+                    {results.numFound === 1 ? "book" : "books"}
                   </span>
                 ) : null}
               </h2>
@@ -807,7 +809,7 @@ export default function Search() {
                     className="h-3 w-3 animate-spin rounded-full border-2 border-stone-300 border-t-stone-500 dark:border-stone-700 dark:border-t-stone-400"
                     aria-hidden
                   />
-                  Looking for more on Open Library…
+                  Looking for more…
                 </p>
               </>
             ) : !results ? (
@@ -818,8 +820,7 @@ export default function Search() {
                   <OpenLibraryDown onRetry={retryResults} />
                 ) : results.docs.length === 0 ? (
                   <p className="py-2 text-sm text-stone-400 dark:text-stone-500">
-                    No matches on Open Library. Try fewer words or another
-                    filter.
+                    No matches. Try fewer words or another filter.
                   </p>
                 ) : (
                   <ul className="divide-y divide-stone-100 dark:divide-stone-800">

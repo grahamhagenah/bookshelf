@@ -4,7 +4,7 @@ import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { UPGRADE_PATH } from "~/plan";
 import type { SuggestResponse } from "~/routes/api.search-suggest";
 
-import { SearchIcon } from "./icons";
+import { CheckCircleIcon, SearchIcon } from "./icons";
 
 type Option =
   | {
@@ -43,7 +43,7 @@ function AddFromSuggestion({
   // Which of the two was pressed, while it's saving
   const pending = fetcher.formData ? fetcher.formData.get("intent") ?? "add" : null;
   // Every state sits in the same fixed box, so the row doesn't shift when
-  // "+ Add" turns into "Adding…" and then "Added ✓"
+  // "+ Add" turns into "Adding…" and then "Added", with a check
   const slot = `inline-flex h-6 flex-shrink-0 items-center justify-end gap-1.5 ${
     want ? "w-[7.5rem]" : "w-[8.5rem]"
   }`;
@@ -69,9 +69,10 @@ function AddFromSuggestion({
   if (owned || added) {
     return (
       <span
-        className={`${slot} whitespace-nowrap text-xs text-stone-400 dark:text-stone-500`}
+        className={`${slot} inline-flex items-center gap-1 whitespace-nowrap text-xs text-stone-400 dark:text-stone-500`}
       >
-        {added ? (fetcher.data?.wanted ? "On your list ✓" : "Added ✓") : "On your shelf"}
+        {added ? <CheckCircleIcon size={12} /> : null}
+        {added ? (fetcher.data?.wanted ? "On your list" : "Added") : "On your shelf"}
       </span>
     );
   }

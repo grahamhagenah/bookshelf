@@ -727,7 +727,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     // Asked already and still waiting: no second request (or email) for
     // the owner, from a double tap or another tab
     if (await hasPendingBookRequest(userId, book.id)) {
-      return data({ success: true, message: "Book request sent!" });
+      return data({ success: true, message: "Request sent." });
     }
 
     const senderName = `${currentUser.firstname} ${currentUser.surname}`;
@@ -766,7 +766,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       });
     }
 
-    return data({ success: true, message: "Book request sent!" });
+    return data({ success: true, message: "Request sent." });
   }
 
   if (intent === "placeHold" || intent === "leaveHold") {
@@ -940,7 +940,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 
     await respondAsDemoPersona(friendRequest.id);
 
-    return data({ friendRequestSent: true, message: "Friend request sent!" });
+    return data({ friendRequestSent: true, message: "Friend request sent." });
   }
 
   if (intent === "extendLoan" || intent === "markReturned") {
@@ -1002,7 +1002,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       overdue,
     );
 
-    return data({ reminderSent: true, message: "Reminder sent!" });
+    return data({ reminderSent: true, message: "Reminder sent." });
   }
 
   if (intent === "refresh") {
@@ -1065,13 +1065,13 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       await adoptWorkNotes(book.id);
       return data({
         refreshed: true,
-        message: "Book info updated from Open Library!",
+        message: "Details refreshed.",
       });
     }
 
     return data({
       refreshed: false,
-      message: "Could not find book on Open Library.",
+      message: "Couldn't find more details for this book.",
     });
   }
 
@@ -1134,7 +1134,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       await shareCover(book.id, coverToSave, userId);
     }
 
-    return data({ edited: true, message: "Book updated successfully!" });
+    return data({ edited: true, message: "Saved." });
   }
 
   return null;
@@ -1566,7 +1566,7 @@ function CoverPicker({
   if (!covers || failed) {
     return (
       <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
-        {failed && !loading ? "Open Library didn't answer. " : null}
+        {failed && !loading ? "Covers aren't loading right now. " : null}
         <button
           type="button"
           disabled={loading}
@@ -1574,10 +1574,10 @@ function CoverPicker({
           className="text-stone-700 dark:text-stone-200 underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:underline disabled:opacity-60"
         >
           {loading
-            ? "Looking on Open Library, which can take a few seconds…"
+            ? "Looking for covers, which can take a few seconds…"
             : failed
               ? "Try again"
-              : "Or pick a cover from Open Library"}
+              : "Or pick another cover for it"}
         </button>
       </p>
     );
@@ -1585,7 +1585,7 @@ function CoverPicker({
   if (covers.length === 0) {
     return (
       <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
-        Open Library has no covers for this book.
+        There are no other covers for this book yet.
       </p>
     );
   }
@@ -2736,7 +2736,7 @@ export default function BookDetailsPage() {
           {lookingUp ? (
             <div>
               <p role="status" className="sr-only">
-                Looking up more about this book on Open Library…
+                Looking up more about this book…
               </p>
               <Placeholder lines={4} className="mt-8 max-w-150" />
               <Placeholder lines={3} className="mt-8 max-w-150" />

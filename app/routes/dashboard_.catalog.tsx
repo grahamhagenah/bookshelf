@@ -280,32 +280,39 @@ function FixStrip({
   const [first, ...then] = upNext;
   return (
     <div className="mt-5">
-      <dl className="grid grid-cols-3 gap-3">
-        <Stat label="need a look" value={number(needing)} />
-        <Stat label="fixed this week" value={number(fixedThisWeek)} />
-        <div className="rounded-lg px-3 py-2.5 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
-          <dt className="sr-only">Complete</dt>
-          <dd className="text-xl font-semibold tabular-nums text-stone-900 dark:text-stone-100">
-            {healthy}%
-          </dd>
-          <dd className={`text-xs ${muted}`}>complete</dd>
-          <dd
-            className="mt-1.5 h-1 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800"
-            aria-hidden="true"
-          >
-            <div
-              className="h-full rounded-full bg-forest-600 dark:bg-forest-400"
-              style={{ width: `${healthy}%` }}
-            />
-          </dd>
-        </div>
-      </dl>
+      {/* Where things stand, in a line, and how complete under it */}
+      <p className="text-sm text-stone-700 dark:text-stone-300">
+        <span className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">
+          {number(needing)}
+        </span>{" "}
+        {needing === 1 ? "needs" : "need"} a look ·{" "}
+        <span className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">
+          {number(fixedThisWeek)}
+        </span>{" "}
+        fixed this week ·{" "}
+        <span className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">
+          {healthy}%
+        </span>{" "}
+        of the books people see complete
+      </p>
+      <div
+        className="mt-2 h-1 max-w-xs overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800"
+        aria-hidden="true"
+      >
+        <div
+          className="h-full rounded-full bg-forest-600 dark:bg-forest-400"
+          style={{ width: `${healthy}%` }}
+        />
+      </div>
 
       {first ? (
-        <div className="mt-4 rounded-xl p-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800 sm:p-5">
-          <p className={`text-xs font-medium uppercase tracking-wide ${muted}`}>
-            Up next
-          </p>
+        <section aria-labelledby="next-to-fix" className="mt-8">
+          <h3
+            id="next-to-fix"
+            className="text-base font-semibold text-stone-900 dark:text-stone-100"
+          >
+            Next to fix
+          </h3>
           <div className="mt-3 flex gap-4">
             <Link
               to={`/dashboard/catalog/${olid(first.key)}`}
@@ -341,11 +348,7 @@ function FixStrip({
           </div>
           {then.length ? (
             <>
-              <p
-                className={`mt-5 text-xs font-medium uppercase tracking-wide ${muted}`}
-              >
-                Then
-              </p>
+              <p className={`mt-6 text-sm ${muted}`}>After that</p>
               <ul className="mt-2 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
                 {then.map((book) => (
                   <li key={book.key} className="w-20 shrink-0 sm:w-24">
@@ -374,24 +377,12 @@ function FixStrip({
               </ul>
             </>
           ) : null}
-        </div>
+        </section>
       ) : (
-        <p className="mt-4 rounded-xl p-5 text-center text-sm text-stone-700 ring-1 ring-inset ring-stone-200 dark:text-stone-300 dark:ring-stone-800">
+        <p className="mt-6 text-sm text-stone-700 dark:text-stone-300">
           Nothing needs a look: every book people see has what it needs.
         </p>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg px-3 py-2.5 ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
-      <dt className="sr-only">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums text-stone-900 dark:text-stone-100">
-        {value}
-      </dd>
-      <dd className={`text-xs ${muted}`}>{label}</dd>
     </div>
   );
 }
