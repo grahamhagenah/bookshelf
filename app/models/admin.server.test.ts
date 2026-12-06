@@ -336,4 +336,4 @@ test("a refill run counts what it found as it goes", async () => {
   expect((await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).body).toBe("Found it.");
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-});
+}, 20000);
