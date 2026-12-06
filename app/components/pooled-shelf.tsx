@@ -40,7 +40,7 @@ const control =
 export type PooledShelfData = Awaited<ReturnType<typeof loadPooledShelf>>;
 
 export default function PooledShelf({
-  data: { search, results, wanted, lenders, groups, pageSize },
+  data: { search, results, wanted, lenders, groups, group, pageSize },
   empty,
 }: {
   data: PooledShelfData;
@@ -80,7 +80,9 @@ export default function PooledShelf({
   const go = (changes: Record<string, string | null>) =>
     navigate(hrefWith(changes), { replace: true, preventScrollReset: true });
 
-  if (results.counts.all === 0 && !search.filtered) {
+  // Nobody's added a book yet: only when it's everyone's shelf. A group or
+  // person with none keeps the menu, to pick someone else
+  if (results.counts.all === 0 && !search.filtered && !search.who) {
     return (
       <section>{empty}</section>
     );
@@ -217,15 +219,37 @@ export default function PooledShelf({
         ) : null}
         {results.works.length === 0 ? (
           <div className="py-16 text-center text-stone-500 dark:text-stone-400">
-            <p>No books match.</p>
-            <Link
-              to="?"
-              replace
-              preventScrollReset
-              className="mt-2 inline-block text-sm text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600"
-            >
-              Clear filters
-            </Link>
+            {/* Narrowed to someone with no books at all: say so, and the
+                way back to everyone's. Otherwise it's the filters */}
+            {results.counts.all === 0 && search.who && !search.q.trim() && search.status === "all" ? (
+              <>
+                <p>
+                  {group
+                    ? `Nobody in ${group.name} has added a book yet.`
+                    : `${lenders.find((person) => person.id === search.who)?.firstname ?? "They"} hasn’t added any books yet.`}
+                </p>
+                <Link
+                  to={hrefWith({ who: null })}
+                  replace
+                  preventScrollReset
+                  className="mt-2 inline-block text-sm text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600"
+                >
+                  Show everyone
+                </Link>
+              </>
+            ) : (
+              <>
+                <p>No books match.</p>
+                <Link
+                  to="?"
+                  replace
+                  preventScrollReset
+                  className="mt-2 inline-block text-sm text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600"
+                >
+                  Clear filters
+                </Link>
+              </>
+            )}
           </div>
         ) : (
           <Shelf works={results.works} grid={grid} />
