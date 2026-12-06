@@ -34,6 +34,7 @@ import {
   getRefillStatus,
   refillMissingDetails,
 } from "~/models/admin.server";
+import { getCoverStatus, keepCovers } from "~/models/cover-keeper.server";
 import { deleteExpiredDemoGroups } from "~/models/demo.server";
 import {
   deleteFeedback,
@@ -98,7 +99,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       getFeedback(),
       getLending(),
       getAdminUsers(),
-      getDataQuality().then((quality) => ({ ...quality, refill: getRefillStatus() })),
+      Promise.all([getDataQuality(), getCoverStatus()]).then(([quality, covers]) => ({
+        ...quality,
+        refill: getRefillStatus(),
+        covers,
+      })),
       getAdminEmailChoices(userId),
       getGroupStats(),
       getAdminGroups(),
@@ -128,6 +133,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "refillDetails") {
     await refillMissingDetails();
+    return data({ ok: true });
+  }
+
+  if (intent === "keepCovers") {
+    await keepCovers();
     return data({ ok: true });
   }
 
@@ -1732,15 +1742,20 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
   const refill = useFetcher({ key: "refill-details" });
   const { run, google } = quality.refill;
   const running = refill.state !== "idle" || Boolean(run && !run.finishedAt);
+  const keep = useFetcher({ key: "keep-covers" });
+  const covers = quality.covers;
+  const coverRun = covers.run;
+  const keeping = keep.state !== "idle" || Boolean(coverRun && !coverRun.finishedAt);
   // While a run is going, the numbers above count down by themselves
   const revalidator = useRevalidator();
+  const going = Boolean((run && !run.finishedAt) || (coverRun && !coverRun.finishedAt));
   useEffect(() => {
-    if (!run || run.finishedAt) return;
+    if (!going) return;
     const timer = setInterval(() => {
       if (revalidator.state === "idle") void revalidator.revalidate();
     }, 4000);
     return () => clearInterval(timer);
-  }, [run, revalidator]);
+  }, [going, revalidator]);
   return (
     <section aria-labelledby="data-quality">
       <h2 id="data-quality" className={sectionHeading}>
@@ -1769,6 +1784,24 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
       <p className={`mt-2 text-sm ${googleProblem(google) ? warnText : mutedClass}`}>
         Google Books: {googleLine(google)}
       </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <keep.Form method="post">
+          <input type="hidden" name="intent" value="keepCovers" />
+          <button
+            type="submit"
+            disabled={keeping || covers.kept === covers.wanted}
+            className={outlineButton}
+          >
+            {keeping ? "Fetching covers…" : "Fetch missing covers now"}
+          </button>
+        </keep.Form>
+        <p className={`text-sm ${mutedClass}`}>
+          {covers.kept} of {covers.wanted} covers kept on Stacks
+          {coverRun
+            ? ` · ${coverRun.finishedAt ? "last run" : "running"}: ${coverRun.done} of ${coverRun.total} tried, ${coverRun.kept} fetched, ${coverRun.missing} couldn't be had (tried again tomorrow)`
+            : ". New ones are fetched every hour."}
+        </p>
+      </div>
       {quality.books.length ? (
         <ul className="mt-4 divide-y divide-stone-100 text-sm dark:divide-stone-800">
           {quality.books.map((book) => (

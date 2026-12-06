@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -190,6 +190,13 @@ async function store(file: string, bytes: Buffer) {
 async function readCached(file: string) {
   const bytes = await readFile(file).catch(() => null);
   return bytes && bytes.length >= NO_COVER_BYTES ? bytes : null;
+}
+
+// Whether a cover is already kept on disk, without reading it
+export async function hasCover(coverPath: string) {
+  if (!COVER_PATH.test(coverPath)) return false;
+  const info = await stat(fileFor(coverPath)).catch(() => null);
+  return Boolean(info && info.size >= NO_COVER_BYTES);
 }
 
 // Fetches a pasted cover link once and keeps it, giving back the path to
