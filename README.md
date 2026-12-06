@@ -187,6 +187,8 @@ The database is backed up continuously with [Litestream](https://litestream.io) 
 fly secrets set LITESTREAM_BUCKET=stacks-backups LITESTREAM_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com LITESTREAM_ACCESS_KEY_ID=... LITESTREAM_SECRET_ACCESS_KEY=...
 ```
 
+The same bucket keeps a copy of every cover, under `covers/`: covers people pasted a link to are kept nowhere else. Each cover is copied when it's first kept, and the hourly cover run copies any the bucket is missing; a cover lost from the disk comes back from the bucket the next time it's asked for. The dashboard's Books tab shows how many are copied.
+
 Check it's working with `fly logs` (look for `litestream` lines) or, on the machine, `litestream snapshots -config /etc/litestream.yml /data/sqlite.db`.
 
 To restore: if the volume comes up empty, `start.sh` restores the latest backup by itself. To roll back to a moment in time, on the machine: `litestream restore -config /etc/litestream.yml -timestamp 2026-10-22T09:00:00Z -o /data/restored.db /data/sqlite.db`, then stop the app and swap the files.

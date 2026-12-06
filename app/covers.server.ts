@@ -5,6 +5,8 @@ import path from "node:path";
 
 import sharp from "sharp";
 
+import { backUpCover, restoreCover } from "~/cover-backup.server";
+
 // Covers come from Open Library, which answers slowly (two redirects to
 // Internet Archive) and is sometimes down. Each cover is fetched once and
 // kept on disk.
@@ -63,8 +65,8 @@ export function customCoverPath(url: string) {
 const MEDIUM_WIDTH = 180;
 
 // A pasted cover's medium size, made from its large one
-async function makeMedium(coverPath: string, file: string) {
-  const large = await readCached(fileFor(coverPath.replace(/-M\.jpg$/, "-L.jpg")));
+async function makeMedium(coverPath: string, file: string): Promise<Buffer | null> {
+  const large = await loadCover(coverPath.replace(/-M\.jpg$/, "-L.jpg"));
   if (!large) return null;
   try {
     const bytes = await sharp(large)
@@ -146,7 +148,22 @@ async function upstreamPath(coverPath: string) {
   return id ? `b/id/${id}-${parts.size}.jpg` : coverPath;
 }
 
+// Kept on disk and copied to the backup, which is no reason to fail the
+// picture if it can't be
+async function keep(coverPath: string, file: string, bytes: Buffer) {
+  await store(file, bytes);
+  void backUpCover(coverPath, bytes);
+}
+
 async function fetchAndStore(coverPath: string, file: string) {
+  // The backup first: quicker than Open Library, and the only other copy
+  // of a pasted cover
+  const restored = await restoreCover(coverPath);
+  if (restored && restored.length >= NO_COVER_BYTES) {
+    await store(file, restored).catch(() => undefined);
+    return restored;
+  }
+  if (coverPath.startsWith("custom/")) return null;
   try {
     const upstream = await upstreamPath(coverPath);
     // The edition has no picture
@@ -159,7 +176,7 @@ async function fetchAndStore(coverPath: string, file: string) {
     // An unknown cover comes back as a 1x1 pixel (a few dozen bytes). Not
     // a cover: say so now, and ask again another day
     if (bytes.length < NO_COVER_BYTES) return null;
-    await store(file, bytes);
+    await keep(coverPath, file, bytes);
     return bytes;
   } catch {
     return null;
@@ -219,7 +236,7 @@ export async function importCover(url: string): Promise<string | null> {
     const bytes = Buffer.from(await res.arrayBuffer());
     if (bytes.length > COVER_BYTES_MAX || bytes.length < NO_COVER_BYTES)
       return null;
-    await store(file, bytes);
+    await keep(coverPath, file, bytes);
     return `/covers/${coverPath}`;
   } catch {
     return null;
@@ -227,16 +244,15 @@ export async function importCover(url: string): Promise<string | null> {
 }
 
 // The cover's bytes, from disk or Open Library; null if it can't be had
-export async function loadCover(coverPath: string) {
+export async function loadCover(coverPath: string): Promise<Buffer | null> {
   if (!COVER_PATH.test(coverPath)) return null;
 
   const file = fileFor(coverPath);
   const cached = await readCached(file);
   if (cached) return cached;
-  // A pasted cover is only ever on disk; there's nowhere else to ask, but
-  // its medium size can be made from its large one
+  // A pasted cover's medium size is made from its large one, which is
+  // only on disk or in the backup
   const medium = /^custom\/.*-M\.jpg$/.test(coverPath);
-  if (coverPath.startsWith("custom/") && !medium) return null;
 
   let pending = inFlight.get(coverPath);
   if (!pending) {
