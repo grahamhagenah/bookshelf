@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-// The admin dashboard's tabs. Catalog is its own page; the rest are
+// The admin dashboard's tabs. Catalog and Trends are pages of their own; the rest are
 // sections of /dashboard.
 export const TABS = [
   ["overview", "Overview"],
@@ -9,6 +9,7 @@ export const TABS = [
   ["groups", "Groups"],
   ["catalog", "Catalog"],
   ["plus", "Plus"],
+  ["trends", "Trends"],
   ["messages", "Messages"],
 ] as const;
 export type Tab = (typeof TABS)[number][0];
@@ -43,8 +44,8 @@ export function DashboardTabs({
           <Link
             key={value}
             to={
-              value === "catalog"
-                ? "/dashboard/catalog"
+              value === "catalog" || value === "trends"
+                ? `/dashboard/${value}`
                 : value === "overview"
                   ? "/dashboard"
                   : `/dashboard?tab=${value}`
