@@ -16,11 +16,12 @@ import {
 } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
 import { fillInBookOnce } from "~/models/openlibrary.server";
-import { addWantToRead, notifyWanters, removeWantedWork } from "~/models/wish.server";
+import { addWantToRead, getWantToReadWorks, notifyWanters, removeWantedWork } from "~/models/wish.server";
 import { getReadWorkKeys, saveWorkNote } from "~/models/work-note.server";
 import { pageUrl } from "~/page-url";
 import { LIMIT_MESSAGES, UPGRADE_PATH } from "~/plan";
 import { roomForBooks } from "~/plan.server";
+import { knownBooks } from "~/search.server";
 import type { OpenLibraryBook, OpenLibraryResults } from "~/search.server";
 import { seo } from "~/seo";
 import { requireUserId, getUserId } from "~/session.server";
@@ -76,9 +77,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
       ? await searchFriendsBooks(userId, query)
       : [];
 
+  // Books Stacks already knows, shown until Open Library answers
+  const known = query.trim()
+    ? await knownBooks({
+        query,
+        searchType,
+        language,
+        page,
+        wishes: userId ? await getWantToReadWorks(userId) : [],
+      })
+    : { docs: [], wantKeys: [], covers: {} };
+
   // Open Library's results are fetched by the page once it's up
   return data({
     friendBooks,
+    known,
     query: query.trim() ? query : "",
     searchType,
     language,
@@ -767,7 +780,35 @@ export default function Search() {
               </Form>
             </div>
 
-            {!results ? (
+            {!results && data.known.docs.length ? (
+              <>
+                {/* Books Stacks already knows, at once; Open Library's full
+                    results take their place when they come */}
+                <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+                  {data.known.docs.map((book, index) => (
+                    <SearchResultItem
+                      forWant={data.forWant}
+                      key={book.key || index}
+                      book={book}
+                      isInLibrary={book.key ? data.libraryKeys.includes(book.key) : false}
+                      isWanted={book.key ? data.known.wantKeys.includes(book.key) : false}
+                      isRead={book.key ? data.readKeys.includes(book.key) : false}
+                      sharedCover={book.key ? data.known.covers[book.key] : undefined}
+                    />
+                  ))}
+                </ul>
+                <p
+                  className="mt-2 inline-flex items-center gap-2 text-sm text-stone-400 dark:text-stone-500"
+                  role="status"
+                >
+                  <span
+                    className="h-3 w-3 animate-spin rounded-full border-2 border-stone-300 border-t-stone-500 dark:border-stone-700 dark:border-t-stone-400"
+                    aria-hidden
+                  />
+                  Looking for more on Open Library…
+                </p>
+              </>
+            ) : !results ? (
               <SearchingOpenLibrary />
             ) : (
               <>

@@ -1,4 +1,4 @@
-import { rememberSearchResults } from "~/models/catalog.server";
+import { catalogCandidates, rememberSearchResults } from "~/models/catalog.server";
 import {
   openLibraryJson,
   SEARCH_MAX_AGE_MS,
@@ -58,19 +58,21 @@ export const NO_RESULTS: Omit<OpenLibraryResults, "key"> = { docs: [], numFound:
 // already up by then, so the wait is shown, not hidden.
 const SEARCH_TIMEOUT_MS = 12000;
 
-export async function searchOpenLibrary({
+// Open Library's address for one page of a search. The search box's
+// suggestions ask for the first page of the plain search by this same
+// address, so by the time Enter is pressed its answer is kept, or on its
+// way and joined, rather than asked for again.
+export function openLibrarySearchUrl({
   query,
-  searchType,
-  language,
-  page,
-  wishes,
+  searchType = "all",
+  language = "",
+  page = 1,
 }: {
   query: string;
-  searchType: string;
-  language: string;
-  page: number;
-  wishes: Awaited<ReturnType<typeof getWantToReadWorks>>;
-}): Promise<Omit<OpenLibraryResults, "key">> {
+  searchType?: string;
+  language?: string;
+  page?: number;
+}) {
   // Explicitly request the fields we need
   const fields = [
     "title",
@@ -88,8 +90,9 @@ export async function searchOpenLibrary({
     ENGLISH_EDITION_FIELDS,
   ].join(",");
 
+  const trimmed = query.trim();
   // Open Library uses "language:code" syntax within the query
-  const fullQuery = language ? `${query} language:${language}` : query;
+  const fullQuery = language ? `${trimmed} language:${language}` : trimmed;
   let searchQuery: string;
   switch (searchType) {
     case "title":
@@ -98,18 +101,33 @@ export async function searchOpenLibrary({
     case "author":
       // language:xxx doesn't work well with author=, so it goes in q=
       searchQuery = language
-        ? `q=${encodeURIComponent(`author:${query} language:${language}`)}`
-        : `author=${encodeURIComponent(query)}`;
+        ? `q=${encodeURIComponent(`author:${trimmed} language:${language}`)}`
+        : `author=${encodeURIComponent(trimmed)}`;
       break;
     default:
       searchQuery = `q=${encodeURIComponent(fullQuery)}`;
   }
   const offset = (page - 1) * RESULTS_PER_PAGE;
+  return `https://openlibrary.org/search.json?${searchQuery}&limit=${RESULTS_PER_PAGE}&offset=${offset}&${ENGLISH_EDITION_PARAMS}&fields=${fields}`;
+}
 
+export async function searchOpenLibrary({
+  query,
+  searchType,
+  language,
+  page,
+  wishes,
+}: {
+  query: string;
+  searchType: string;
+  language: string;
+  page: number;
+  wishes: Awaited<ReturnType<typeof getWantToReadWorks>>;
+}): Promise<Omit<OpenLibraryResults, "key">> {
   let data: OpenLibraryResponse;
   try {
     const body = await openLibraryJson(
-      `https://openlibrary.org/search.json?${searchQuery}&limit=${RESULTS_PER_PAGE}&offset=${offset}&${ENGLISH_EDITION_PARAMS}&fields=${fields}`,
+      openLibrarySearchUrl({ query, searchType, language, page }),
       { timeoutMs: SEARCH_TIMEOUT_MS, maxAgeMs: SEARCH_MAX_AGE_MS },
     );
     if (!Array.isArray(body.docs)) throw new Error("Open Library answered without results");
@@ -135,5 +153,59 @@ export async function searchOpenLibrary({
     wantKeys,
     covers: await sharedCoversForWorks(data.docs.map((doc) => doc.key)),
     failed: false,
+  };
+}
+
+// Books Stacks already knows that match, from its own catalog of what
+// people have searched for and shelved: shown at once, while Open Library
+// is still being asked. Only for a plain first-page search, where they're
+// what Open Library's first page would lead with anyway.
+const KNOWN_LIMIT = 5;
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+
+export async function knownBooks({
+  query,
+  searchType,
+  language,
+  page,
+  wishes,
+}: {
+  query: string;
+  searchType: string;
+  language: string;
+  page: number;
+  wishes: Awaited<ReturnType<typeof getWantToReadWorks>>;
+}): Promise<Pick<OpenLibraryResults, "docs" | "wantKeys" | "covers">> {
+  const typed = words(query);
+  if (!typed.length || page !== 1 || language || searchType === "author") return { docs: [], wantKeys: [], covers: {} };
+  const candidates = await catalogCandidates(typed);
+  // Every typed word starts a word of the title (or, searching both, the author)
+  const matching = candidates.filter((entry) => {
+    const haystack = words(searchType === "title" ? entry.title : `${entry.title} ${entry.author ?? ""}`);
+    return typed.every((word) => haystack.some((candidate) => candidate.startsWith(word)));
+  });
+  const docs = tidySearchResults(
+    matching.map(
+      (entry): OpenLibraryBook => ({
+        key: entry.key,
+        title: entry.title,
+        author_name: entry.author ? [entry.author] : [],
+        cover_i: entry.coverId ?? undefined,
+        first_publish_year: entry.year ?? undefined,
+        number_of_pages_median: entry.pages ?? undefined,
+        subject: entry.subjects ? entry.subjects.split(",").map((subject) => subject.trim()) : undefined,
+        publisher: entry.publisher ? [entry.publisher] : undefined,
+        // Where the results read their publisher from
+        editions: entry.publisher ? { docs: [{ publisher: [entry.publisher], language: ["eng"] }] } : undefined,
+        edition_count: entry.editions ?? undefined,
+      }),
+    ),
+  ).slice(0, KNOWN_LIMIT);
+  return {
+    docs,
+    wantKeys: docs
+      .filter((doc) => doc.key && wishes.some((wish) => sameWork(wish, { title: doc.title, openLibraryKey: doc.key })))
+      .map((doc) => doc.key as string),
+    covers: await sharedCoversForWorks(docs.map((doc) => doc.key)),
   };
 }

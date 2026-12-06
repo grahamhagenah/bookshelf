@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { rememberBooks } from "~/models/catalog.server";
+import { openLibrarySearchUrl } from "~/search.server";
 import { sessionStorage } from "~/session.server";
 
 import { makeUser, prisma } from "../../test/db";
@@ -106,4 +107,18 @@ test("a title's leading The doesn't keep it from matching what's typed", async (
 
   const quick = await suggest(me.id, `${word} of`);
   expect(quick.openLibrary.map((book) => book.key)).toEqual([novel, guide]);
+});
+
+test("the plain suggestion search is the search page's first page, so Enter finds it asked for", async () => {
+  const me = await makeUser("Me");
+  const word = `Zq${crypto.randomUUID().slice(0, 6)}`;
+  const urls: string[] = [];
+  vi.stubGlobal("fetch", async (input: string | URL) => {
+    urls.push(String(input));
+    return new Response(JSON.stringify({ docs: [] }), { status: 200 });
+  });
+
+  await suggest(me.id, `${word} halls`, "openLibrary");
+
+  expect(urls).toContain(openLibrarySearchUrl({ query: `${word} halls` }));
 });
