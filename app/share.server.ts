@@ -26,8 +26,11 @@ export async function loadSharedShelf(request: Request, owner: { id: string; sha
     viewerId && (await canInteract(viewerId, user.id)) ? getFriendStatus(viewerId, user.id) : null,
     getShelfProfile(user.id),
   ]);
+  // The shelf A to Z, as on a real one: newest first, it only repeated
+  // the recent activity above it
+  const shelf = alphabetical(books);
   const bookListItems =
-    friendStatus === "friends" ? await withAvailability(books) : books;
+    friendStatus === "friends" ? await withAvailability(shelf) : shelf;
 
   return data({
     ownerId: user.id,
@@ -40,11 +43,20 @@ export async function loadSharedShelf(request: Request, owner: { id: string; sha
     friendStatus,
     bookListItems,
     bookCount: bookListItems.length,
-    sampleTitles: bookListItems.slice(0, 3).map((book) => book.title),
+    // The newest, for link previews
+    sampleTitles: books.slice(0, 3).map((book) => book.title),
     shareToken: owner.shareToken,
     // Link previews need absolute URLs
     origin: publicOrigin(request),
   });
+}
+
+// By title, A to Z, leaving out "The", "A" and "An" as a library does
+export function alphabetical<T extends { title: string }>(books: T[]) {
+  const key = (title: string) => title.trim().replace(/^(the|a|an)\s+/i, "");
+  return [...books].sort((a, b) =>
+    key(a.title).localeCompare(key(b.title), "en", { sensitivity: "base", numeric: true }),
+  );
 }
 
 // For a friend looking, whether each book can be borrowed now: out on
