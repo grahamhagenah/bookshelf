@@ -1,4 +1,4 @@
-import { dueText } from "./due";
+import { dueText, dueTone } from "./due";
 
 test("due dates read the way you'd say them", () => {
   // A Monday, midday
@@ -24,4 +24,14 @@ test("late loans count days, then weeks", () => {
   expect(dueText(on(-6), now)).toBe("6 days late");
   expect(dueText(on(-7), now)).toBe("a week late");
   expect(dueText(on(-15), now)).toBe("2 weeks late");
+});
+
+test("a loan is due soon within two days and late once its day has passed", () => {
+  const now = new Date(2026, 2, 2, 20, 0);
+  const on = (days: number) => new Date(2026, 2, 2 + days, 9, 0);
+  expect(dueTone(on(-1), now)).toBe("late");
+  // Earlier today still counts as today, not late
+  expect(dueTone(on(0), now)).toBe("soon");
+  expect(dueTone(on(2), now)).toBe("soon");
+  expect(dueTone(on(3), now)).toBe(null);
 });

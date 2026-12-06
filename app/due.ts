@@ -17,6 +17,16 @@ const weeks = (days: number) => {
   return count === 1 ? "a week" : `${count} weeks`;
 };
 
+// A loan due within this many days is due soon (amber); past its date
+// it's late (red). The lists, the book page and Borrow all go by this.
+export const DUE_SOON_DAYS = 2;
+export type DueTone = "late" | "soon" | null;
+
+export function dueTone(dueDate: string | Date, now = new Date()): DueTone {
+  const days = daysUntil(dueDate, now);
+  return days < 0 ? "late" : days <= DUE_SOON_DAYS ? "soon" : null;
+}
+
 export function dueText(dueDate: string | Date, now = new Date()) {
   const days = daysUntil(dueDate, now);
   if (days < -6) return `${weeks(-days)} late`;

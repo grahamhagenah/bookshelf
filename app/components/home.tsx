@@ -1,16 +1,17 @@
 import { Fragment } from "react";
 import { Link, useFetcher } from "react-router";
 
-import { daysUntil, dueText } from "~/due";
+import { daysUntil, dueText, dueTone } from "~/due";
 import type { FriendActivity } from "~/models/activity.server";
 import type { getHomeBooks } from "~/models/book.server";
 
 import BookCover from "./book-cover";
 import FriendActivityItem from "./friend-activity";
-import { BorrowedIcon, LentIcon, SearchIcon } from "./icons";
+import { BorrowedIcon, LentIcon } from "./icons";
 import { InviteButtons } from "./invite-message";
 import ShareShelfOffer from "./share-shelf-offer";
-import { sectionHeading } from "./ui";
+import { AddLink } from "./shelf-tabs";
+import { dueToneText, sectionHeading } from "./ui";
 
 // The signed-in home page: a row of your newest books, a row from your
 // want-to-read list, then your loans both ways side by side, with what
@@ -43,62 +44,27 @@ export interface Waiting {
   place: number;
 }
 
-// How far ahead a due date counts as coming up, and as due soon
+// How far ahead a due date counts as coming up
 const COMING_UP_DAYS = 7;
-const DUE_SOON_DAYS = 2;
 
 // How a loan's due date reads in the lists: in words (see dueText), a
 // little heavier once it's within the week, amber in the last couple of
 // days and red once it's late
 function dueLabel(dueDate: string | Date) {
-  const days = daysUntil(dueDate);
+  const tone = dueTone(dueDate);
   return {
     text: dueText(dueDate),
-    className:
-      days < 0
-        ? "font-semibold text-danger-700 dark:text-danger-400"
-        : days <= DUE_SOON_DAYS
-          ? "font-medium text-warn-700 dark:text-warn-400"
-          : days <= COMING_UP_DAYS
-            ? "font-medium text-stone-700 dark:text-stone-200"
-            : "",
+    className: tone
+      ? `${tone === "late" ? "font-semibold" : "font-medium"} ${dueToneText[tone]}`
+      : daysUntil(dueDate) <= COMING_UP_DAYS
+        ? "font-medium text-stone-700 dark:text-stone-200"
+        : "",
   };
 }
 
 // Each section's heading is the way to all of it
 const headingLink =
   "underline-offset-4 decoration-stone-300 dark:decoration-stone-600 hover:underline";
-
-// A section's one action, beside its heading: a + to add, a magnifying
-// glass to go looking
-function AddButton({
-  to,
-  search = false,
-  children,
-}: {
-  to: string;
-  search?: boolean;
-  children: string;
-}) {
-  return (
-    <Link
-      to={to}
-      className="inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-md border border-stone-200 dark:border-stone-700 px-3 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors"
-    >
-      {search ? (
-        <SearchIcon size={14} className="text-stone-400" />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="text-base leading-none text-stone-400"
-        >
-          +
-        </span>
-      )}
-      {children}
-    </Link>
-  );
-}
 
 // The most pressing few loans each way (late and due soon come first); the
 // headings link to the rest on your shelf
@@ -833,9 +799,9 @@ export default function Home({
                           Want to read
                         </Link>
                       </h2>
-                      <AddButton to="/search?for=want" search>
+                      <AddLink to="/search?for=want" search>
                         Find books
-                      </AddButton>
+                      </AddLink>
                     </div>
                     {wanted.length > 0 ? (
                       <CoverRow
@@ -877,7 +843,7 @@ export default function Home({
                       </h2>
                       {/* Until there's one, the empty slot below is the way to add */}
                       {books.recent.length > 0 ? (
-                        <AddButton to="/search">Add books</AddButton>
+                        <AddLink to="/search">Add books</AddLink>
                       ) : null}
                     </div>
                     {books.recent.length > 0 ? (

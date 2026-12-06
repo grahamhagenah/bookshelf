@@ -25,8 +25,6 @@ export async function getHeadlineStats(userId: User["id"]) {
   return { books, pages: pages._sum.pageCount ?? 0, lent, borrowed };
 }
 
-export type HeadlineStats = Awaited<ReturnType<typeof getHeadlineStats>>;
-
 // The year in a publication date as Open Library gives it: "1965",
 // "March 3, 2005", "c1999"
 export function yearOf(datePublished: string | null) {
