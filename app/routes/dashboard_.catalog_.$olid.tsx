@@ -198,7 +198,9 @@ export default function CatalogBook() {
           Fix the details
         </h3>
         <p className={`mt-1 text-sm ${muted}`}>
-          What search and suggestions show for this book. Copies already on shelves keep their own details.
+          What search and suggestions show for this book, and what books added from search take from now on.
+          Copies already on shelves keep their own details. Use the title as printed on the usual English edition,
+          without &ldquo;[by] Author&rdquo; or a translator.
         </p>
         <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2" key={`${book.key}-${String(book.editedAt)}`}>
           <input type="hidden" name="intent" value="fix" />
@@ -223,7 +225,7 @@ export default function CatalogBook() {
             <input name="pages" inputMode="numeric" defaultValue={book.pages ?? ""} className={field} />
           </label>
           <label className="text-sm text-stone-700 dark:text-stone-300 sm:col-span-2">
-            Subjects, separated by commas
+            Subjects, separated by commas: a few broad ones, like &ldquo;Fiction, Science Fiction&rdquo;
             <input name="subjects" defaultValue={book.subjects ?? ""} className={field} />
           </label>
           <label className="text-sm text-stone-700 dark:text-stone-300">
@@ -242,6 +244,9 @@ export default function CatalogBook() {
         <h3 id="covers-heading" className={heading}>
           Open Library&rsquo;s covers for it
         </h3>
+        <p className={`mt-1 text-sm ${muted}`}>
+          Pick the clearest front cover of an English edition, not a title page or a spine.
+        </p>
         <Suspense fallback={<p className={`mt-2 text-sm ${muted}`}>Asking Open Library…</p>}>
           <Await resolve={covers}>
             {(ids) =>
