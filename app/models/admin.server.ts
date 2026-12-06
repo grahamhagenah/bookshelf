@@ -464,8 +464,9 @@ export function setPlan(userId: string, plus: boolean) {
 }
 
 // Stacks Plus at a glance: who pays, what that comes to a month, and who's
-// on their way out. Gifts count as Plus but not as revenue; amounts are
-// before Stripe's fees and any tax.
+// on their way out. Gifts count as Plus but not as revenue, and so do
+// admins, who don't pay even with a subscription; amounts are before
+// Stripe's fees and any tax.
 export async function getRevenue() {
   const [subscribers, ended] = await Promise.all([
     prisma.user.findMany({
@@ -482,13 +483,14 @@ export async function getRevenue() {
         planStartedAt: true,
         planRenewsAt: true,
         planEndsAt: true,
+        isAdmin: true,
       },
       orderBy: [{ planStartedAt: "desc" }, { createdAt: "desc" }],
     }),
     // Paid once, not any more
     prisma.user.count({ where: { ...real, plan: "free", stripeSubscriptionId: { not: null } } }),
   ]);
-  const paying = subscribers.filter((user) => user.stripeSubscriptionId);
+  const paying = subscribers.filter((user) => user.stripeSubscriptionId && !user.isAdmin);
   const perMonth = (user: (typeof paying)[number]) =>
     (user.planAmount ?? 0) / (user.planInterval === "year" ? 12 : 1);
   return {
@@ -505,7 +507,7 @@ export async function getRevenue() {
       id: user.id,
       name: `${user.firstname} ${user.surname}`,
       email: user.email,
-      gift: !user.stripeSubscriptionId,
+      gift: !user.stripeSubscriptionId || user.isAdmin,
       interval: user.planInterval,
       amount: user.planAmount,
       startedAt: user.planStartedAt,

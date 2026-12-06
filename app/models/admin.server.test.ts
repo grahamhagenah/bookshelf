@@ -155,6 +155,8 @@ test("revenue counts paying subscribers, a yearly plan as a twelfth a month", as
   await plus("Yearly", { ...paid, stripeSubscriptionId: "sub_y", planInterval: "year", planAmount: 2400, planEndsAt: new Date(Date.now() + 30 * DAY) });
   await plus("Failing", { ...paid, stripeSubscriptionId: "sub_f", planInterval: "month", planAmount: 300, subscriptionStatus: "past_due" });
   await plus("Gift", {});
+  // Admins don't pay, even with a subscription
+  await plus("Admin", { ...paid, isAdmin: true, stripeSubscriptionId: "sub_a", planInterval: "month", planAmount: 300 });
   // Paid once, then canceled
   const ended = await makeUser("Ended");
   await prisma.user.update({ where: { id: ended.id }, data: { stripeSubscriptionId: "sub_e", subscriptionStatus: "canceled" } });
@@ -166,13 +168,14 @@ test("revenue counts paying subscribers, a yearly plan as a twelfth a month", as
   expect(after.paying - before.paying).toBe(3);
   expect(after.monthly - before.monthly).toBe(2);
   expect(after.yearly - before.yearly).toBe(1);
-  expect(after.gifted - before.gifted).toBe(1);
+  expect(after.gifted - before.gifted).toBe(2);
   // $3 + $3 + $24 / 12
   expect(after.mrr - before.mrr).toBe(800);
   expect(after.canceling - before.canceling).toBe(1);
   expect(after.pastDue - before.pastDue).toBe(1);
   expect(after.ended - before.ended).toBe(1);
   expect(after.subscribers.find((user) => user.name.startsWith("Gift"))).toMatchObject({ gift: true });
+  expect(after.subscribers.find((user) => user.name.startsWith("Admin"))).toMatchObject({ gift: true });
 });
 
 test("group numbers: groups, people, who came by a link, and who was new", () => {
