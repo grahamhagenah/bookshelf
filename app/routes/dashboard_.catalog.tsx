@@ -124,7 +124,7 @@ export default function Catalog() {
             type="search"
             name="q"
             defaultValue={query}
-            placeholder="Title, author or /works/OL…W"
+            placeholder="Search by title, author or Open Library ID"
             className="min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
           />
           <button
@@ -158,9 +158,14 @@ export default function Catalog() {
         </p>
 
         {books.length ? (
-          <ul className="mt-2 divide-y divide-stone-100 dark:divide-stone-800">
+          // Two columns from md, each row with its stats and flags under its
+          // title, so they fit the narrower width
+          <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
             {books.map((book) => (
-              <li key={book.key} className="flex items-center gap-3 py-2.5">
+              <li
+                key={book.key}
+                className="flex min-w-0 items-start gap-3 border-b border-stone-100 py-3 dark:border-stone-800"
+              >
                 <BookCover
                   cover={
                     book.coverId
@@ -190,23 +195,26 @@ export default function Catalog() {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                </div>
-                <div
-                  className={`hidden shrink-0 text-right text-sm sm:block ${muted}`}
-                >
-                  {book.copies ? `${book.copies} on shelves` : null}
-                  {book.copies && book.wants ? " · " : null}
-                  {book.wants ? `${book.wants} wanted` : null}
-                </div>
-                <div className="flex shrink-0 flex-wrap justify-end gap-1 text-xs sm:w-44">
-                  {book.issues.map((issue) => (
-                    <Flag key={issue}>{ISSUE_LABELS[issue]}</Flag>
-                  ))}
-                  {book.coverId && !book.coverKept ? (
-                    <Flag>Cover not kept</Flag>
-                  ) : null}
-                  {book.edited ? <Flag>Fixed</Flag> : null}
-                  {book.hidden ? <Flag>Hidden</Flag> : null}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs">
+                    {book.copies || book.wants ? (
+                      <span className={`mr-1 ${muted}`}>
+                        {[
+                          book.copies ? `${book.copies} on shelves` : null,
+                          book.wants ? `${book.wants} wanted` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    ) : null}
+                    {book.issues.map((issue) => (
+                      <Flag key={issue}>{ISSUE_LABELS[issue]}</Flag>
+                    ))}
+                    {book.coverId && !book.coverKept ? (
+                      <Flag>Cover not kept</Flag>
+                    ) : null}
+                    {book.edited ? <Flag>Fixed</Flag> : null}
+                    {book.hidden ? <Flag>Hidden</Flag> : null}
+                  </div>
                 </div>
               </li>
             ))}
