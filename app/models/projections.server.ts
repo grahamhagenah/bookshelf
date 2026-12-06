@@ -26,9 +26,16 @@ export async function getProjections({ horizon, window }: { horizon: Horizon; wi
       where: { ...real, stripeSubscriptionId: { not: null }, planStartedAt: { not: null } },
       select: { plan: true, planStartedAt: true, planEndsAt: true },
     }),
-    // What paying subscribers bring in a month, on average, in cents
+    // What paying subscribers bring in a month, in cents: the same people
+    // the paying line counts now, where Stripe has told us what they pay
     prisma.user.findMany({
-      where: { ...real, plan: "plus", stripeSubscriptionId: { not: null } },
+      where: {
+        ...real,
+        plan: "plus",
+        stripeSubscriptionId: { not: null },
+        planStartedAt: { not: null },
+        planAmount: { not: null },
+      },
       select: { planAmount: true, planInterval: true },
     }),
   ]);
@@ -72,6 +79,7 @@ export async function getProjections({ horizon, window }: { horizon: Horizon; wi
   const perMonth = (user: (typeof revenue)[number]) =>
     (user.planAmount ?? 0) / (user.planInterval === "year" ? 12 : 1);
   const mrr = revenue.reduce((sum, user) => sum + perMonth(user), 0);
+  // An unknown amount isn't counted as nothing: it would drag the average down
   const revenuePerPaying = revenue.length ? mrr / revenue.length : PLUS_PRICES.monthly * 100;
   return {
     now,
@@ -83,6 +91,8 @@ export async function getProjections({ horizon, window }: { horizon: Horizon; wi
     // Per paying subscriber a month, in cents: what they pay now, or the
     // monthly price before anyone does
     revenuePerPaying,
+    // What subscribers pay now, a month, in cents
+    mrr,
     revenueAssumed: revenue.length === 0,
   };
 }
