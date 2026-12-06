@@ -12,7 +12,7 @@ const TABS: { section: Section; to: string; label: string; icon: (here: boolean)
 
 // On phones, the main places along the bottom of the screen, within reach
 // of a thumb and named under their icons. Four, so each has room: the
-// feed is a step from Home, whose Friend activity opens it. Search and
+// feed is Friends' Activity tab, and Home's Friend activity opens it. Search and
 // alerts stay in the header, the tools you want from anywhere. The one you're in gets the green
 // bar the header gives it on wider screens, along its top edge here, and
 // its icon and name in the usual dark. Opaque, like the header, so Safari
@@ -20,9 +20,7 @@ const TABS: { section: Section; to: string; label: string; icon: (here: boolean)
 // --bottom-nav in tailwind.css), and so does anything else fixed to the
 // bottom.
 export default function BottomNav() {
-  // The feed is part of Home here, so Home stays lit on it
-  const section = sectionOf(useLocation().pathname);
-  const here = section === "feed" ? "home" : section;
+  const here = sectionOf(useLocation().pathname);
   return (
     <nav
       id="bottom-nav"

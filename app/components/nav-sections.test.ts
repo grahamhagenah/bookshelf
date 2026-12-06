@@ -8,11 +8,10 @@ test("each page lights up the main section it belongs to", () => {
     expect(sectionOf(path)).toBe("shelf");
   }
   expect(sectionOf("/friends/books")).toBe("borrow");
-  expect(sectionOf("/feed")).toBe("feed");
-  for (const path of ["/friends", "/friends/requests", "/friend/abc", "/groups/xyz"]) {
+  for (const path of ["/feed", "/friends", "/friends/requests", "/friend/abc", "/groups/xyz"]) {
     expect(sectionOf(path)).toBe("friends");
   }
-  // A book's own page, search and settings aren't one of the five
+  // A book's own page, search and settings aren't one of the four
   for (const path of ["/books/abc", "/search", "/account", "/checkout"]) {
     expect(sectionOf(path)).toBeNull();
   }

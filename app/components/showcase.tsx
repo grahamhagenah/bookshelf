@@ -5,7 +5,6 @@ import {
   BellIcon,
   BookIcon,
   BorrowedIcon,
-  FeedIcon,
   GroupIcon,
   HeartIcon,
   LentIcon,
@@ -867,7 +866,6 @@ export function ShowcaseHome() {
             [
               [<BookIcon key="shelf" size={14} />, "My shelf"],
               [<BorrowIcon key="borrow" size={14} />, "Borrow"],
-              [<FeedIcon key="feed" size={14} strokeWidth={1.5} />, "Feed"],
               [<GroupIcon key="friends" size={14} />, "Friends"],
               [<BellIcon key="alerts" size={14} />, "Alerts"],
             ] as const
