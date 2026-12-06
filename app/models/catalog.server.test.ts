@@ -110,3 +110,17 @@ test("hidden books stay out of search, and fixes show over Open Library's result
   ]);
   expect((await withFixes([entry(hidden, "x"), entry(fixed, "y")])).map((book) => book.title)).toEqual([word]);
 });
+
+test("a search that matched one of a big work's editions doesn't rename the work", () => {
+  expect(
+    fromSearchResult({
+      key: "/works/OL17732W",
+      title: "The Devotional Bible for Dads",
+      work_title: "The Parallel Bible",
+      author_name: ["Bible"],
+    })?.title,
+  ).toBe("The Parallel Bible");
+  expect(
+    fromSearchResult({ key: "/works/OL1W", title: "One Hundred Years of Solitude", work_title: "Cien años de soledad" })?.title,
+  ).toBe("One Hundred Years of Solitude");
+});

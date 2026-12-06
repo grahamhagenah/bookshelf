@@ -16,6 +16,8 @@ import {
   validateEmail,
   tidySearchResults,
   workPath,
+  catalogTitle,
+  looksEnglish,
 } from "./utils";
 
 test("validateEmail returns false for non-emails", () => {
@@ -489,4 +491,16 @@ test("an edition's title loses the author a library catalog wrote into it", () =
   expect(
     englishTitle("Flowers for Algernon", { title: "Flowers for Algernon [by] Daniel Keyes", language: ["eng"] }),
   ).toBe("Flowers for Algernon");
+});
+
+test("the catalog keeps a work's own English title, not the edition a search matched", () => {
+  expect(catalogTitle("The Parallel Bible", "The Devotional Bible for Dads")).toBe("The Parallel Bible");
+  // In another language: the English edition's title is the one to keep
+  expect(catalogTitle("Cien años de soledad", "One Hundred Years of Solitude")).toBe("One Hundred Years of Solitude");
+  expect(catalogTitle("Le Petit Prince", "The Little Prince")).toBe("The Little Prince");
+  expect(catalogTitle("ノルウェイの森", "Norwegian Wood")).toBe("Norwegian Wood");
+  // Nothing else to go on
+  expect(catalogTitle(undefined, "Piranesi")).toBe("Piranesi");
+  expect(looksEnglish("The Remains of the Day")).toBe(true);
+  expect(looksEnglish("Krieg und Frieden")).toBe(false);
 });
