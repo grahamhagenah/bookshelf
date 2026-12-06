@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { makeBook, makeUser, prisma } from "../../test/db";
 
-import { categorySubjects, plainDescription } from "./google-books.server";
+import { categorySubjects, googleBooksStatus, plainDescription } from "./google-books.server";
 import { fillInBook } from "./openlibrary.server";
 
 const reply = (body: unknown) =>
@@ -104,4 +104,23 @@ test("categories become subjects without the catch-alls", () => {
   expect(categorySubjects(["Fiction / Fantasy / General", "Fiction / Fantasy / Epic"])).toBe("Fantasy, Epic");
   expect(categorySubjects(undefined)).toBeNull();
   expect(plainDescription("One.<br>Two &quot;three&quot;")).toBe('One.\nTwo "three"');
+});
+
+test("Google is still asked when Open Library doesn't answer", async () => {
+  vi.stubEnv("GOOGLE_BOOKS_API_KEY", "test-key");
+  vi.stubGlobal("fetch", async (input: string | URL) => {
+    const url = String(input);
+    if (url.includes("googleapis"))
+      return reply({ items: [{ volumeInfo: { title: "Foster", description: "A girl spends a summer with relatives.", categories: ["Fiction / Literary"] } }] });
+    throw new Error("Open Library is down");
+  });
+  const book = await blankBook("Foster", "9780802160157");
+
+  await fillInBook(book.id);
+
+  const filled = await prisma.book.findUniqueOrThrow({ where: { id: book.id } });
+  expect(filled).toMatchObject({ body: "A girl spends a summer with relatives.", subjects: "Literary" });
+  // Open Library gets another go next time
+  expect(filled.detailsFetchedAt).toBeNull();
+  expect(googleBooksStatus()).toMatchObject({ configured: true, last: { status: 200 } });
 });

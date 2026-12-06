@@ -4,6 +4,8 @@ import { makeBook, makeUser, prisma } from "../../test/db";
 import {
   getAdminGroups,
   getAdminUsers,
+  getRefillStatus,
+  refillMissingDetails,
   getDataQuality,
   getFunnel,
   getHealth,
@@ -309,4 +311,29 @@ test("someone is new by a group's link only in the first group they joined", asy
   const groups = await getAdminGroups();
   const bo = (name: string) => groups.find((group) => group.name === name)?.members[1].newToStacks;
   expect([bo(names[0]), bo(names[1])]).toEqual([true, false]);
+});
+
+test("a refill run counts what it found as it goes", async () => {
+  vi.stubEnv("GOOGLE_BOOKS_API_KEY", "test-key");
+  vi.stubGlobal("fetch", async (input: string | URL) => {
+    const url = String(input);
+    const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    if (url.includes("googleapis"))
+      return reply({ items: [{ volumeInfo: { title: url.includes("Nobody") ? "x" : "Refill Me", description: "Found it." } }] });
+    return reply(url.includes("search.json") ? { docs: [] } : {});
+  });
+  const owner = await makeUser("Rae");
+  const book = await makeBook(owner.id, "Refill Me");
+  await prisma.book.update({ where: { id: book.id }, data: { body: "", author: "" } });
+
+  const run = await refillMissingDetails();
+  await vi.waitFor(() => expect(getRefillStatus().run?.finishedAt).not.toBeNull(), { timeout: 10000 });
+
+  expect(getRefillStatus().run).toBe(run);
+  expect(run.total).toBeGreaterThan(0);
+  expect(run.done).toBe(run.total);
+  expect(run.descriptions).toBeGreaterThanOrEqual(1);
+  expect((await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).body).toBe("Found it.");
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
