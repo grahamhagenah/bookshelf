@@ -4,7 +4,7 @@ import { Form, Link, useLocation, useMatches } from "react-router";
 import { shelfPath } from "~/profile";
 
 import Avatar from "./avatar";
-import { UserIcon, SettingsIcon, CheckoutIcon, LogoutIcon, DashboardIcon } from "./icons";
+import { BookIcon, UserIcon, SettingsIcon, CheckoutIcon, LogoutIcon, DashboardIcon } from "./icons";
 
 interface RootLoaderData {
   user: {
@@ -154,14 +154,25 @@ export default function PositionedMenu() {
             <span>Settings</span>
           </Link>
           {user?.isAdmin ? (
-            <Link
-              to="/dashboard"
-              onClick={() => setOpen(false)}
-              className={item}
-            >
-              <DashboardIcon size={18} />
-              <span>Admin</span>
-            </Link>
+            <>
+              <Link
+                to="/dashboard"
+                onClick={() => setOpen(false)}
+                className={item}
+              >
+                <DashboardIcon size={18} />
+                <span>Admin</span>
+              </Link>
+              {/* Straight to the books that need a look */}
+              <Link
+                to="/dashboard/catalog"
+                onClick={() => setOpen(false)}
+                className={item}
+              >
+                <BookIcon size={18} />
+                <span>Catalog</span>
+              </Link>
+            </>
           ) : null}
           <Link
             to={`/feedback?from=${encodeURIComponent(pathname)}`}

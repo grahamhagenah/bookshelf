@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 
 import BarcodeScanner from "~/components/barcode-scanner";
 import BookCover from "~/components/book-cover";
+import FixInCatalog from "~/components/fix-in-catalog";
 import { BookmarkIcon, CameraIcon, CheckCircleIcon, ReadIcon } from "~/components/icons";
 import SearchBox from "~/components/search-box";
 import { useLocalToday } from "~/components/use-local-today";
@@ -416,6 +417,7 @@ function SearchResultItem({
               {details.join(" · ")}
             </p>
           ) : null}
+          <FixInCatalog workKey={book.key} className="mt-1 inline-block text-xs" />
 
           <input type="hidden" name="title" value={book.title ?? ""} />
           {/* For I read it: read today where they are, not where the server is */}

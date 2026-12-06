@@ -8,8 +8,13 @@ import {
 import { hasCover } from "~/covers.server";
 import { prisma } from "~/db.server";
 import type { Prisma } from "~/generated/prisma/client";
+import { rememberBooks } from "~/models/catalog.server";
 import { coverBackedUp } from "~/models/cover-keeper.server";
-import { fillInBooks, PATIENT_MS } from "~/models/openlibrary.server";
+import {
+  fillInBooks,
+  lookupWorkPage,
+  PATIENT_MS,
+} from "~/models/openlibrary.server";
 import { sharedCoverFor } from "~/models/shared-cover.server";
 
 // The dashboard's look at the catalog: every book Stacks has come across,
@@ -305,8 +310,34 @@ export function workKey(olid: string | undefined) {
   return olid && /^OL\d+W$/.test(olid) ? `/works/${olid}` : null;
 }
 
+// A book the catalog hasn't come across yet, opened from its page or a
+// shelf: looked up on Open Library and added, so it can be fixed too
+async function addToCatalog(key: string) {
+  const work = await lookupWorkPage(key).catch(() => null);
+  if (!work?.title) return;
+  const coverId = Number(work.cover?.match(/\/b\/id\/(\d+)/)?.[1]);
+  const year = Number(work.datePublished?.match(/\d{4}/)?.[0]);
+  await rememberBooks([
+    {
+      key,
+      title: work.title,
+      author: work.author || null,
+      coverId: coverId > 0 ? coverId : null,
+      year: year > 0 ? year : null,
+      pages: work.pageCount ?? null,
+      subjects: work.subjects ?? null,
+      publisher: work.publisher ?? null,
+      editions: null,
+    },
+  ]);
+}
+
 export async function getCatalogBook(key: string) {
-  const book = await prisma.catalogBook.findUnique({ where: { key } });
+  let book = await prisma.catalogBook.findUnique({ where: { key } });
+  if (!book) {
+    await addToCatalog(key);
+    book = await prisma.catalogBook.findUnique({ where: { key } });
+  }
   if (!book) return null;
   const [copies, wants] = await Promise.all([
     prisma.book.findMany({
