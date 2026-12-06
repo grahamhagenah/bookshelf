@@ -177,11 +177,14 @@ export function HomeIcon({ className = "", size = 24, filled = false }: IconProp
 // strokes are heavier, as there's no shape to fill.
 export function BorrowIcon({ className = "", size = 24, filled = false }: IconProps & { filled?: boolean }) {
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={filled ? 2.25 : 1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3.5 13.5 14 3"/>
-      <path d="M7 3h7v7"/>
-      <path d="M20.5 10.5 10 21"/>
-      <path d="M17 21h-7v-7"/>
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {/* On the group, so a stroke width set on the svg by CSS doesn't win */}
+      <g strokeWidth={filled ? 2.25 : undefined}>
+        <path d="M3.5 13.5 14 3"/>
+        <path d="M7 3h7v7"/>
+        <path d="M20.5 10.5 10 21"/>
+        <path d="M17 21h-7v-7"/>
+      </g>
     </svg>
   );
 }

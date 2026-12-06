@@ -29,7 +29,7 @@ export default function BottomNav() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-stone-800 dark:bg-stone-950 md:hidden"
     >
-      <ul className="mx-auto flex h-14 max-w-md">
+      <ul className="mx-auto flex h-16 max-w-md">
         {TABS.map(({ section, to, label, icon }) => {
           const on = here === section;
           return (
@@ -37,7 +37,7 @@ export default function BottomNav() {
               <Link
                 to={to}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-xs font-medium leading-none transition-colors [&_svg]:[stroke-width:1.75] ${
+                className={`relative flex h-full flex-col items-center justify-center gap-1.5 text-xs font-medium leading-none transition-colors [&_svg]:[stroke-width:1.75] ${
                   on
                     ? "text-stone-900 dark:text-stone-100 after:absolute after:inset-x-4 after:-top-px after:h-0.5 after:rounded-full after:bg-forest-600 dark:after:bg-forest-400"
                     : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
