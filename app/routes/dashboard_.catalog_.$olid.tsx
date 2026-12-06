@@ -26,11 +26,7 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
   seo({ title: `${loaderData?.book.title ?? "Book"} · Catalog · Admin`, noindex: true });
 
 export const handle = {
-  breadcrumbs: (data: { book?: { title: string } } | undefined) => [
-    { label: "Admin Dashboard", href: "/dashboard" },
-    { label: "Catalog", href: "/dashboard/catalog" },
-    { label: data?.book?.title ?? "Book" },
-  ],
+  breadcrumb: () => <span>Admin Dashboard</span>,
 };
 
 async function requireAdmin(request: Request) {
