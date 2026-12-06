@@ -378,6 +378,40 @@ describe("tidySearchResults", () => {
   });
 });
 
+test("books about a book, named in their titles, are dropped", () => {
+  // Open Library's real results for "remains of the day"
+  const doc = (title: string, author: string | null, edition_count: number, cover?: number, publisher?: string) => ({
+    title,
+    author_name: author ? [author] : undefined,
+    edition_count,
+    cover_i: cover,
+    publisher: publisher ? [publisher] : undefined,
+  });
+  const real = doc("The Remains of the Day", "Kazuo Ishiguro", 87, 1, "Vintage");
+  const translation = doc("Pitkän päivän ilta", "Kazuo Ishiguro", 1, undefined, "Tammi");
+  const sameTitleElsewhere = doc("Remains of the Day", "John Kiriakou", 12, 9, "Rare Bird Books");
+  const docs = [
+    real,
+    doc("Remains of the Day", "Kazuo Ishiguro", 1, 2, "Longman"),
+    doc('"Remains of the Day", Kazuo Ishiguro', "Sarah Peters", 1, 3, "Longman"),
+    doc("Kazuo Ishiguro's the Remains of the Day", "Adam Parkes", 2, undefined, "Bloomsbury Academic"),
+    doc("Kazuo Ishiguro's The remains of the day", "Adam Parkes", 1, 4, "Continuum"),
+    doc("remains of the Day", "John Mutunga", 1, undefined, "Smashwords"),
+    doc("Remains of the Day", "Joby JOHN", 1, undefined, "Independently Published"),
+    doc("The remains of the day k ishiguro", "Perrier", 1, 5, "Ellipses Marketing"),
+    doc("The remains of the day de Kazuo Ishiguro", "Gallix/François", 1, 6, "Du Temps"),
+    translation,
+    sameTitleElsewhere,
+  ];
+  expect(tidySearchResults(docs)).toEqual([real, translation, sameTitleElsewhere]);
+});
+
+test("a book that only shares words with a famous one stays", () => {
+  const lolita = { title: "Lolita", author_name: ["Vladimir Nabokov"], edition_count: 200, cover_i: 1 };
+  const tehran = { title: "Reading Lolita in Tehran", author_name: ["Azar Nafisi"], edition_count: 60, cover_i: 2 };
+  expect(tidySearchResults([lolita, tehran])).toEqual([lolita, tehran]);
+});
+
 describe("one row per book", () => {
   const gatsby = (title: string, edition_count: number, cover_i?: number, author = "F. Scott Fitzgerald") => ({
     title,
