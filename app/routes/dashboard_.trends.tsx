@@ -236,7 +236,7 @@ export default function Trends() {
                 monthly(paying.steady.at(-1) ?? paying.current) * 12,
                 monthly(paying.rising.at(-1) ?? paying.current) * 12,
               )}
-              . Now: {money(monthly(paying.current) * 12)} a year.
+              . Now: {money((data.revenueAssumed ? monthly(paying.current) : data.mrr) * 12)} a year.
             </p>
             <p className={`mt-2 text-sm ${muted}`}>
               {data.revenueAssumed
