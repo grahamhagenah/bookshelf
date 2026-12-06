@@ -45,7 +45,6 @@ test("admins see each trend carried forward; anyone else is turned away", async 
   const books = trends.metrics.find((metric) => metric.key === "books");
   expect(books?.current).toBe(await prisma.book.count({ where: { user: { demoGroup: null, invitedAt: null, nameOnly: false } } }));
   expect(book.id).toBeTruthy();
-  expect(trends.goal.payingNeeded).toBeGreaterThan(0);
 
   // Choices it doesn't offer fall back to a year, at the last 8 weeks' pace
   expect(await ask(admin.id, "?months=7&pace=3")).toMatchObject({ horizon: 12, window: 8 });

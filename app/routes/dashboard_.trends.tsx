@@ -68,7 +68,7 @@ function pace(perWeek: number, growth: number, noun: readonly [string, string]) 
 
 export default function Trends() {
   const data = useLoaderData<typeof loader>();
-  const { now, times, future, horizon, window, metrics, goal } = data;
+  const { now, times, future, horizon, window, metrics } = data;
   const navigation = useNavigation();
   const href = (months: Horizon, weeks: Window) => `?months=${months}&pace=${weeks}`;
   const paying = metrics.find((metric) => metric.key === "paying");
@@ -212,13 +212,6 @@ export default function Trends() {
                 </>
               ) : null}
               . Now: {money(monthly(paying.current) * 12)} a year.
-            </p>
-            <p className={`mt-2 text-sm ${muted}`}>
-              {money(goal.yearly)} a year takes {formatCount(goal.payingNeeded)} paying subscribers:{" "}
-              {when(now, goal.steady) === when(now, goal.compounding)
-                ? `${when(now, goal.steady)} either way`
-                : `${when(now, goal.steady)} at the steady pace, ${when(now, goal.compounding)} if growth compounds`}
-              .
             </p>
             <p className={`mt-2 text-sm ${muted}`}>
               {data.revenueAssumed
