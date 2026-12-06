@@ -50,6 +50,21 @@
   }
 }
 
+/* Room at the foot of every page for the phones' bottom bar, while it's
+   there, so nothing ends up behind it. Anything else fixed to the bottom
+   sits on top of it with bottom: var(--bottom-nav) */
+@layer base {
+  :root {
+    --bottom-nav: 0px;
+  }
+  @media (width < 48rem) {
+    body:has(#bottom-nav) {
+      --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+      padding-bottom: var(--bottom-nav);
+    }
+  }
+}
+
 /* Tailwind v4 defaults borders to currentColor; keep them quiet instead */
 @layer base {
   *, ::before, ::after, ::backdrop {

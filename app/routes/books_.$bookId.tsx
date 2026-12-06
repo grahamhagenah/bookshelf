@@ -2887,7 +2887,7 @@ function ActionBar({
   return (
     <div
       inert={!shown}
-      className={`fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 dark:border-stone-800 bg-white/95 dark:bg-stone-950/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-200 motion-reduce:transition-none md:hidden ${
+      className={`fixed inset-x-0 bottom-[var(--bottom-nav,0px)] z-30 border-t border-stone-200 dark:border-stone-800 bg-white/95 dark:bg-stone-950/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-var(--bottom-nav,0px)))] transition-transform duration-200 motion-reduce:transition-none md:hidden ${
         shown ? "translate-y-0" : "translate-y-full"
       }`}
     >
