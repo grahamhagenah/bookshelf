@@ -12,9 +12,15 @@ import { LentIcon, PencilIcon } from "~/components/icons";
 import PersonLink from "~/components/person-link";
 import ReaderNotes, { HideToggle, PinToggle, quietAction } from "~/components/reader-notes";
 import SubjectTags from "~/components/subject-tags";
-import { primaryButton, quietButton, sectionHeading, textField } from "~/components/ui";
+import {
+  dueToneText,
+  primaryButton,
+  quietButton,
+  sectionHeading,
+  textField,
+} from "~/components/ui";
 import { importCover, isOpenLibraryCover } from "~/covers.server";
-import { daysUntil, dueText } from "~/due";
+import { daysUntil, dueText, dueTone } from "~/due";
 import { sendBookRequestEmail } from "~/email.server";
 import { isNotLending, lendingAgainOn, NOT_LENDING_CHOICES, notLendingEnd, REQUEST_NOTE_MAX } from "~/lending";
 import {
@@ -1633,10 +1639,10 @@ function LoanCard({ data }: { data: BookData }) {
   if (!borrower) return null;
 
   const due = data.book.dueDate ? new Date(data.book.dueDate) : null;
-  const daysLeft = due
-    ? Math.ceil((due.getTime() - Date.now()) / 86_400_000)
-    : null;
-  const overdue = daysLeft !== null && daysLeft < 0;
+  // By calendar day, as everywhere else that says when a loan is due
+  const daysLeft = due ? daysUntil(due) : null;
+  const tone = due ? dueTone(due) : null;
+  const overdue = tone === "late";
   const status =
     daysLeft === null
       ? null
@@ -1657,12 +1663,11 @@ function LoanCard({ data }: { data: BookData }) {
   const extended = extend.data?.loanExtended === true;
   const name = borrower.firstname;
   const label = "text-sm text-stone-500 dark:text-stone-400";
-  const dueSoon = !overdue && daysLeft !== null && daysLeft <= 2;
   const chip = `flex-shrink-0 rounded-full px-2.5 py-0.5 text-xs ${
-    overdue
-      ? "bg-danger-50 font-semibold text-danger-700 dark:bg-danger-950 dark:text-danger-400"
-      : dueSoon
-        ? "bg-warn-50 font-medium text-warn-700 dark:bg-warn-950 dark:text-warn-400"
+    tone === "late"
+      ? `bg-danger-50 font-semibold dark:bg-danger-950 ${dueToneText.late}`
+      : tone === "soon"
+        ? `bg-warn-50 font-medium dark:bg-warn-950 ${dueToneText.soon}`
         : "bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400"
   }`;
   const button =
@@ -1811,17 +1816,18 @@ function LoanCard({ data }: { data: BookData }) {
 function CurrentLoan({ data }: { data: BookData }) {
   const due = data.book.dueDate;
   if (!due) return <>has it now</>;
-  const late = new Date(due) < new Date();
+  const tone = dueTone(due);
+  const late = tone === "late";
   if (data.isOwner || data.isBorrower) {
     if (late) {
       return (
-        <span className="font-semibold text-danger-700 dark:text-danger-400">
+        <span className={`font-semibold ${dueToneText.late}`}>
           overdue since {monthDay(due)}
         </span>
       );
     }
-    return daysUntil(due) <= 2 ? (
-      <span className="font-medium text-warn-700 dark:text-warn-400">
+    return tone === "soon" ? (
+      <span className={`font-medium ${dueToneText.soon}`}>
         due {monthDay(due)}
       </span>
     ) : (

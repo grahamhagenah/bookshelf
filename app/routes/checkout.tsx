@@ -7,8 +7,8 @@ import BookCover from "~/components/book-cover";
 import EmptyList from "~/components/empty-list";
 import { CameraIcon, CheckoutIcon } from "~/components/icons";
 import Layout from "~/components/layout";
-import { primaryButton, quietButton, sectionHeading, textField } from "~/components/ui";
-import { daysUntil, dueText } from "~/due";
+import { dueToneText, primaryButton, quietButton, sectionHeading, textField } from "~/components/ui";
+import { dueText, dueTone } from "~/due";
 import { isbnForms } from "~/isbn";
 import { LOAN_WEEKS, loanWeeks } from "~/models/book.server";
 import { checkIn, checkOut, findOnShelf, loansOut, shelfBookCount } from "~/models/checkout.server";
@@ -169,17 +169,9 @@ function byBook(copies: Copy[]) {
 function Late({ dueDate }: { dueDate: string | Date | null }) {
   if (!dueDate) return null;
   const text = dueText(dueDate);
-  const days = daysUntil(dueDate);
+  const tone = dueTone(dueDate);
   return (
-    <span
-      className={
-        days < 0
-          ? "font-medium text-danger-700 dark:text-danger-400"
-          : days <= 2
-            ? "font-medium text-warn-700 dark:text-warn-400"
-            : undefined
-      }
-    >
+    <span className={tone ? `font-medium ${dueToneText[tone]}` : undefined}>
       {text}
     </span>
   );

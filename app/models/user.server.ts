@@ -472,10 +472,6 @@ export async function createUser(
   });
 }
 
-export async function deleteUserByEmail(email: User["email"]) {
-  return prisma.user.delete({ where: { email: normalizeEmail(email) } });
-}
-
 // Remove accounts and everything that points at them. Their own books,
 // notes, holds and passwords cascade; notifications and borrowing records
 // don't, and books they'd borrowed go back to their owners.
