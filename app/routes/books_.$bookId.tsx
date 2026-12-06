@@ -73,6 +73,7 @@ import {
   createLoanExtendedNotification,
   createReaderNoteNotification,
   getLoanReply,
+  hasPendingBookRequest,
 } from "~/models/user.server";
 import { moveToWantToRead } from "~/models/wish.server";
 import {
@@ -506,6 +507,9 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     isBorrowed,
     isBorrower,
     isFriend,
+    // Already asked to borrow it and waiting to hear, so the page says so
+    // rather than offering to ask again
+    requestPending: isOwner ? false : await hasPendingBookRequest(userId, book.id),
     currentUser,
     lendingHistory: lendingHistoryWithFriendStatus,
     readerNotes: notes,
@@ -717,6 +721,12 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     const currentUser = await getUserById(userId);
     if (!currentUser) {
       throw new Response("User not found", { status: 404 });
+    }
+
+    // Asked already and still waiting: no second request (or email) for
+    // the owner, from a double tap or another tab
+    if (await hasPendingBookRequest(userId, book.id)) {
+      return data({ success: true, message: "Book request sent!" });
     }
 
     const senderName = `${currentUser.firstname} ${currentUser.surname}`;
@@ -2124,7 +2134,8 @@ export default function BookDetailsPage() {
   const isSaving =
     navigation.state === "submitting" &&
     navigation.formData?.get("intent") === "edit";
-  const requestSent = actionData?.success === true;
+  // Just now, or before: the request is still waiting on the owner
+  const requestSent = actionData?.success === true || data.requestPending;
   // Asking with a note: the box opens under Ask to borrow
   const [writingNote, setWritingNote] = useState(false);
   const ownerName = data.book.user?.firstname ?? "the owner";

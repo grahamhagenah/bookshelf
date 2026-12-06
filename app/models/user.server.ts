@@ -276,6 +276,16 @@ export async function createBookRequestNotification(
   });
 }
 
+// Whether someone has asked to borrow a book and is still waiting to hear:
+// a request the owner hasn't yet said yes or no to, or lent it on
+export async function hasPendingBookRequest(senderId: User["id"], bookId: string) {
+  const request = await prisma.notification.findFirst({
+    where: { type: "BOOK_REQUEST", senderId, bookId, actionTaken: null },
+    select: { id: true },
+  });
+  return request !== null;
+}
+
 // The owner said no to a borrow request, with their reason if they gave one
 export function createBookDeclinedNotification(
   senderId: User["id"],

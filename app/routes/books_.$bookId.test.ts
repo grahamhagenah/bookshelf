@@ -5,7 +5,7 @@ import { sessionStorage } from "~/session.server";
 import { makeBook, makeUser, prisma } from "../../test/db";
 import { routeArgs, statusOf } from "../../test/route";
 
-import { action } from "./books_.$bookId";
+import { action, loader } from "./books_.$bookId";
 
 // A post to a book's page, signed in as someone
 async function post(userId: string, bookId: string, fields: Record<string, string>) {
@@ -58,4 +58,42 @@ test("readers of the copy still note the copy, and a copy without a work can't t
   const theirs = await makeBook(sam.id, "Circe");
   const refused = await post(me.id, theirs.id, { intent: "toggleLove", loved: "true" });
   expect(statusOf(refused)).toBe(403);
+});
+
+test("asking to borrow is remembered: the page says so after a reload, and asking twice sends one request", async () => {
+  const me = await makeUser("Me");
+  const sam = await makeUser("Sam");
+  await createFriendship(me.id, sam.id);
+  const theirs = await makeBook(sam.id, "Piranesi");
+  // Nothing to fetch from Open Library
+  await prisma.book.update({ where: { id: theirs.id }, data: { detailsFetchedAt: new Date() } });
+
+  const view = async () => {
+    const session = await sessionStorage.getSession();
+    session.set("userId", me.id);
+    const result = await loader(
+      routeArgs(
+        new Request(`http://localhost/books/${theirs.id}`, {
+          headers: { Cookie: await sessionStorage.commitSession(session) },
+        }),
+        { bookId: theirs.id },
+      ),
+    );
+    return (result as unknown as { data: { requestPending: boolean } }).data;
+  };
+  expect((await view()).requestPending).toBe(false);
+
+  await post(me.id, theirs.id, { intent: "request" });
+  await post(me.id, theirs.id, { intent: "request" });
+  const requests = () =>
+    prisma.notification.findMany({ where: { type: "BOOK_REQUEST", senderId: me.id, bookId: theirs.id } });
+  expect(await requests()).toHaveLength(1);
+  expect((await view()).requestPending).toBe(true);
+
+  // Once Sam answers, they can ask again
+  await prisma.notification.updateMany({
+    where: { type: "BOOK_REQUEST", senderId: me.id, bookId: theirs.id },
+    data: { actionTaken: "declined" },
+  });
+  expect((await view()).requestPending).toBe(false);
 });
