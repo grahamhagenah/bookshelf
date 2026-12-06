@@ -69,6 +69,8 @@ export default function Catalog() {
             : ""}
         </p>
 
+        <Guide />
+
         <Form method="get" className="mt-4 flex gap-2" role="search">
           {filter !== "all" ? <input type="hidden" name="show" value={filter} /> : null}
           <label htmlFor="catalog-q" className="sr-only">
@@ -174,6 +176,64 @@ export default function Catalog() {
         ) : null}
       </section>
     </Layout>
+  );
+}
+
+// How to work through the catalog, folded away once it's familiar
+function Guide() {
+  const step = "mt-3 first:mt-0";
+  const name = "font-medium text-stone-900 dark:text-stone-100";
+  return (
+    <details className="mt-4 rounded-lg px-4 py-3 text-sm ring-1 ring-inset ring-stone-200 dark:ring-stone-800">
+      <summary className="cursor-pointer font-medium text-stone-900 dark:text-stone-100">
+        How to improve the catalog
+      </summary>
+      <div className="mt-3 text-stone-700 dark:text-stone-300">
+        <p>
+          The catalog is what Stacks knows about each book: the title, author, cover and subjects that search,
+          suggestions and the instant results show. A fix here is seen by everyone from then on, and books added
+          from search afterwards take the fixed title and cover. Copies already on someone&rsquo;s shelf keep their
+          own details.
+        </p>
+        <ol className="mt-3 list-decimal space-y-0 pl-5">
+          <li className={step}>
+            <span className={name}>Start with On shelves, then Popular.</span> These are the books people actually
+            see. Fix them first; an obscure book with one edition can wait.
+          </li>
+          <li className={step}>
+            <span className={name}>Wrong title or author.</span> Open the book, correct it under Fix the details and
+            Save fix. Common problems: &ldquo;[by] Author&rdquo; or a translator stuck to the title, one edition&rsquo;s
+            title standing in for the whole book, or a series name in place of the author. Use the title as it&rsquo;s
+            printed on the usual English edition; leave out subtitles unless they&rsquo;re part of how people know it.
+          </li>
+          <li className={step}>
+            <span className={name}>No cover.</span> Under Open Library&rsquo;s covers, pick the clearest front cover
+            of an English edition. Skip scans of title pages, spines and covers with stickers. If there are none,
+            Open Library has nothing yet: leave it, it shows a placeholder.
+          </li>
+          <li className={step}>
+            <span className={name}>No subjects.</span> Add a few broad ones, separated by commas, the way a bookshop
+            would shelve it: &ldquo;Fiction, Science Fiction&rdquo;, &ldquo;Biography, History&rdquo;. Three or four
+            is plenty. For copies already on shelves, Look up copies&rsquo; missing details tries Open Library and
+            Google Books again for their descriptions and subjects.
+          </li>
+          <li className={step}>
+            <span className={name}>Junk.</span> Study guides, summaries, books about a book, workbooks and listings
+            that aren&rsquo;t a real book: Hide from search. Hide only what nobody would want to add; a real book that
+            happens to be obscure stays.
+          </li>
+          <li className={step}>
+            <span className={name}>Cover not kept.</span> Nothing to do. Covers are saved to Stacks and backed up in
+            the background every hour; the Books tab can start a run now.
+          </li>
+          <li className={step}>
+            <span className={name}>Undoing.</span> A fixed book only takes its edition count from Open Library from
+            then on. Let Open Library update it again hands it back, and the next search refreshes it. Fixed by hand
+            and Hidden list everything changed, to check over.
+          </li>
+        </ol>
+      </div>
+    </details>
   );
 }
 
