@@ -1816,6 +1816,7 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
           {coverRun
             ? ` · ${coverRun.finishedAt ? "last run" : "running"}: ${coverRun.done} of ${coverRun.total} tried, ${coverRun.kept} fetched, ${coverRun.missing} couldn't be had (tried again tomorrow)`
             : ". New ones are fetched every hour."}
+          {coverRun?.stoppedForSpace ? " Stopped: the disk is getting full." : ""}
         </p>
       </div>
       <p className={`mt-2 text-sm ${coverRun?.backupFailed ? warnText : mutedClass}`}>
