@@ -1,14 +1,16 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { PIN_MAX } from "~/profile";
 import { dateFieldValue } from "~/utils";
 
+
 import Avatar from "./avatar";
 import { HeartIcon, HiddenIcon, PinIcon, ReadIcon } from "./icons";
 import PersonLink from "./person-link";
 import { quietButton, sectionHeading } from "./ui";
+import { useLocalToday } from "./use-local-today";
 
 interface ReaderNote {
   id: string;
@@ -112,14 +114,31 @@ function ReadToggle({ readAt }: { readAt: string | Date | null }) {
   const fetcher = useFetcher({ key: "read" });
   const pending = fetcher.formData?.get("read");
   const read = pending ? pending === "true" : Boolean(readAt);
-  const pendingDate = fetcher.formData?.get("readAt");
-  const day = typeof pendingDate === "string" && pendingDate ? pendingDate : dateFieldValue(readAt);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = useLocalToday();
+  const saved = dateFieldValue(readAt);
+  // Saved once typing stops on a whole, plausible date, or when the field
+  // is left: a date field reports every keystroke's date ("0002-03-14" on
+  // the way to 2025), and each of those mustn't be saved
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lastSent = useRef(saved);
+  useEffect(() => {
+    lastSent.current = saved;
+  }, [saved]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const save = (value: string) => {
+    clearTimeout(timer.current);
+    if (!/^(19|20)\d\d-\d\d-\d\d$/.test(value) || (today && value > today)) return;
+    if (value === lastSent.current) return;
+    lastSent.current = value;
+    void fetcher.submit({ intent: "toggleRead", read: "true", readAt: value }, { method: "post" });
+  };
   return (
     <div className="inline-flex flex-wrap items-center gap-2">
       <fetcher.Form method="post">
         <input type="hidden" name="intent" value="toggleRead" />
         <input type="hidden" name="read" value={read ? "false" : "true"} />
+        {/* Marked today where they are, not where the server is */}
+        {!read && today ? <input type="hidden" name="readAt" value={today} /> : null}
         <button
           type="submit"
           aria-pressed={read}
@@ -149,19 +168,27 @@ function ReadToggle({ readAt }: { readAt: string | Date | null }) {
           </span>
         </button>
       </fetcher.Form>
-      {read ? (
+      {read && (saved || today) ? (
         <label className="inline-flex items-center gap-1.5 text-sm text-stone-500 dark:text-stone-400">
           Finished
           <input
+            // Left to the person while they type; a new saved date starts it afresh
+            key={saved}
             type="date"
-            value={day || today}
-            max={today}
+            defaultValue={saved || today || ""}
+            max={today ?? undefined}
+            min="1900-01-01"
             onChange={(event) => {
-              if (!event.target.value) return;
-              void fetcher.submit(
-                { intent: "toggleRead", read: "true", readAt: event.target.value },
-                { method: "post" },
-              );
+              const value = event.target.value;
+              clearTimeout(timer.current);
+              timer.current = setTimeout(() => save(value), 900);
+            }}
+            onBlur={(event) => save(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                save(event.currentTarget.value);
+              }
             }}
             className="rounded-md border border-stone-200 bg-transparent px-2 py-0.5 text-sm text-stone-700 dark:border-stone-700 dark:text-stone-200 dark:[color-scheme:dark]"
           />

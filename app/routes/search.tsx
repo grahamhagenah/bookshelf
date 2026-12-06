@@ -6,6 +6,7 @@ import BarcodeScanner from "~/components/barcode-scanner";
 import BookCover from "~/components/book-cover";
 import { BookmarkIcon, CameraIcon, CheckCircleIcon, ReadIcon } from "~/components/icons";
 import SearchBox from "~/components/search-box";
+import { useLocalToday } from "~/components/use-local-today";
 import { isNotLending } from "~/lending";
 import {
   createBook,
@@ -23,7 +24,7 @@ import { roomForBooks } from "~/plan.server";
 import type { OpenLibraryBook, OpenLibraryResults } from "~/search.server";
 import { seo } from "~/seo";
 import { requireUserId, getUserId } from "~/session.server";
-import { cleanSubjects, editionPublisher, workPath } from "~/utils";
+import { badReadDate, cleanSubjects, editionPublisher, parseReadDate, workPath } from "~/utils";
 
 export const meta: MetaFunction = () => seo({ title: "Search", noindex: true });
 
@@ -116,15 +117,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   // Read it somewhere else: onto Also read, marked today, and off the
-  // want-to-read list if it was there
-  if (formData.get("intent") === "read" && typeof openLibraryKey === "string" && openLibraryKey.startsWith("/works/")) {
+  // want-to-read list if it was there. Only a work can be read this way;
+  // anything else is refused rather than put on the shelf instead
+  if (formData.get("intent") === "read") {
+    if (typeof openLibraryKey !== "string" || !openLibraryKey.startsWith("/works/") || badReadDate(formData.get("readAt")))
+      return data({ success: false, error: "That book can't be marked read from here" }, { status: 400 });
     const work = {
       key: openLibraryKey,
       title: typeof title === "string" ? title : "",
       author: typeof author === "string" ? author : "",
       cover: coverId ? cover : "",
     };
-    await saveWorkNote(userId, work, { read: true });
+    await saveWorkNote(userId, work, { read: true, readAt: parseReadDate(formData.get("readAt")) });
     await removeWantedWork(userId, { title: work.title, openLibraryKey });
     return data({ success: true, read: true, addedKey: openLibraryKey });
   }
@@ -337,6 +341,7 @@ function SearchResultItem({
     addedKey: string;
   }>();
   const intent = fetcher.formData?.get("intent");
+  const today = useLocalToday();
   const isAdding = fetcher.state === "submitting" && intent !== "want" && intent !== "read";
   // Read the moment it's pressed
   const read = isRead || (fetcher.state === "submitting" && intent === "read") || fetcher.data?.read === true;
@@ -387,6 +392,8 @@ function SearchResultItem({
           ) : null}
 
           <input type="hidden" name="title" value={book.title ?? ""} />
+          {/* For I read it: read today where they are, not where the server is */}
+          {today ? <input type="hidden" name="readAt" value={today} /> : null}
           <input
             type="hidden"
             name="author"

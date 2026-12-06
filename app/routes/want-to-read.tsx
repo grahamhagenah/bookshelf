@@ -21,6 +21,7 @@ import Layout from "~/components/layout";
 import { useListFilter } from "~/components/list-filter";
 import PersonLink from "~/components/person-link";
 import ShelfTabs from "~/components/shelf-tabs";
+import { useLocalToday } from "~/components/use-local-today";
 import { circleOf } from "~/models/circle.server";
 import { getShelfCounts } from "~/models/history.server";
 import {
@@ -33,7 +34,7 @@ import { LIMIT_MESSAGES, UPGRADE_PATH } from "~/plan";
 import { roomForBooks } from "~/plan.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
-import { parseReadDate, workPath } from "~/utils";
+import { badReadDate, parseReadDate, workPath } from "~/utils";
 
 export const meta: MetaFunction = () =>
   seo({ title: "Want to read", noindex: true });
@@ -64,6 +65,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return data({ error: "No book given" }, { status: 400 });
 
   if (form.get("intent") === "finished") {
+    if (badReadDate(form.get("readAt")))
+      return data({ error: "That isn't a date you could have read it" }, { status: 400 });
     await finishWish(id, userId, parseReadDate(form.get("readAt")));
     return data({ ok: true, finished: true });
   }
@@ -95,6 +98,7 @@ function WantRow({
 }) {
   const remove = useFetcher({ key: `remove-${item.id}` });
   const finish = useFetcher({ key: `finish-${item.id}` });
+  const today = useLocalToday();
   // Arriving from a cover on the home page with copies to pick from: the
   // page scrolls here, and the book is lightly tinted
   const picked = useLocation().hash === `#wish-${item.id}`;
@@ -187,6 +191,8 @@ function WantRow({
           <finish.Form method="post">
             <input type="hidden" name="intent" value="finished" />
             <input type="hidden" name="id" value={item.id} />
+            {/* Finished today where they are, not where the server is */}
+            {today ? <input type="hidden" name="readAt" value={today} /> : null}
             <button type="submit" className={rowSecondary} title="Mark it read and take it off this list">
               Finished it
             </button>

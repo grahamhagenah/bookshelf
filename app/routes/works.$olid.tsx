@@ -42,7 +42,7 @@ import { LIMIT_MESSAGES, UPGRADE_PATH } from "~/plan";
 import { roomForBooks } from "~/plan.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
-import { cleanSubjects, parseReadDate, stripMarkdown } from "~/utils";
+import { badReadDate, cleanSubjects, parseReadDate, stripMarkdown } from "~/utils";
 import { sameWork } from "~/works";
 
 // A book that isn't on anyone's shelf yet, straight from Open Library:
@@ -219,6 +219,8 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
         cover: found.cover ?? "",
       };
     }
+    if (intent === "toggleRead" && badReadDate(form.get("readAt")))
+      return data({ error: "That isn't a date you could have read it" }, { status: 400 });
     const body = form.get("body");
     await saveWorkNote(
       userId,
