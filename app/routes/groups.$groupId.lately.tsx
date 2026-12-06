@@ -6,6 +6,8 @@ import BookCover from "~/components/book-cover";
 import { FeedPost } from "~/components/friend-activity";
 import { railLink } from "~/components/side-rail";
 import { sectionHeading } from "~/components/ui";
+import { useTimeZone } from "~/components/use-time-zone";
+import { formatDate } from "~/dates";
 import { prisma } from "~/db.server";
 import { loadGroup } from "~/group-page.server";
 import { getFriendActivity } from "~/models/activity.server";
@@ -64,8 +66,8 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   });
 };
 
-const dueDay = (date: string | Date) =>
-  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const dueDay = (date: string | Date, timeZone: string) =>
+  formatDate(date, { month: "short", day: "numeric" }, timeZone);
 
 export default function GroupLately() {
   const { activity, friendIds, userId, around, newest } = useLoaderData<typeof loader>();
@@ -206,6 +208,7 @@ interface LentBook {
 // The group's books out with one another right now: whose, with whom, and
 // when it's due back
 function GoingAround({ books, userId }: { books: LentBook[]; userId: string }) {
+  const timeZone = useTimeZone();
   if (books.length === 0) return null;
   const name = (person: { id: string; firstname: string }) => (person.id === userId ? "You" : person.firstname);
   return (
@@ -220,7 +223,7 @@ function GoingAround({ books, userId }: { books: LentBook[]; userId: string }) {
                 <span className="block truncate text-sm font-medium text-stone-900 dark:text-stone-100">{book.title}</span>
                 <span className="block truncate text-xs text-stone-500 dark:text-stone-400">
                   {name(book.user)} → {book.borrower ? name(book.borrower) : ""}
-                  {book.dueDate ? ` · due ${dueDay(book.dueDate)}` : ""}
+                  {book.dueDate ? ` · due ${dueDay(book.dueDate, timeZone)}` : ""}
                 </span>
               </span>
             </Link>

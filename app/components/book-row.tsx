@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 
+import { monthDay } from "~/dates";
+
 import BookCover from "./book-cover";
 import { HeartIcon } from "./icons";
 import { quietButton } from "./ui";
@@ -97,13 +99,8 @@ export function RowLoved({ children }: { children: React.ReactNode }) {
 }
 
 // A date in a row: "Oct 1", with the year only when it isn't this one
-export function rowDate(date: string | Date) {
-  const d = new Date(date);
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
-  });
+export function rowDate(date: string | Date, timeZone: string) {
+  return monthDay(date, timeZone);
 }
 
 // The quieter second line of a book's line: when, or how it stands

@@ -20,7 +20,9 @@ import BookCover from "~/components/book-cover";
 import { DashboardTabs } from "~/components/dashboard-tabs";
 import Layout from "~/components/layout";
 import { primaryButton } from "~/components/ui";
+import { useTimeZone } from "~/components/use-time-zone";
 import { importCover } from "~/covers.server";
+import { formatDate } from "~/dates";
 import { getTabCounts } from "~/models/admin.server";
 import {
   fixCatalogBook,
@@ -270,6 +272,7 @@ function keptLine(
 }
 
 export default function CatalogBook() {
+  const timeZone = useTimeZone();
   const {
     book,
     cover,
@@ -336,7 +339,7 @@ export default function CatalogBook() {
           </p>
           <p className={`mt-1 text-sm ${muted}`}>
             {book.editedAt
-              ? `Fixed by hand ${new Date(book.editedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}: Open Library's searches only update its edition count.`
+              ? `Fixed by hand ${formatDate(book.editedAt, { month: "short", day: "numeric", year: "numeric" }, timeZone)}: Open Library's searches only update its edition count.`
               : "As Open Library's searches last gave it."}
             {book.hidden ? " Hidden from search." : ""}
           </p>

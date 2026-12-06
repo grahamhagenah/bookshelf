@@ -20,6 +20,8 @@ import {
 import Layout from "~/components/layout";
 import { RailGroups } from "~/components/side-rail";
 import { primaryButton, quietButton, sectionHeading } from "~/components/ui";
+import { useTimeZone } from "~/components/use-time-zone";
+import { formatDate } from "~/dates";
 import { getFriendsTabCounts } from "~/friends-tabs.server";
 import { groupPath } from "~/group-links";
 import {
@@ -93,8 +95,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 type Friend = LoaderData<typeof loader>["friends"][number];
 
-function monthYear(date: string | Date) {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+function monthYear(date: string | Date, timeZone: string) {
+  return formatDate(date, { month: "short", year: "numeric" }, timeZone);
 }
 
 function plural(n: number, one: string, many = `${one}s`) {
@@ -254,6 +256,7 @@ function listTitles(titles: string[]) {
 }
 
 function FriendCard({ friend }: { friend: Friend }) {
+  const timeZone = useTimeZone();
   const fetcher = useFetcher();
   const removing = fetcher.state !== "idle";
   // Hidden from your feed, shown as changed the moment it's clicked
@@ -287,7 +290,7 @@ function FriendCard({ friend }: { friend: Friend }) {
             {name}
           </Link>
           <p className="truncate text-sm text-stone-500 dark:text-stone-400">
-            {[friend.email, friend.since ? `Friends since ${monthYear(friend.since)}` : null]
+            {[friend.email, friend.since ? `Friends since ${monthYear(friend.since, timeZone)}` : null]
               .filter(Boolean)
               .join(" · ")}
           </p>

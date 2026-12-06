@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
+import { formatDate as formatDay } from "~/dates";
 import { PIN_MAX } from "~/profile";
 import { dateFieldValue } from "~/utils";
 
@@ -11,6 +12,7 @@ import { HeartIcon, HiddenIcon, PinIcon, ReadIcon } from "./icons";
 import PersonLink from "./person-link";
 import { quietButton, sectionHeading } from "./ui";
 import { useLocalToday } from "./use-local-today";
+import { useTimeZone } from "./use-time-zone";
 
 interface ReaderNote {
   id: string;
@@ -28,12 +30,8 @@ interface ReaderNote {
   context?: string | null;
 }
 
-const formatDate = (date: string | Date) =>
-  new Date(date).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+const formatDate = (date: string | Date, timeZone: string) =>
+  formatDay(date, { month: "short", day: "numeric", year: "numeric" }, timeZone);
 
 // Your own marks on a book (a heart, having read it) share one look: a
 // small rounded toggle, tinted once it's on
@@ -319,6 +317,7 @@ export default function ReaderNotes({
   limit?: number;
   className?: string;
 }) {
+  const timeZone = useTimeZone();
   const { loved } = useLoved(myNote);
   const noteFetcher = useFetcher<{ noteSaved?: boolean }>();
   const [isWriting, setIsWriting] = useState(false);
@@ -476,7 +475,7 @@ export default function ReaderNotes({
                           ·{" "}
                         </span>
                         <span className="text-sm text-stone-400 dark:text-stone-500">
-                          {formatDate(note.updatedAt)}
+                          {formatDate(note.updatedAt, timeZone)}
                         </span>
                       </p>
                       {note.context ? (

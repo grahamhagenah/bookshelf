@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 
+import { formatDate } from "~/dates";
 import type { getGroupBoard } from "~/models/group-board.server";
 import type { SuggestResponse } from "~/routes/api.search-suggest";
 import type { LoaderData } from "~/utils";
@@ -9,6 +10,7 @@ import { workPath } from "~/utils";
 import Avatar from "./avatar";
 import BookCover from "./book-cover";
 import { quietButton, textField } from "./ui";
+import { useTimeZone } from "./use-time-zone";
 
 type Board = NonNullable<LoaderData<Awaited<ReturnType<typeof getGroupBoard>>>>;
 type Editing = "pick" | "meeting" | "chat" | null;
@@ -40,8 +42,8 @@ export function meetingWhen(at: string | Date) {
 export const meetingPast = (at: string | Date | null) =>
   at !== null && new Date(at).getTime() + 24 * 60 * 60 * 1000 < Date.now();
 
-const shortDate = (at: string | Date) =>
-  new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const shortDate = (at: string | Date, timeZone: string) =>
+  formatDate(at, { month: "short", day: "numeric" }, timeZone);
 
 // What a group can keep here if it plans here: the book it's reading, when
 // and where it meets, and its group chat. None of it is needed; a group
@@ -58,6 +60,7 @@ export default function GroupBoard({
   groupName: string;
   userId: string;
 }) {
+  const timeZone = useTimeZone();
   const [editing, setEditing] = useState<Editing>(null);
   const pick = board?.pick ?? null;
   const meeting = board?.meeting ?? null;
@@ -193,7 +196,7 @@ export default function GroupBoard({
           {adders}
           {board?.changed ? (
             <span className="ml-auto text-xs text-stone-400 dark:text-stone-500">
-              Updated by {who(board.changed.by)} · {shortDate(board.changed.at)}
+              Updated by {who(board.changed.by)} · {shortDate(board.changed.at, timeZone)}
             </span>
           ) : null}
         </div>

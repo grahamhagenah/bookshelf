@@ -8,7 +8,8 @@ import EmptyList from "~/components/empty-list";
 import { CameraIcon, CheckoutIcon } from "~/components/icons";
 import Layout from "~/components/layout";
 import { dueToneText, primaryButton, quietButton, sectionHeading, textField } from "~/components/ui";
-import { dueText, dueTone } from "~/due";
+import { useDates } from "~/components/use-time-zone";
+import { dueText } from "~/due";
 import { isbnForms } from "~/isbn";
 import { LOAN_WEEKS, loanWeeks } from "~/models/book.server";
 import { checkIn, checkOut, findOnShelf, loansOut, shelfBookCount } from "~/models/checkout.server";
@@ -18,6 +19,7 @@ import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 import { CLASSROOM_ASK_COOKIE, classroomAskDismissed, dismissCookie } from "~/share-prompt.server";
+import { timeZoneFromRequest } from "~/time-zone";
 import type { LoaderData } from "~/utils";
 
 // The check-out desk: a quick way to lend books from your shelf, one after
@@ -83,7 +85,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const lent = await checkOut(userId, { bookIds, personId, weeks });
     if (!lent) return data({ error: "That book isn't on your shelf to lend now." }, { status: 400 });
     return data({
-      done: `${lent.title} is out to ${fullName(lent.person)}, ${dueText(lent.dueDate ?? new Date())}.`,
+      done: `${lent.title} is out to ${fullName(lent.person)}, ${dueText(lent.dueDate ?? new Date(), new Date(), timeZoneFromRequest(request))}.`,
       weeks,
     });
   }
@@ -167,6 +169,7 @@ function byBook(copies: Copy[]) {
 }
 
 function Late({ dueDate }: { dueDate: string | Date | null }) {
+  const { dueText, dueTone } = useDates();
   if (!dueDate) return null;
   const text = dueText(dueDate);
   const tone = dueTone(dueDate);

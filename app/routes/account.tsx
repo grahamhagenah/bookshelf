@@ -30,6 +30,8 @@ import {
 import Layout from "~/components/layout";
 import { joinNames } from "~/components/shared-with";
 import { primaryButton, quietButton, textField } from "~/components/ui";
+import { useTimeZone } from "~/components/use-time-zone";
+import { formatDate } from "~/dates";
 import { getBookStats } from "~/models/book.server";
 import { getDemoGroup } from "~/models/demo.server";
 import {
@@ -429,6 +431,7 @@ const textButton =
   "text-sm text-stone-500 dark:text-stone-400 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:text-stone-800 dark:hover:text-stone-200";
 
 export default function Account() {
+  const timeZone = useTimeZone();
   const data = useLoaderData<typeof loader>();
   const { household, user } = data;
   const actionData = useActionData<typeof action>();
@@ -484,10 +487,11 @@ export default function Account() {
             {user?.createdAt ? (
               <p className="mt-0.5 text-sm text-stone-400 dark:text-stone-500">
                 Joined{" "}
-                {new Date(user.createdAt).toLocaleDateString("en-US", {
-                  month: "short",
-                  year: "numeric",
-                })}{" "}
+                {formatDate(
+                  user.createdAt,
+                  { month: "short", year: "numeric" },
+                  timeZone,
+                )}{" "}
                 · {agoInWords(user.createdAt)}
               </p>
             ) : null}
@@ -1256,12 +1260,8 @@ function HouseholdPanel({
   );
 }
 
-const longDate = (date: string | Date) =>
-  new Date(date).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+const longDate = (date: string | Date, timeZone: string) =>
+  formatDate(date, { month: "long", day: "numeric", year: "numeric" }, timeZone);
 
 // How full the free plan is and what Plus costs, or where their Plus comes
 // from and how to manage it
@@ -1276,6 +1276,7 @@ function PlanPanel({
   billing: boolean;
   upgraded: boolean;
 }) {
+  const timeZone = useTimeZone();
   const usage = `${plan.books} ${plan.books === 1 ? "book" : "books"}`;
 
   if (plan.plus) {
@@ -1287,9 +1288,9 @@ function PlanPanel({
         : own?.pastDue
           ? "Your last payment didn't go through. Stripe will try again; you can update your card below."
           : own?.endsAt
-            ? `Canceled. Plus stays on until ${longDate(own.endsAt)}.`
+            ? `Canceled. Plus stays on until ${longDate(own.endsAt, timeZone)}.`
             : own?.renewsAt
-              ? `Renews ${longDate(own.renewsAt)}. ${usage}`
+              ? `Renews ${longDate(own.renewsAt, timeZone)}. ${usage}`
               : own && !own.paid
                 ? `A gift from Stacks. ${usage}`
                 : usage;

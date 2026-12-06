@@ -9,6 +9,8 @@ import FriendsTabs from "~/components/friends-tabs";
 import { BookIcon, ClockIcon, GroupIcon, GroupsIcon } from "~/components/icons";
 import Layout from "~/components/layout";
 import { primaryButton, sectionHeading } from "~/components/ui";
+import { useTimeZone } from "~/components/use-time-zone";
+import { formatDate } from "~/dates";
 import { getFriendsTabCounts } from "~/friends-tabs.server";
 import { groupPath } from "~/group-links";
 import {
@@ -48,12 +50,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 type Group = LoaderData<typeof loader>["groups"][number];
 
-const monthYear = (date: string | Date) =>
-  new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+const monthYear = (date: string | Date, timeZone: string) =>
+  formatDate(date, { month: "short", year: "numeric" }, timeZone);
 
 // A group, built as the Friends page's friend card is: who it is, the
 // newest covers on its shelves, a few plain facts, and the way in
 function GroupCard({ group }: { group: Group }) {
+  const timeZone = useTimeZone();
   const page = groupPath(group);
   // Five slots: the newest covers, the last one saying how many more
   const covers = group.bookCount > 5 ? group.newest.slice(0, 4) : group.newest;
@@ -74,7 +77,7 @@ function GroupCard({ group }: { group: Group }) {
           <p className="truncate text-sm text-stone-500 dark:text-stone-400">
             {[
               plural(group.memberCount, "person", "people"),
-              group.joinedAt ? `Joined ${monthYear(group.joinedAt)}` : null,
+              group.joinedAt ? `Joined ${monthYear(group.joinedAt, timeZone)}` : null,
             ]
               .filter(Boolean)
               .join(" · ")}
