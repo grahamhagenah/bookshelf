@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { data, Link, useFetcher, useLoaderData, useLocation, useSearchParams } from "react-router";
+import { data, Link, useFetcher, useLoaderData, useLocation, useRevalidator, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import {
@@ -31,6 +31,7 @@ import {
   getAdminEmailChoices,
   isSignupEmailChoice,
   setAdminEmailChoices,
+  getRefillStatus,
   refillMissingDetails,
 } from "~/models/admin.server";
 import { deleteExpiredDemoGroups } from "~/models/demo.server";
@@ -97,7 +98,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       getFeedback(),
       getLending(),
       getAdminUsers(),
-      getDataQuality(),
+      getDataQuality().then((quality) => ({ ...quality, refill: getRefillStatus() })),
       getAdminEmailChoices(userId),
       getGroupStats(),
       getAdminGroups(),
@@ -126,7 +127,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const intent = form.get("intent");
 
   if (intent === "refillDetails") {
-    return data({ refilling: await refillMissingDetails() });
+    await refillMissingDetails();
+    return data({ ok: true });
   }
 
   if (intent === "clearDemos") {
@@ -1696,11 +1698,42 @@ function IconFiles() {
   );
 }
 
+type GoogleStatus = Data["quality"]["refill"]["google"];
+
+// Whether the Google Books key is doing its job, from its last answer
+function googleProblem(google: GoogleStatus) {
+  return !google.configured || (google.last !== null && google.last.status !== 200);
+}
+
+function googleLine(google: GoogleStatus) {
+  if (!google.configured) return "no key set, so only Open Library is asked.";
+  const last = google.last;
+  if (!last) return "key set, not asked yet since the last restart.";
+  const minutes = Math.round((Date.now() - new Date(last.at).getTime()) / 60000);
+  const when = minutes < 1 ? "just now" : minutes < 120 ? `${minutes} min ago` : `${Math.round(minutes / 60)}h ago`;
+  if (last.status === 200) return `working (last answered ${when}).`;
+  if (last.status === 429) return `out of quota for today (${when}). It resets at midnight Pacific.`;
+  if (last.status === 400 || last.status === 403)
+    return `refused the key (${last.status}, ${when}). Check the Books API is enabled and the key isn't restricted to websites.`;
+  if (last.status === "unreachable") return `didn't answer in time (${when}).`;
+  return `answered with an error (${last.status}, ${when}).`;
+}
+
 function DataQuality({ quality }: { quality: Data["quality"] }) {
   const fetcher = useFetcher<typeof action>({ key: "clear-demos" });
   const clearing = fetcher.state !== "idle";
-  const refill = useFetcher<{ refilling?: number }>({ key: "refill-details" });
-  const refilling = refill.state !== "idle";
+  const refill = useFetcher({ key: "refill-details" });
+  const { run, google } = quality.refill;
+  const running = refill.state !== "idle" || Boolean(run && !run.finishedAt);
+  // While a run is going, the numbers above count down by themselves
+  const revalidator = useRevalidator();
+  useEffect(() => {
+    if (!run || run.finishedAt) return;
+    const timer = setInterval(() => {
+      if (revalidator.state === "idle") void revalidator.revalidate();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [run, revalidator]);
   return (
     <section aria-labelledby="data-quality">
       <h2 id="data-quality" className={sectionHeading}>
@@ -1711,21 +1744,24 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
         <Stat label="No description" value={quality.noDescription} />
         <Stat label="No subjects" value={quality.noSubjects} />
       </dl>
-      {quality.noDescription || quality.noSubjects ? (
+      {quality.noDescription || quality.noSubjects || run ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <refill.Form method="post">
             <input type="hidden" name="intent" value="refillDetails" />
-            <button type="submit" disabled={refilling} className={outlineButton}>
-              {refilling ? "Starting…" : "Look up missing details again"}
+            <button type="submit" disabled={running} className={outlineButton}>
+              {running ? "Looking up…" : "Look up missing details again"}
             </button>
           </refill.Form>
           <p className={`text-sm ${mutedClass}`}>
-            {refill.data?.refilling !== undefined
-              ? `Looking up ${refill.data.refilling} books in the background. Reload in a few minutes.`
+            {run
+              ? `${run.finishedAt ? "Last run" : "Running"}: ${run.done} of ${run.total} books checked, ${run.descriptions} ${run.descriptions === 1 ? "description" : "descriptions"} and ${run.subjects} subject ${run.subjects === 1 ? "list" : "lists"} found`
               : "Tries Open Library again, then Google Books."}
           </p>
         </div>
       ) : null}
+      <p className={`mt-2 text-sm ${googleProblem(google) ? warnText : mutedClass}`}>
+        Google Books: {googleLine(google)}
+      </p>
       {quality.books.length ? (
         <ul className="mt-4 divide-y divide-stone-100 text-sm dark:divide-stone-800">
           {quality.books.map((book) => (

@@ -513,7 +513,21 @@ export async function fillInBook(
     // Its work only now known: marks made on it elsewhere come along
     if (key && key !== book.openLibraryKey) await adoptWorkNotes(book.id);
   } catch {
-    // Open Library unreachable or slow; leave it for the next visit
+    // Open Library unreachable or slow; the rest is left for the next
+    // visit. Google Books may still have the description or subjects.
+    if (book.body && book.subjects) return;
+    const google = await googleBooksDetails(
+      { title: book.title, author: book.author, isbn: book.isbn },
+      timeoutMs,
+    );
+    if (!google?.description && !google?.subjects) return;
+    await prisma.book.update({
+      where: { id: book.id },
+      data: {
+        body: book.body || google.description || "",
+        subjects: book.subjects ?? google.subjects ?? null,
+      },
+    });
   }
 }
 
@@ -522,12 +536,17 @@ export async function fillInBook(
 export async function fillInBooks(
   bookIds: Book["id"][],
   concurrency = 3,
-  { fresh = false } = {},
+  { fresh = false, timeoutMs = TIMEOUT_MS, afterEach }: {
+    fresh?: boolean;
+    timeoutMs?: number;
+    afterEach?: (id: Book["id"]) => Promise<void> | void;
+  } = {},
 ) {
   const queue = [...bookIds];
   const worker = async () => {
     for (let id = queue.shift(); id; id = queue.shift()) {
-      await fillInBook(id, TIMEOUT_MS, { fresh });
+      await fillInBook(id, timeoutMs, { fresh });
+      await afterEach?.(id);
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));

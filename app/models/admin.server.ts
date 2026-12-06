@@ -4,7 +4,8 @@ import { sendNewSignupEmail, sendSignupSummaryEmail } from "~/email.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { NEAR_LIMIT_SHARE, freeBookLimit } from "~/plan";
 
-import { fillInBooks } from "./openlibrary.server";
+import { googleBooksStatus } from "./google-books.server";
+import { fillInBooks, PATIENT_MS } from "./openlibrary.server";
 
 // Everything the admin dashboard shows. Demo sandboxes are left out of
 // every number: only real accounts (demoGroup null) count.
@@ -322,17 +323,55 @@ const missing = {
 
 // Books still missing a description or subjects, looked up again from
 // scratch: Open Library may have them by now, and Google Books may when it
-// doesn't. In the background, a few at a time; gives back how many.
+// doesn't. In the background, two at a time and patient with a slow Open
+// Library, so one run gets through them all. How the latest run is going
+// is kept here for the dashboard (one server, so memory will do).
+export interface RefillRun {
+  startedAt: Date;
+  finishedAt: Date | null;
+  total: number;
+  done: number;
+  descriptions: number;
+  subjects: number;
+}
+let refillRun: RefillRun | null = null;
+
+export function getRefillStatus() {
+  return { run: refillRun, google: googleBooksStatus() };
+}
+
 export async function refillMissingDetails() {
+  if (refillRun && !refillRun.finishedAt) return refillRun;
   const books = await prisma.book.findMany({
     where: { user: real, OR: [missing.description, missing.subjects] },
-    select: { id: true },
+    select: { id: true, body: true, subjects: true },
     orderBy: { createdAt: "desc" },
     take: 300,
   });
-  const ids = books.map((book) => book.id);
-  void fillInBooks(ids, 3, { fresh: true });
-  return ids.length;
+  const before = new Map(books.map((book) => [book.id, book]));
+  const run: RefillRun = {
+    startedAt: new Date(),
+    finishedAt: null,
+    total: books.length,
+    done: 0,
+    descriptions: 0,
+    subjects: 0,
+  };
+  refillRun = run;
+  const afterEach = async (id: string) => {
+    run.done += 1;
+    const was = before.get(id);
+    const now = await prisma.book.findUnique({ where: { id }, select: { body: true, subjects: true } });
+    if (!was || !now) return;
+    if (!was.body && now.body) run.descriptions += 1;
+    if (!was.subjects && now.subjects) run.subjects += 1;
+  };
+  void fillInBooks([...before.keys()], 2, { fresh: true, timeoutMs: PATIENT_MS, afterEach })
+    .catch(() => undefined)
+    .finally(() => {
+      run.finishedAt = new Date();
+    });
+  return run;
 }
 
 export async function getDataQuality() {

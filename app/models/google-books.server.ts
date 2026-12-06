@@ -12,6 +12,15 @@ export interface GoogleDetails {
   subjects: string | null;
 }
 
+// How the last request to Google went, for the dashboard: an HTTP status
+// (200 fine, 400/403 a key Google won't take, 429 out of quota), or
+// "unreachable"
+let lastAnswer: { at: Date; status: number | "unreachable" } | null = null;
+
+export function googleBooksStatus() {
+  return { configured: Boolean(process.env.GOOGLE_BOOKS_API_KEY), last: lastAnswer };
+}
+
 // Google's descriptions carry a little HTML (<p>, <br>, <b>); keep the prose
 export function plainDescription(html: string) {
   return html
@@ -72,6 +81,7 @@ export async function googleBooksDetails(
   const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3&printType=books&key=${encodeURIComponent(key)}`;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    lastAnswer = { at: new Date(), status: response.status };
     if (!response.ok) return null;
     const data = (await response.json()) as {
       items?: { volumeInfo?: Record<string, unknown> }[];
@@ -90,6 +100,7 @@ export async function googleBooksDetails(
       infos.map((info) => categorySubjects(info.categories)).find(Boolean) ?? null;
     return { description: description || null, subjects };
   } catch {
+    lastAnswer = { at: new Date(), status: "unreachable" };
     // Slow, unreachable or over quota: Open Library's answer stands
     return null;
   }
