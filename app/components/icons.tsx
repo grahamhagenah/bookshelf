@@ -1,8 +1,6 @@
 // Lightweight SVG icons to replace MUI icons
 // Each icon is ~200 bytes vs MUI's ~20KB per icon
 
-import { useId } from "react";
-
 interface IconProps {
   className?: string;
   size?: number;
@@ -174,32 +172,19 @@ export function HomeIcon({ className = "", size = 24, filled = false }: IconProp
 // A book with a person on its cover: someone else's books, for Borrow,
 // which is every friend's books in one place. An arrow into a book read as
 // "download". Lucide's book-user, like Feed's newspaper and the others here
+// Two arrows passing each other, one going out up and to the right, one
+// coming back down and to the left: a book lent and returned. Active, the
+// strokes are heavier, as there's no shape to fill.
 export function BorrowIcon({ className = "", size = 24, filled = false }: IconProps & { filled?: boolean }) {
-  const mask = useId();
-  if (filled) {
-    // The outline's book as one solid shape, so its edge runs unbroken
-    // round the spine and the curl of pages, with the page strip and the
-    // person cut out of it (see-through, so it works on any background)
-    return (
-      <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-        <mask id={mask}>
-          <rect width="24" height="24" fill="white"/>
-          <g fill="none" stroke="black">
-            <path d="M15 13a3 3 0 1 0-6 0" strokeWidth="2" strokeLinecap="round"/>
-            <circle cx="12" cy="8" r="2" strokeWidth="2"/>
-            <path d="M6.5 19.5H19.125" strokeWidth="3.25"/>
-          </g>
-          <circle cx="6.5" cy="19.5" r="1.625" fill="black"/>
-        </mask>
-        <path mask={`url(#${mask})`} fill="currentColor" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" d="M6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>
-      </svg>
-    );
-  }
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M15 13a3 3 0 1 0-6 0"/>
-      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>
-      <circle cx="12" cy="8" r="2"/>
+      {/* On the group, so a stroke width set on the svg by CSS doesn't win */}
+      <g strokeWidth={filled ? 2.25 : undefined}>
+        <path d="M3.5 13.5 14 3"/>
+        <path d="M7 3h7v7"/>
+        <path d="M20.5 10.5 10 21"/>
+        <path d="M17 21h-7v-7"/>
+      </g>
     </svg>
   );
 }

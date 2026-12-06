@@ -59,7 +59,7 @@
   }
   @media (width < 48rem) {
     body:has(#bottom-nav) {
-      --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+      --bottom-nav: calc(4rem + 1px + env(safe-area-inset-bottom));
       padding-bottom: var(--bottom-nav);
     }
   }
