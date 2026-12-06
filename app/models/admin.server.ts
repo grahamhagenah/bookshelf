@@ -119,13 +119,13 @@ export async function getLending() {
   const [overdue, mostLent, loans] = await Promise.all([
     prisma.book.findMany({
       where: { user: real, borrowerId: { not: null }, dueDate: { lt: new Date() } },
-      select: { id: true, title: true, dueDate: true, user: person, borrower: person },
+      select: { id: true, title: true, dueDate: true, openLibraryKey: true, userId: true, user: person, borrower: person },
       orderBy: { dueDate: "asc" },
       take: 20,
     }),
     prisma.book.findMany({
       where: { user: real, lendCount: { gt: 0 } },
-      select: { id: true, title: true, lendCount: true, user: person },
+      select: { id: true, title: true, lendCount: true, openLibraryKey: true, userId: true, user: person },
       orderBy: { lendCount: "desc" },
       take: 5,
     }),
@@ -385,6 +385,8 @@ export async function getDataQuality() {
           cover: true,
           body: true,
           subjects: true,
+          openLibraryKey: true,
+          userId: true,
           user: { select: { firstname: true, surname: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -404,6 +406,8 @@ export async function getDataQuality() {
     books: books.map((book) => ({
       id: book.id,
       title: book.title,
+      openLibraryKey: book.openLibraryKey,
+      userId: book.userId,
       owner: `${book.user.firstname} ${book.user.surname}`,
       missing: [
         !book.cover && "cover",

@@ -52,7 +52,7 @@ import { NEAR_LIMIT_SHARE } from "~/plan";
 import { seo } from "~/seo";
 import { getServerStats } from "~/server-stats.server";
 import { requireUserId } from "~/session.server";
-import { type LoaderData, validateEmail } from "~/utils";
+import { type LoaderData, validateEmail, workPath } from "~/utils";
 
 // One announcement email per person, spaced out, logging any that don't go
 async function emailAnnouncement(
@@ -262,6 +262,13 @@ const shortDate = (date: string | Date) => {
 };
 
 // "today", "3d ago", "5w ago", or the month once it's older than a few months
+// Where a book in these lists opens. Its owner's copy is private, even
+// here, so the book's own public page, or failing that the owner's shelf
+// as their friends see it.
+function bookHref(book: { openLibraryKey: string | null; userId: string }) {
+  return workPath(book.openLibraryKey) ?? `/dashboard/users/${book.userId}`;
+}
+
 function ago(date: string | Date) {
   const days = Math.floor((Date.now() - new Date(date).getTime()) / DAY);
   if (days < 1) return "today";
@@ -1287,7 +1294,7 @@ function Lending({ lending }: { lending: Data["lending"] }) {
                 >
                   <span className="min-w-0">
                     <Link
-                      to={`/books/${book.id}`}
+                      to={bookHref(book)}
                       className={`font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
                     >
                       {book.title}
@@ -1318,7 +1325,7 @@ function Lending({ lending }: { lending: Data["lending"] }) {
           rows={lending.mostLent.map((book) => ({
             key: book.id,
             label: (
-              <Link to={`/books/${book.id}`} className={bookLink}>
+              <Link to={bookHref(book)} className={bookLink}>
                 {book.title}
               </Link>
             ),
@@ -1771,7 +1778,7 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
             >
               <span className="min-w-0 truncate">
                 <Link
-                  to={`/books/${book.id}`}
+                  to={bookHref(book)}
                   className={`font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
                 >
                   {book.title}
