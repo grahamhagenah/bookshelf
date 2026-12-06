@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { makeBook, makeUser, prisma } from "../../test/db";
-import { parseReadDate } from "../utils";
+import { badReadDate, parseReadDate } from "../utils";
 
 import { setRead } from "./book.server";
 import { getReadings } from "./stats.server";
@@ -68,4 +68,12 @@ test("finishing a want-to-read book moves it to Also read", async () => {
     data: { userId: other.id, title: "Theirs", author: "C", cover: "" },
   });
   expect(await finishWish(theirs.id, me.id)).toBeNull();
+});
+
+test("a read date that was sent but can't be used is refused, not today", () => {
+  expect(badReadDate("0002-03-14")).toBe(true);
+  expect(badReadDate("2025-02-30")).toBe(true);
+  expect(badReadDate("2025-03-14")).toBe(false);
+  expect(badReadDate("")).toBe(false);
+  expect(badReadDate(null)).toBe(false);
 });

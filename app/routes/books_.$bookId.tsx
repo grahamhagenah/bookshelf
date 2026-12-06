@@ -90,7 +90,7 @@ import {
 import type { CoversResponse } from "~/routes/api.covers";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
-import { cleanSubjects, coverSrc, editionPublisher, ENGLISH_EDITION_FIELDS, ENGLISH_EDITION_PARAMS, type LoaderData, parseReadDate, stripMarkdown, workPath } from "~/utils";
+import { cleanSubjects, coverSrc, editionPublisher, ENGLISH_EDITION_FIELDS, ENGLISH_EDITION_PARAMS, type LoaderData, badReadDate, parseReadDate, stripMarkdown, workPath } from "~/utils";
 
 // "Oct 21", adding the year only when it isn't this year
 const monthDay = (date: string | Date) => {
@@ -588,6 +588,8 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 
   // A friend's copy you've never had: a heart, read mark or note goes on
   // the book itself, as on its Open Library page, rather than this copy
+  if (intent === "toggleRead" && badReadDate(formData.get("readAt")))
+    return data({ error: "That isn't a date you could have read it" }, { status: 400 });
   if (
     (intent === "toggleRead" ||
       intent === "toggleLove" ||

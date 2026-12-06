@@ -446,6 +446,12 @@ export function parseReadDate(value: unknown, now = new Date()): Date | null {
   return date;
 }
 
+// A read date that was sent but can't be used (a half-typed year, a day
+// still to come): better to change nothing than to fall back to today
+export function badReadDate(value: unknown) {
+  return typeof value === "string" && value !== "" && parseReadDate(value) === null;
+}
+
 // A date as a date field shows it, by the UTC day it was saved on
 export function dateFieldValue(date: string | Date | null | undefined) {
   if (!date) return "";
