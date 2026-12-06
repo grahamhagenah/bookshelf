@@ -24,6 +24,8 @@ import {
   getCatalogBook,
   applyFixToCopies,
   hideCatalogBook,
+  readCoverField,
+  type CoverField,
   openLibraryCoverFor,
   pickCatalogCover,
   refillCopies,
@@ -91,8 +93,38 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   const form = await request.formData();
   const intent = form.get("intent");
   if (intent === "fix") {
-    const { error } = await fixCatalogBook(key, form);
+    // The cover first, as a link has to be fetched and can fail, and then
+    // nothing is saved
+    const field = String(form.get("cover") ?? "").trim();
+    const linked = await workCover(key);
+    const cover: CoverField =
+      linked && field === linked
+        ? { kind: "openLibrary", url: linked }
+        : readCoverField(field);
+    let linkTo: string | null = null;
+    if (cover.kind === "bad") return data({ message: coverHelp, error: true });
+    if (cover.kind === "link") {
+      // Fetched once and kept here, like a cover pasted on a book's page
+      linkTo = await importCover(cover.url);
+      if (!linkTo)
+        return data({
+          message: `That cover couldn't be fetched. ${coverHelp}`,
+          error: true,
+        });
+    }
+    if (cover.kind === "openLibrary") linkTo = cover.url;
+
+    const coverId =
+      cover.kind === "id" ? cover.id : cover.kind === "none" ? null : undefined;
+    const { error } = await fixCatalogBook(key, form, coverId);
     if (error) return data({ message: error, error: true });
+    if (linkTo) {
+      if (linkTo !== linked) await shareWorkCover(key, linkTo, userId);
+    } else {
+      // An Open Library cover ID, or none: no linked cover in its way
+      await removeWorkCover(key, await openLibraryCoverFor(key));
+    }
+
     if (form.get("copies") !== "on")
       return data({
         message: "Saved. Search shows the fix from now on.",
@@ -112,27 +144,6 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       await removeWorkCover(key, await openLibraryCoverFor(key));
     }
     return data({ message: "Cover picked.", error: false });
-  }
-  if (intent === "linkCover") {
-    const url = String(form.get("url") ?? "").trim();
-    // Fetched once and kept here, like a cover pasted on a book's page
-    const cover = url ? await importCover(url) : null;
-    if (!cover)
-      return data({
-        message:
-          "That cover couldn't be fetched. Use a link to the image itself (https) from Amazon, Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet Archive, under 5 MB.",
-        error: true,
-      });
-    await shareWorkCover(key, cover, userId);
-    return data({
-      message:
-        "Cover saved. Search, the book's page and copies without their own cover show it now.",
-      error: false,
-    });
-  }
-  if (intent === "unlinkCover") {
-    await removeWorkCover(key, await openLibraryCoverFor(key));
-    return data({ message: "Back to Open Library's cover.", error: false });
   }
   if (intent === "undo") {
     await undoCatalogFix(key);
@@ -159,6 +170,9 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   }
   return data({ message: "Unknown action.", error: true }, { status: 400 });
 };
+
+const coverHelp =
+  "For the cover, give an Open Library cover ID, or a link to the image itself (https) from Open Library, Amazon, Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet Archive, under 5 MB. An Open Library edition's page works too.";
 
 const muted = "text-stone-500 dark:text-stone-400";
 const heading = "text-sm font-semibold text-stone-500 dark:text-stone-400";
@@ -378,12 +392,15 @@ export default function CatalogBook() {
               className={field}
             />
           </label>
-          <label className="text-sm text-stone-700 dark:text-stone-300">
-            Open Library cover ID
+          <label className="text-sm text-stone-700 dark:text-stone-300 sm:col-span-2">
+            Cover: an Open Library cover ID, or a link to the cover image
+            (right-click it, Copy Image Address) from Open Library, Amazon,
+            Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet
+            Archive
             <input
-              name="coverId"
-              inputMode="numeric"
-              defaultValue={book.coverId ?? ""}
+              name="cover"
+              defaultValue={linkedCover ?? book.coverId ?? ""}
+              placeholder="12345678 or https://"
               className={field}
             />
           </label>
@@ -405,46 +422,6 @@ export default function CatalogBook() {
             </button>
           </div>
         </Form>
-      </section>
-
-      <section aria-labelledby="link-cover-heading" className="mt-8">
-        <h3 id="link-cover-heading" className={heading}>
-          Cover from a link
-        </h3>
-        <p className={`mt-1 text-sm ${muted}`}>
-          Paste a link to the image itself (right-click the cover, Copy Image
-          Address) from Amazon, Goodreads, Google Books, Bookshop.org, Wikipedia
-          or the Internet Archive. It&rsquo;s used everywhere Open
-          Library&rsquo;s would be.
-        </p>
-        <Form method="post" className="mt-2 flex flex-wrap gap-2">
-          <input type="hidden" name="intent" value="linkCover" />
-          <input
-            name="url"
-            type="url"
-            required
-            placeholder="https://"
-            aria-label="Cover image link"
-            className={`${field} mt-0 min-w-0 flex-1 basis-64`}
-          />
-          <button type="submit" disabled={busy} className={button}>
-            {navigation.formData?.get("intent") === "linkCover"
-              ? "Fetching…"
-              : "Use this cover"}
-          </button>
-        </Form>
-        {linkedCover ? (
-          <Form method="post" className="mt-2">
-            <input type="hidden" name="intent" value="unlinkCover" />
-            <button
-              type="submit"
-              disabled={busy}
-              className={`text-sm underline ${muted}`}
-            >
-              Go back to Open Library&rsquo;s cover
-            </button>
-          </Form>
-        ) : null}
       </section>
 
       <section aria-labelledby="covers-heading" className="mt-8">
