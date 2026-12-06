@@ -187,7 +187,67 @@ const whole = (value: FormDataEntryValue | null) => {
 };
 
 // Saves a hand fix; from then on Open Library's searches leave it be
-export async function fixCatalogBook(key: string, form: FormData) {
+// What the catalog's cover field holds: nothing, an Open Library cover ID
+// or a link to one of its covers (kept as the ID), another Open Library
+// cover (an edition's or ISBN's, or an edition's page, which has one), or
+// a link to an image elsewhere. Anything else is no good.
+export type CoverField =
+  | { kind: "none" }
+  | { kind: "id"; id: number }
+  | { kind: "openLibrary"; url: string }
+  | { kind: "link"; url: string }
+  | { kind: "bad" };
+
+export function readCoverField(value: string): CoverField {
+  const field = value.trim();
+  if (!field) return { kind: "none" };
+  if (/^\d+$/.test(field)) {
+    const id = Number(field);
+    return id > 0 ? { kind: "id", id } : { kind: "bad" };
+  }
+  let url: URL;
+  try {
+    url = new URL(field);
+  } catch {
+    return { kind: "bad" };
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    return { kind: "bad" };
+  const host = url.hostname.replace(/^www\./, "");
+  if (host === "covers.openlibrary.org") {
+    const byId = url.pathname.match(/^\/b\/id\/(\d+)(-[SML])?\.jpg$/);
+    if (byId) return { kind: "id", id: Number(byId[1]) };
+    const other = url.pathname.match(
+      /^\/b\/(isbn|olid)\/([A-Za-z0-9-]+?)(-[SML])?\.jpg$/,
+    );
+    return other
+      ? {
+          kind: "openLibrary",
+          url: `https://covers.openlibrary.org/b/${other[1]}/${other[2]}-L.jpg`,
+        }
+      : { kind: "bad" };
+  }
+  if (host === "openlibrary.org") {
+    const edition = url.pathname.match(/^\/books\/(OL\d+M)\b/);
+    return edition
+      ? {
+          kind: "openLibrary",
+          url: `https://covers.openlibrary.org/b/olid/${edition[1]}-L.jpg`,
+        }
+      : { kind: "bad" };
+  }
+  return url.protocol === "https:"
+    ? { kind: "link", url: url.toString() }
+    : { kind: "bad" };
+}
+
+// The cover ID is left as it is when not given: a linked cover is kept
+// beside Open Library's, not in place of its ID
+export async function fixCatalogBook(
+  key: string,
+  form: FormData,
+  coverId?: number | null,
+) {
   const title = text(form.get("title"));
   if (!title) return { error: "A title is needed." };
   await prisma.catalogBook.update({
@@ -199,7 +259,7 @@ export async function fixCatalogBook(key: string, form: FormData) {
       pages: whole(form.get("pages")),
       publisher: text(form.get("publisher")) || null,
       subjects: text(form.get("subjects")) || null,
-      coverId: whole(form.get("coverId")),
+      ...(coverId === undefined ? {} : { coverId }),
       editedAt: new Date(),
     },
   });

@@ -67,7 +67,7 @@ test("an admin fixes a book by hand, hides it, and lets Open Library update it a
       ),
     );
 
-  await post({ intent: "fix", title: "Flowers for Algernon", author: "Daniel Keyes", year: "1966", pages: "", coverId: "123" });
+  await post({ intent: "fix", title: "Flowers for Algernon", author: "Daniel Keyes", year: "1966", pages: "", cover: "https://covers.openlibrary.org/b/id/123-L.jpg" });
   expect(await prisma.catalogBook.findUniqueOrThrow({ where: { key } })).toMatchObject({
     title: "Flowers for Algernon",
     author: "Daniel Keyes",
