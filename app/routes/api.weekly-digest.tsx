@@ -20,7 +20,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const userId = await getUserId(request);
     const user = userId && (await isUserAdmin(userId)) ? await getUserById(userId) : null;
     if (!user) return Response.json({ error: "Admins only" }, { status: 403 });
-    const digest = await buildDigest(user.id);
+    const digest = await buildDigest(user.id, user.timeZone);
     if (digestIsEmpty(digest)) {
       return new Response("Nothing to send this week.", { headers: { "Content-Type": "text/plain" } });
     }
@@ -35,7 +35,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   let sent = 0;
   let skipped = 0;
   for (const user of await getDigestRecipients()) {
-    const digest = await buildDigest(user.id);
+    const digest = await buildDigest(user.id, user.timeZone);
     if (digestIsEmpty(digest)) {
       skipped++;
       continue;

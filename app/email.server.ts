@@ -334,6 +334,7 @@ export function renderLoanLate({
   bookId,
   borrowedAt,
   dueDate,
+  timeZone,
 }: {
   toUserId: string;
   toName: string;
@@ -342,21 +343,23 @@ export function renderLoanLate({
   bookId: string;
   borrowedAt: Date | null;
   dueDate: Date;
+  // The owner's, from their browser; UTC until it's said
+  timeZone?: string | null;
 }) {
   const link = `${APP_URL}/books/${bookId}`;
-  const since = borrowedAt ? ` since ${longDay(borrowedAt)}` : "";
+  const since = borrowedAt ? ` since ${longDay(borrowedAt, timeZone)}` : "";
   const subject = `${title} is late back from ${borrowerName}`;
   const html = layout({
-    preheader: `It was due on ${longDay(dueDate)}.`,
+    preheader: `It was due on ${longDay(dueDate, timeZone)}.`,
     content: `
-        ${paragraph(`Hi ${esc(toName)}, <strong style="color: ${ink};">${esc(borrowerName)}</strong> has had ${bookBold(title)}${esc(since)}, and it was due back on ${esc(longDay(dueDate))}.`)}
+        ${paragraph(`Hi ${esc(toName)}, <strong style="color: ${ink};">${esc(borrowerName)}</strong> has had ${bookBold(title)}${esc(since)}, and it was due back on ${esc(longDay(dueDate, timeZone))}.`)}
         ${paragraph(`You lent it by name, so this reminder comes to you. Time to ask for it, or give ${esc(borrowerName)} more time.`)}
         ${button(link, "See the loan")}`,
     footer: optOutFooter(toUserId, "requests", "Stop emails about loans and requests"),
   });
   const text = `Hi ${toName},
 
-${borrowerName} has had ${title}${since}, and it was due back on ${longDay(dueDate)}.
+${borrowerName} has had ${title}${since}, and it was due back on ${longDay(dueDate, timeZone)}.
 
 You lent it by name, so this reminder comes to you. Time to ask for it, or give ${borrowerName} more time:
 
@@ -380,9 +383,13 @@ export async function sendLoanLateEmail({
 
 // ---- Someone lent you a book, and you're not on Stacks yet ----
 
-// "May 3", for a due date
-const longDay = (date: Date) =>
-  date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+// "May 3", for a due date, on the calendar of whoever set or reads it
+const longDay = (date: Date, timeZone: string | null | undefined) =>
+  date.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    timeZone: timeZone ?? "UTC",
+  });
 
 export function renderLoanInvite({
   toName,
@@ -398,13 +405,16 @@ export function renderLoanInvite({
     cover?: string | null;
     lenderName: string;
     dueDate: Date | null;
+    // The lender's: they're the one who said when it's due
+    lenderTimeZone?: string | null;
   }[];
 }) {
   const [loan, ...others] = loans;
+  const timeZone = loan.lenderTimeZone;
   const lender = loan.lenderName;
   const link = `${APP_URL}/lent/${encodeURIComponent(token)}`;
   const subject = `${lender} lent you ${loan.title}`;
-  const due = loan.dueDate ? ` It's due back on ${longDay(loan.dueDate)}.` : "";
+  const due = loan.dueDate ? ` It's due back on ${longDay(loan.dueDate, timeZone)}.` : "";
   const html = layout({
     preheader: `${lender} keeps track of their books on Stacks.${due}`,
     content: `

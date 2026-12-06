@@ -1,5 +1,7 @@
 import { prisma } from "~/db.server";
+import { daysUntil as calendarDaysUntil } from "~/due";
 import type { User } from "~/generated/prisma/client";
+import { DEFAULT_TIME_ZONE } from "~/time-zone";
 
 
 import type { FriendActivity } from "./activity.server";
@@ -30,9 +32,14 @@ export interface Digest {
   wanted: { title: string; friend: string; bookId: string | null }[];
 }
 
-const daysUntil = (date: Date) => Math.round((date.getTime() - Date.now()) / DAY);
-
-export async function buildDigest(userId: User["id"]): Promise<Digest> {
+// By the calendar where they are (UTC until their browser has said), so
+// "due tomorrow" means their tomorrow
+export async function buildDigest(
+  userId: User["id"],
+  timeZone: string | null = null,
+): Promise<Digest> {
+  const daysUntil = (date: Date) =>
+    calendarDaysUntil(date, new Date(), timeZone ?? DEFAULT_TIME_ZONE);
   const [activity, books, matches] = await Promise.all([
     getFriendActivity(userId, { days: WEEK, limit: 12 }),
     getHomeBooks(userId, await shelfIds(userId)),
@@ -85,11 +92,12 @@ export async function getDigestRecipients() {
       id: true,
       email: true,
       firstname: true,
+      timeZone: true,
       _count: { select: { following: true, borrowedBooks: true } },
       books: { where: { borrowerId: { not: null } }, select: { id: true }, take: 1 },
     },
   });
   return users
     .filter((user) => user._count.following > 0 || user._count.borrowedBooks > 0 || user.books.length > 0)
-    .map(({ id, email, firstname }) => ({ id, email, firstname }));
+    .map(({ id, email, firstname, timeZone }) => ({ id, email, firstname, timeZone }));
 }

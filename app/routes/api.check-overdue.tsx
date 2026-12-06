@@ -129,7 +129,7 @@ async function remindOwner(
   if (type === "LOAN_OVERDUE" && book.dueDate) {
     const owner = await prisma.user.findUnique({
       where: { id: book.userId },
-      select: { email: true, firstname: true, emailNotifications: true, emailVerifiedAt: true },
+      select: { email: true, firstname: true, emailNotifications: true, emailVerifiedAt: true, timeZone: true },
     });
     if (owner?.emailNotifications && owner.emailVerifiedAt) {
       await sendLoanLateEmail({
@@ -141,6 +141,7 @@ async function remindOwner(
         bookId: book.id,
         borrowedAt: book.borrowedAt,
         dueDate: book.dueDate,
+        timeZone: owner.timeZone,
       });
     }
   }

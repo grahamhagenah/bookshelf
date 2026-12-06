@@ -6,12 +6,13 @@ import sansFont from "~/fonts/source-sans-3-latin-normal.woff2?url";
 import serifFont from "~/fonts/source-serif-4-latin-600-normal.woff2?url";
 import { hasBooks } from "~/models/book.server";
 import { markDemoExplored } from "~/models/demo.server";
+import { saveTimeZone } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
 import { OLD_HOSTS, SITE_URL, seo } from "~/seo";
 import { getUser, renewedSessionCookie } from "~/session.server";
 import { sharePromptDismissed } from "~/share-prompt.server";
 import stylesheet from "~/styles/tailwind.css?url";
-import { timeZoneFromRequest } from "~/time-zone";
+import { timeZoneCookie, timeZoneFromRequest } from "~/time-zone";
 import { themeOf } from "~/utils";
 
 import Analytics from "./components/analytics";
@@ -76,6 +77,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (user?.demoGroup && !user.demoExploredAt && pageUrl(request).pathname !== "/") {
     await markDemoExplored(user.id);
   }
+  // Their emails go by the time zone their browser last said
+  const zone = timeZoneCookie(request.headers.get("cookie"));
+  if (user && zone && zone !== user.timeZone) await saveTimeZone(user.id, zone);
   // Someone who keeps using Stacks stays logged in
   const renewed = user ? await renewedSessionCookie(request) : null;
   return data({

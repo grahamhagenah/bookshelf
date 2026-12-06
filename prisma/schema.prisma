@@ -36,6 +36,9 @@ model User {
   // Two email switches: borrow requests, and the weekly roundup
   emailNotifications   Boolean    @default(true)
   weeklyDigest         Boolean    @default(true)
+  // Their own time zone ("America/Chicago") as their browser last said,
+  // so the days in their emails fall on their calendar; null until then
+  timeZone             String?
   // For admins only: new sign-ups by email "each" time, as one "daily"
   // summary, or "off"; and whether feedback is emailed as it comes in
   adminSignupEmails    String     @default("each")
