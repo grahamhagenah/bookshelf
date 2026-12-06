@@ -12,34 +12,60 @@ test("weekly points run from the first week to now, a week apart", () => {
   expect(weeklyTimes(now, 0, 4)).toHaveLength(5);
 });
 
-test("the steady pace adds the recent weekly average; compounding grows by its rate", () => {
+test("the steady pace adds the recent weekly average", () => {
   // 10 a week for the last 4 weeks: 100 → 140
-  const { perWeek, growth, steady, compounding } = project([50, 100, 110, 120, 130, 140], 3, 4);
+  const { perWeek, steady } = project([50, 100, 110, 120, 130, 140], 3, 4);
   expect(perWeek).toBe(10);
   expect(steady).toEqual([150, 160, 170]);
-  expect(growth).toBeCloseTo((140 / 100) ** (1 / 4) - 1);
-  expect(compounding[0]).toBeCloseTo(140 * (1 + growth));
-  // Compounding pulls ahead of the steady pace
-  expect(compounding[2]).toBeGreaterThan(steady[2]);
 });
 
-test("compounding is capped, falls never go below zero, and nothing to go on is flat", () => {
-  expect(project([1, 2, 4, 8, 16], 1, 4).growth).toBe(0.1);
-  expect(project([30, 20, 10], 4, 2).steady).toEqual([0, 0, 0, 0]);
-  // From zero there's no rate: the steady pace stands in
-  const fromNothing = project([0, 0, 2, 4], 2, 3);
-  expect(fromNothing.compounding).toEqual(fromNothing.steady);
-  expect(project([7], 2, 8)).toMatchObject({ perWeek: 0, steady: [7, 7], compounding: [7, 7] });
+test("slowing halves the weekly additions every six months, and never goes past the steady pace", () => {
+  const { steady, slowing } = project([100, 110, 120, 130, 140], 104, 4);
+  // Half a year on, a week adds about half as many
+  expect(slowing[26] - slowing[25]).toBeCloseTo(5, 0);
+  expect(slowing.every((value, index) => value <= steady[index])).toBe(true);
+  // Every week still adds a little
+  expect(slowing[103]).toBeGreaterThan(slowing[102]);
+});
+
+test("picking up follows the weekly additions' own trend, capped at 2% more a week", () => {
+  // Weekly additions going 10, 10, 20, 20: picking up fast, so the cap holds
+  const fast = project([0, 10, 20, 40, 60], 52, 4);
+  expect(fast.trend).toBeGreaterThan(0.02);
+  expect(fast.rising[1] - fast.rising[0]).toBeCloseTo(15 * 1.02 ** 2, 5);
+  // Flat additions: nothing to pick up
+  const flat = project([100, 110, 120, 130, 140], 10, 4);
+  expect(flat.rising).toEqual(flat.steady);
+});
+
+test("a small app growing 6% a week doesn't project to hundreds of times its size", () => {
+  // 500 people, up 6% every week for the last 8
+  const values = Array.from({ length: 9 }, (_, week) => Math.round(500 * 1.06 ** week));
+  const { steady, rising, slowing } = project(values, 104, 8);
+  const now = values.at(-1) as number;
+  // Constant 6% compounding would make it about 425 times bigger
+  expect(now * 1.06 ** 104).toBeGreaterThan(400 * now);
+  // Additions picking up at most 2% a week: under 30 times, even then
+  expect(rising[103] / now).toBeLessThan(30);
+  expect(steady[103] / now).toBeLessThan(10);
+  expect(slowing[103]).toBeLessThan(steady[103]);
+});
+
+test("a fall never goes below zero, and nothing to go on is flat", () => {
+  const falling = project([30, 20, 10], 4, 2);
+  expect(falling.steady).toEqual([0, 0, 0, 0]);
+  expect(falling.rising).toEqual(falling.steady);
+  expect(project([7], 2, 8)).toMatchObject({ perWeek: 0, steady: [7, 7], slowing: [7, 7], rising: [7, 7] });
 });
 
 test("milestones are the next round numbers, with the week each way reaches them", () => {
   const projection = project([80, 85, 90, 95, 100], 200, 4);
   expect(milestones(100, projection)).toEqual([
-    { value: 250, steady: 30, compounding: expect.any(Number) },
-    { value: 500, steady: 80, compounding: expect.any(Number) },
+    { value: 250, steady: 30, slowing: expect.any(Number), rising: 30 },
+    { value: 500, steady: 80, slowing: null, rising: 80 },
   ]);
-  const [first] = milestones(100, projection);
-  expect(first.compounding).toBeLessThan(30);
+  // Slowing gets there later
+  expect(milestones(100, projection)[0].slowing).toBeGreaterThan(30);
   // Out of reach in the time looked at
   expect(milestones(100, project([100, 100], 10, 1))[0].steady).toBeNull();
 });
