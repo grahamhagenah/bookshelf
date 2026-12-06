@@ -378,6 +378,30 @@ describe("tidySearchResults", () => {
   });
 });
 
+describe("one row per book", () => {
+  const gatsby = (title: string, edition_count: number, cover_i?: number, author = "F. Scott Fitzgerald") => ({
+    title,
+    author_name: [author],
+    publisher: ["Scribner"],
+    edition_count,
+    cover_i,
+  });
+  test("listings of the same book collapse into the one with the most editions", () => {
+    const real = gatsby("The Great Gatsby", 730, 1);
+    const stray = gatsby("Great Gatsby", 3, 2);
+    const another = gatsby("Great Gatsby", 1, 3, "Francis Scott Fitzgerald");
+    const annotated = gatsby("The Great Gatsby: The Only Authorized Edition", 2, 4);
+    // Ranked first by Open Library; the real one takes its place
+    expect(tidySearchResults([stray, real, another, annotated])).toEqual([real]);
+  });
+  test("the same title by someone else stays its own book", () => {
+    const fitzgerald = gatsby("The Great Gatsby", 730, 1);
+    const play = gatsby("The Great Gatsby", 4, 2, "Simon Levy");
+    const tender = gatsby("Tender Is the Night", 200, 3);
+    expect(tidySearchResults([fitzgerald, play, tender])).toEqual([fitzgerald, play, tender]);
+  });
+});
+
 test("editionPublisher wants the usual English edition, or none", () => {
   const edition = (publisher: string, language = "eng") => ({
     publisher: [publisher],
