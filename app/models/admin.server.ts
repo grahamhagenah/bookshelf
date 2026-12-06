@@ -1,4 +1,3 @@
-
 import { prisma } from "~/db.server";
 import { sendNewSignupEmail, sendSignupSummaryEmail } from "~/email.server";
 import type { Prisma } from "~/generated/prisma/client";
@@ -54,7 +53,9 @@ export async function getHealth() {
     prisma.user.count({ where: { ...real, createdAt: { gte: daysAgo(7) } } }),
     prisma.user.count({ where: { ...real, createdAt: { gte: daysAgo(30) } } }),
     prisma.book.count({ where: { user: real } }),
-    prisma.book.count({ where: { user: real, createdAt: { gte: daysAgo(7) } } }),
+    prisma.book.count({
+      where: { user: real, createdAt: { gte: daysAgo(7) } },
+    }),
     prisma.book.count({ where: { user: real, borrowerId: { not: null } } }),
     prisma.book.count({
       where: { user: real, borrowerId: { not: null }, dueDate: { lt: now } },
@@ -111,21 +112,86 @@ export async function getHealth() {
   };
 }
 
-const person = { select: { id: true, firstname: true, surname: true } } as const;
+const person = {
+  select: { id: true, firstname: true, surname: true },
+} as const;
+// Someone lent to: a borrower can be a name only, someone not on Stacks
+const borrowerOf = {
+  select: { id: true, firstname: true, surname: true, nameOnly: true },
+} as const;
 
-// Loans that are past due, most overdue first; plus the books and people
-// doing the most lending
+// The numbers beside the dashboard's tabs, for every admin page: people,
+// groups, paying subscribers (admins don't pay) and feedback not yet done
+export async function getTabCounts() {
+  const [people, groups, plus, messages] = await Promise.all([
+    prisma.user.count({ where: real }),
+    prisma.group.count({ where: { members: { some: { user: real } } } }),
+    prisma.user.count({
+      where: {
+        ...real,
+        plan: "plus",
+        stripeSubscriptionId: { not: null },
+        isAdmin: false,
+      },
+    }),
+    prisma.feedback.count({ where: { done: false } }),
+  ]);
+  return { people, groups, plus, messages };
+}
+
+// Every book out on loan now, past due first, then by when it's due (no
+// due date last); the latest to come back; and the books and people doing
+// the most lending
 export async function getLending() {
-  const [overdue, mostLent, loans] = await Promise.all([
+  const [out, returned, mostLent, loans] = await Promise.all([
     prisma.book.findMany({
-      where: { user: real, borrowerId: { not: null }, dueDate: { lt: new Date() } },
-      select: { id: true, title: true, dueDate: true, openLibraryKey: true, userId: true, user: person, borrower: person },
-      orderBy: { dueDate: "asc" },
-      take: 20,
+      where: { user: real, borrowerId: { not: null } },
+      select: {
+        id: true,
+        title: true,
+        openLibraryKey: true,
+        userId: true,
+        borrowedAt: true,
+        dueDate: true,
+        user: person,
+        borrower: borrowerOf,
+      },
+      orderBy: [
+        { dueDate: { sort: "asc", nulls: "last" } },
+        { borrowedAt: "asc" },
+      ],
+      take: 200,
+    }),
+    prisma.lendingHistory.findMany({
+      where: { book: { user: real }, returnedAt: { not: null } },
+      orderBy: { returnedAt: "desc" },
+      take: 25,
+      select: {
+        id: true,
+        borrowedAt: true,
+        returnedAt: true,
+        borrower: borrowerOf,
+        book: {
+          select: {
+            id: true,
+            title: true,
+            openLibraryKey: true,
+            userId: true,
+            user: person,
+          },
+        },
+      },
     }),
     prisma.book.findMany({
       where: { user: real, lendCount: { gt: 0 } },
-      select: { id: true, title: true, lendCount: true, openLibraryKey: true, userId: true, user: person },
+      select: {
+        id: true,
+        title: true,
+        lendCount: true,
+        openLibraryKey: true,
+        userId: true,
+        user: person,
+      },
       orderBy: { lendCount: "desc" },
       take: 5,
     }),
@@ -138,7 +204,10 @@ export async function getLending() {
   const byLender = new Map<string, { name: string; loans: number }>();
   for (const { book } of loans) {
     const { id, firstname, surname } = book.user;
-    const entry = byLender.get(id) ?? { name: `${firstname} ${surname}`, loans: 0 };
+    const entry = byLender.get(id) ?? {
+      name: `${firstname} ${surname}`,
+      loans: 0,
+    };
     entry.loans += 1;
     byLender.set(id, entry);
   }
@@ -147,7 +216,7 @@ export async function getLending() {
     .sort((a, b) => b.loans - a.loans)
     .slice(0, 5);
 
-  return { overdue, mostLent, topLenders };
+  return { out, returned, mostLent, topLenders };
 }
 
 // Whether groups are catching on: how many there are, how many people
@@ -162,7 +231,11 @@ export async function getGroupStats() {
       members: {
         where: { user: real },
         orderBy: { joinedAt: "asc" },
-        select: { userId: true, joinedAt: true, user: { select: { createdAt: true } } },
+        select: {
+          userId: true,
+          joinedAt: true,
+          user: { select: { createdAt: true } },
+        },
       },
     },
   });
@@ -191,7 +264,14 @@ export async function getAdminGroups() {
         orderBy: { joinedAt: "asc" },
         select: {
           joinedAt: true,
-          user: { select: { id: true, firstname: true, surname: true, createdAt: true } },
+          user: {
+            select: {
+              id: true,
+              firstname: true,
+              surname: true,
+              createdAt: true,
+            },
+          },
         },
       },
     },
@@ -200,7 +280,10 @@ export async function getAdminGroups() {
   const firstJoin = new Map<string, number>();
   for (const member of groups.flatMap((group) => group.members)) {
     const at = member.joinedAt.getTime();
-    firstJoin.set(member.user.id, Math.min(at, firstJoin.get(member.user.id) ?? at));
+    firstJoin.set(
+      member.user.id,
+      Math.min(at, firstJoin.get(member.user.id) ?? at),
+    );
   }
   return groups.map((group) => ({
     id: group.id,
@@ -209,10 +292,15 @@ export async function getAdminGroups() {
     createdAt: group.createdAt,
     // The last time anything happened: a change to it, or someone joining
     lastActive: new Date(
-      Math.max(group.updatedAt.getTime(), ...group.members.map((member) => member.joinedAt.getTime())),
+      Math.max(
+        group.updatedAt.getTime(),
+        ...group.members.map((member) => member.joinedAt.getTime()),
+      ),
     ),
     planning: group.planning,
-    pick: group.pickTitle ? { title: group.pickTitle, author: group.pickAuthor } : null,
+    pick: group.pickTitle
+      ? { title: group.pickTitle, author: group.pickAuthor }
+      : null,
     meetsAt: group.meetsAt,
     members: group.members.map((member, index) => ({
       id: member.user.id,
@@ -224,7 +312,8 @@ export async function getAdminGroups() {
       newToStacks:
         index > 0 &&
         member.joinedAt.getTime() === firstJoin.get(member.user.id) &&
-        member.joinedAt.getTime() - member.user.createdAt.getTime() < 60 * 60 * 1000,
+        member.joinedAt.getTime() - member.user.createdAt.getTime() <
+          60 * 60 * 1000,
     })),
   }));
 }
@@ -241,7 +330,9 @@ export function summarizeGroups(groups: GroupForStats[], monthAgo: Date) {
   // Everyone after the first in each group came in by its link
   const joined = groups.flatMap((group) => group.members.slice(1));
   const newToStacks = joined.filter(
-    (member) => member.joinedAt.getTime() - member.user.createdAt.getTime() < 60 * 60 * 1000,
+    (member) =>
+      member.joinedAt.getTime() - member.user.createdAt.getTime() <
+      60 * 60 * 1000,
   );
   return {
     groups: groups.length,
@@ -249,7 +340,9 @@ export function summarizeGroups(groups: GroupForStats[], monthAgo: Date) {
     people: new Set(memberships.map((member) => member.userId)).size,
     joinedByLink: joined.length,
     newToStacks: newToStacks.length,
-    averageSize: groups.length ? Math.round((memberships.length / groups.length) * 10) / 10 : 0,
+    averageSize: groups.length
+      ? Math.round((memberships.length / groups.length) * 10) / 10
+      : 0,
   };
 }
 
@@ -309,7 +402,9 @@ export async function getAdminUsers() {
       friendCount: user.following.length,
       borrowedCount: user._count.lendingHistory,
       bookTitles: user.books.slice(0, 12).map((book) => book.title),
-      friendNames: user.following.map((friend) => `${friend.firstname} ${friend.surname}`),
+      friendNames: user.following.map(
+        (friend) => `${friend.firstname} ${friend.surname}`,
+      ),
     };
   });
 }
@@ -361,12 +456,19 @@ export async function refillMissingDetails() {
   const afterEach = async (id: string) => {
     run.done += 1;
     const was = before.get(id);
-    const now = await prisma.book.findUnique({ where: { id }, select: { body: true, subjects: true } });
+    const now = await prisma.book.findUnique({
+      where: { id },
+      select: { body: true, subjects: true },
+    });
     if (!was || !now) return;
     if (!was.body && now.body) run.descriptions += 1;
     if (!was.subjects && now.subjects) run.subjects += 1;
   };
-  void fillInBooks([...before.keys()], 2, { fresh: true, timeoutMs: PATIENT_MS, afterEach })
+  void fillInBooks([...before.keys()], 2, {
+    fresh: true,
+    timeoutMs: PATIENT_MS,
+    afterEach,
+  })
     .catch(() => undefined)
     .finally(() => {
       run.finishedAt = new Date();
@@ -419,8 +521,9 @@ export async function getDataQuality() {
     noDescription,
     noSubjects,
     sandboxes: sandboxes.length,
-    expiredSandboxes: sandboxes.filter((sandbox) => sandbox.createdAt < daysAgo(1))
-      .length,
+    expiredSandboxes: sandboxes.filter(
+      (sandbox) => sandbox.createdAt < daysAgo(1),
+    ).length,
   };
 }
 
@@ -432,7 +535,9 @@ export async function getFunnel() {
     where: real,
     select: {
       createdAt: true,
-      _count: { select: { books: true, following: true, lendingHistory: true } },
+      _count: {
+        select: { books: true, following: true, lendingHistory: true },
+      },
       // Any of their books ever lent out
       books: { where: { lendCount: { gt: 0 } }, select: { id: true }, take: 1 },
       // Kept after canceling, so this is anyone who ever paid
@@ -440,7 +545,9 @@ export async function getFunnel() {
     },
   });
   const steps = (since: Date | null) => {
-    const cohort = since ? people.filter((person) => person.createdAt >= since) : people;
+    const cohort = since
+      ? people.filter((person) => person.createdAt >= since)
+      : people;
     const count = (test: (person: (typeof people)[number]) => boolean) =>
       cohort.filter(test).length;
     return [
@@ -452,7 +559,10 @@ export async function getFunnel() {
         label: "Lent or borrowed",
         count: count((p) => p._count.lendingHistory > 0 || p.books.length > 0),
       },
-      { label: "Subscribed to Plus", count: count((p) => p.stripeSubscriptionId !== null) },
+      {
+        label: "Subscribed to Plus",
+        count: count((p) => p.stripeSubscriptionId !== null),
+      },
     ];
   };
   return { allTime: steps(null), last30: steps(daysAgo(30)) };
@@ -460,7 +570,10 @@ export async function getFunnel() {
 
 // Plus as a gift, for friends and early users
 export function setPlan(userId: string, plus: boolean) {
-  return prisma.user.update({ where: { id: userId }, data: { plan: plus ? "plus" : "free" } });
+  return prisma.user.update({
+    where: { id: userId },
+    data: { plan: plus ? "plus" : "free" },
+  });
 }
 
 // Stacks Plus at a glance: who pays, what that comes to a month, and who's
@@ -488,9 +601,13 @@ export async function getRevenue() {
       orderBy: [{ planStartedAt: "desc" }, { createdAt: "desc" }],
     }),
     // Paid once, not any more
-    prisma.user.count({ where: { ...real, plan: "free", stripeSubscriptionId: { not: null } } }),
+    prisma.user.count({
+      where: { ...real, plan: "free", stripeSubscriptionId: { not: null } },
+    }),
   ]);
-  const paying = subscribers.filter((user) => user.stripeSubscriptionId && !user.isAdmin);
+  const paying = subscribers.filter(
+    (user) => user.stripeSubscriptionId && !user.isAdmin,
+  );
   const perMonth = (user: (typeof paying)[number]) =>
     (user.planAmount ?? 0) / (user.planInterval === "year" ? 12 : 1);
   return {
@@ -501,7 +618,8 @@ export async function getRevenue() {
     // Monthly recurring revenue, in cents
     mrr: Math.round(paying.reduce((sum, user) => sum + perMonth(user), 0)),
     canceling: paying.filter((user) => user.planEndsAt).length,
-    pastDue: paying.filter((user) => user.subscriptionStatus === "past_due").length,
+    pastDue: paying.filter((user) => user.subscriptionStatus === "past_due")
+      .length,
     ended,
     subscribers: subscribers.map((user) => ({
       id: user.id,
@@ -546,7 +664,10 @@ export async function getNearLimit() {
     .filter((members) => members.every((member) => member.plan !== "plus"))
     .map((members) => {
       const limit = freeBookLimit(members.length > 1);
-      const books = members.reduce((sum, member) => sum + member._count.books, 0);
+      const books = members.reduce(
+        (sum, member) => sum + member._count.books,
+        0,
+      );
       return {
         id: members[0].id,
         names: members.map((member) => `${member.firstname} ${member.surname}`),
@@ -568,15 +689,26 @@ export async function getNearLimit() {
 // total. Demo accounts never get here, and demo admins aren't written to.
 export async function notifyAdminsOfSignup(
   newUser: { id: string; firstname: string; surname: string; email: string },
-  { invitedBy = null, lentBy = null, send = sendNewSignupEmail }: {
+  {
+    invitedBy = null,
+    lentBy = null,
+    send = sendNewSignupEmail,
+  }: {
     invitedBy?: string | null;
     lentBy?: string | null;
-    send?: (message: Parameters<typeof sendNewSignupEmail>[0]) => Promise<unknown>;
+    send?: (
+      message: Parameters<typeof sendNewSignupEmail>[0],
+    ) => Promise<unknown>;
   } = {},
 ) {
   const [admins, total] = await Promise.all([
     prisma.user.findMany({
-      where: { isAdmin: true, ...real, adminSignupEmails: "each", id: { not: newUser.id } },
+      where: {
+        isAdmin: true,
+        ...real,
+        adminSignupEmails: "each",
+        id: { not: newUser.id },
+      },
       select: { email: true },
     }),
     prisma.user.count({ where: real }),
@@ -585,7 +717,14 @@ export async function notifyAdminsOfSignup(
   // One admin's failed email shouldn't stop the others
   await Promise.all(
     admins.map((admin) =>
-      send({ toEmail: admin.email, name, email: newUser.email, invitedBy, lentBy, total }).catch(() => null),
+      send({
+        toEmail: admin.email,
+        name,
+        email: newUser.email,
+        invitedBy,
+        lentBy,
+        total,
+      }).catch(() => null),
     ),
   );
   return admins.length;
@@ -596,8 +735,11 @@ export async function notifyAdminsOfSignup(
 export const SIGNUP_EMAIL_CHOICES = ["each", "daily", "off"] as const;
 export type SignupEmailChoice = (typeof SIGNUP_EMAIL_CHOICES)[number];
 
-export const isSignupEmailChoice = (value: unknown): value is SignupEmailChoice =>
-  typeof value === "string" && (SIGNUP_EMAIL_CHOICES as readonly string[]).includes(value);
+export const isSignupEmailChoice = (
+  value: unknown,
+): value is SignupEmailChoice =>
+  typeof value === "string" &&
+  (SIGNUP_EMAIL_CHOICES as readonly string[]).includes(value);
 
 export async function getAdminEmailChoices(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({
@@ -605,7 +747,9 @@ export async function getAdminEmailChoices(userId: string) {
     select: { adminSignupEmails: true, adminFeedbackEmails: true },
   });
   return {
-    signups: isSignupEmailChoice(user.adminSignupEmails) ? user.adminSignupEmails : "each",
+    signups: isSignupEmailChoice(user.adminSignupEmails)
+      ? user.adminSignupEmails
+      : "each",
     feedback: user.adminFeedbackEmails,
   };
 }
@@ -616,7 +760,10 @@ export function setAdminEmailChoices(
 ) {
   return prisma.user.update({
     where: { id: userId },
-    data: { adminSignupEmails: choices.signups, adminFeedbackEmails: choices.feedback },
+    data: {
+      adminSignupEmails: choices.signups,
+      adminFeedbackEmails: choices.feedback,
+    },
   });
 }
 
@@ -627,7 +774,9 @@ export async function sendDailySignupSummaries({
   send = sendSignupSummaryEmail,
 }: {
   now?: Date;
-  send?: (message: Parameters<typeof sendSignupSummaryEmail>[0]) => Promise<unknown>;
+  send?: (
+    message: Parameters<typeof sendSignupSummaryEmail>[0],
+  ) => Promise<unknown>;
 } = {}) {
   const since = new Date(now.getTime() - DAY);
   const [admins, signups, total] = await Promise.all([
@@ -642,13 +791,16 @@ export async function sendDailySignupSummaries({
     }),
     prisma.user.count({ where: real }),
   ]);
-  if (signups.length === 0 || admins.length === 0) return { sent: 0, signups: signups.length };
+  if (signups.length === 0 || admins.length === 0)
+    return { sent: 0, signups: signups.length };
   const people = signups.map((person) => ({
     name: `${person.firstname} ${person.surname}`,
     email: person.email,
   }));
   await Promise.all(
-    admins.map((admin) => send({ toEmail: admin.email, signups: people, total }).catch(() => null)),
+    admins.map((admin) =>
+      send({ toEmail: admin.email, signups: people, total }).catch(() => null),
+    ),
   );
   return { sent: admins.length, signups: signups.length };
 }

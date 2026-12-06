@@ -1,10 +1,17 @@
-import { Form, Link, useLoaderData, useNavigation, useSearchParams } from "react-router";
+import {
+  Form,
+  Link,
+  useLoaderData,
+  useNavigation,
+  useSearchParams,
+} from "react-router";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { CATALOG_FILTERS, catalogFilter } from "~/catalog-filters";
 import BookCover from "~/components/book-cover";
 import { DashboardTabs } from "~/components/dashboard-tabs";
 import Layout from "~/components/layout";
+import { getTabCounts } from "~/models/admin.server";
 import { listCatalog } from "~/models/catalog-admin.server";
 import { isUserAdmin } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
@@ -14,7 +21,8 @@ import { requireUserId } from "~/session.server";
 // The admin's look at the catalog: every book Stacks has come across, on
 // a shelf or in Open Library's searches, to find what's wrong and fix it
 
-export const meta: MetaFunction = () => seo({ title: "Catalog · Admin", noindex: true });
+export const meta: MetaFunction = () =>
+  seo({ title: "Catalog · Admin", noindex: true });
 
 export const handle = {
   breadcrumb: () => <span>Admin Dashboard</span>,
@@ -22,10 +30,19 @@ export const handle = {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
-  if (!(await isUserAdmin(userId))) throw new Response("Forbidden", { status: 403 });
+  if (!(await isUserAdmin(userId)))
+    throw new Response("Forbidden", { status: 403 });
   const params = pageUrl(request).searchParams;
   const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
-  return listCatalog({ query: params.get("q") ?? "", filter: catalogFilter(params.get("show")), page });
+  const [catalog, tabCounts] = await Promise.all([
+    listCatalog({
+      query: params.get("q") ?? "",
+      filter: catalogFilter(params.get("show")),
+      page,
+    }),
+    getTabCounts(),
+  ]);
+  return { ...catalog, tabCounts };
 };
 
 const muted = "text-stone-500 dark:text-stone-400";
@@ -39,7 +56,8 @@ const chip = (on: boolean) =>
 const number = (n: number) => n.toLocaleString("en-US");
 
 export default function Catalog() {
-  const { books, matching, pages, counts } = useLoaderData<typeof loader>();
+  const { books, matching, pages, counts, tabCounts } =
+    useLoaderData<typeof loader>();
   const [params] = useSearchParams();
   const navigation = useNavigation();
   const query = params.get("q") ?? "";
@@ -56,14 +74,21 @@ export default function Catalog() {
   };
 
   return (
-    <Layout title="Catalog" header={<DashboardTabs current="catalog" />}>
+    <Layout
+      title="Catalog"
+      header={<DashboardTabs current="catalog" counts={tabCounts} />}
+    >
       <section aria-labelledby="catalog-heading">
-        <h2 id="catalog-heading" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
+        <h2
+          id="catalog-heading"
+          className="text-lg font-semibold text-stone-900 dark:text-stone-100"
+        >
           Catalog
         </h2>
         <p className={`mt-1 text-sm ${muted}`}>
-          {number(counts.total)} books Stacks has come across · {number(counts.onShelves)} on shelves ·{" "}
-          {number(counts.edited)} fixed by hand · {number(counts.hidden)} hidden
+          {number(counts.total)} books Stacks has come across ·{" "}
+          {number(counts.onShelves)} on shelves · {number(counts.edited)} fixed
+          by hand · {number(counts.hidden)} hidden
           {counts.unmatched
             ? ` · ${number(counts.unmatched)} shelf ${counts.unmatched === 1 ? "copy" : "copies"} with no Open Library work`
             : ""}
@@ -72,7 +97,9 @@ export default function Catalog() {
         <Guide />
 
         <Form method="get" className="mt-4 flex gap-2" role="search">
-          {filter !== "all" ? <input type="hidden" name="show" value={filter} /> : null}
+          {filter !== "all" ? (
+            <input type="hidden" name="show" value={filter} />
+          ) : null}
           <label htmlFor="catalog-q" className="sr-only">
             Search the catalog
           </label>
@@ -92,7 +119,10 @@ export default function Catalog() {
           </button>
         </Form>
 
-        <nav aria-label="Show" className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <nav
+          aria-label="Show"
+          className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]"
+        >
           {CATALOG_FILTERS.map(([value, label]) => (
             <Link
               key={value}
@@ -116,7 +146,11 @@ export default function Catalog() {
             {books.map((book) => (
               <li key={book.key} className="flex items-center gap-3 py-2.5">
                 <BookCover
-                  cover={book.coverId ? `https://covers.openlibrary.org/b/id/${book.coverId}-M.jpg` : null}
+                  cover={
+                    book.coverId
+                      ? `https://covers.openlibrary.org/b/id/${book.coverId}-M.jpg`
+                      : null
+                  }
                   title={book.title}
                   author={book.author}
                   compact
@@ -130,18 +164,30 @@ export default function Catalog() {
                     {book.title}
                   </Link>
                   <p className={`truncate text-sm ${muted}`}>
-                    {[book.author ?? "No author", book.year, book.editions ? `${number(book.editions)} editions` : null]
+                    {[
+                      book.author ?? "No author",
+                      book.year,
+                      book.editions
+                        ? `${number(book.editions)} editions`
+                        : null,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                 </div>
-                <div className={`hidden shrink-0 text-right text-sm sm:block ${muted}`}>
+                <div
+                  className={`hidden shrink-0 text-right text-sm sm:block ${muted}`}
+                >
                   {book.copies ? `${book.copies} on shelves` : null}
                   {book.copies && book.wants ? " · " : null}
                   {book.wants ? `${book.wants} wanted` : null}
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-1 text-xs sm:w-44">
-                  {!book.coverId ? <Flag>No cover</Flag> : !book.coverKept ? <Flag>Cover not kept</Flag> : null}
+                  {!book.coverId ? (
+                    <Flag>No cover</Flag>
+                  ) : !book.coverKept ? (
+                    <Flag>Cover not kept</Flag>
+                  ) : null}
                   {!book.subjects ? <Flag>No subjects</Flag> : null}
                   {book.edited ? <Flag>Fixed</Flag> : null}
                   {book.hidden ? <Flag>Hidden</Flag> : null}
@@ -154,9 +200,15 @@ export default function Catalog() {
         )}
 
         {pages > 1 ? (
-          <nav aria-label="Pages" className="mt-6 flex items-center justify-between text-sm">
+          <nav
+            aria-label="Pages"
+            className="mt-6 flex items-center justify-between text-sm"
+          >
             {page > 1 ? (
-              <Link to={href({ page: page === 2 ? null : String(page - 1) })} className="font-medium hover:underline">
+              <Link
+                to={href({ page: page === 2 ? null : String(page - 1) })}
+                className="font-medium hover:underline"
+              >
                 ← Previous
               </Link>
             ) : (
@@ -166,7 +218,10 @@ export default function Catalog() {
               Page {page} of {number(pages)}
             </span>
             {page < pages ? (
-              <Link to={href({ page: String(page + 1) })} className="font-medium hover:underline">
+              <Link
+                to={href({ page: String(page + 1) })}
+                className="font-medium hover:underline"
+              >
                 Next →
               </Link>
             ) : (
@@ -190,46 +245,58 @@ function Guide() {
       </summary>
       <div className="mt-3 text-stone-700 dark:text-stone-300">
         <p>
-          The catalog is what Stacks knows about each book: the title, author, cover and subjects that search,
-          suggestions and the instant results show. A fix here is seen by everyone from then on, and books added
-          from search afterwards take the fixed title and cover. Copies already on someone&rsquo;s shelf keep their
-          own details.
+          The catalog is what Stacks knows about each book: the title, author,
+          cover and subjects that search, suggestions and the instant results
+          show. A fix here is seen by everyone from then on, and books added
+          from search afterwards take the fixed title and cover. Copies already
+          on someone&rsquo;s shelf keep their own details.
         </p>
         <ol className="mt-3 list-decimal space-y-0 pl-5">
           <li className={step}>
-            <span className={name}>Start with On shelves, then Popular.</span> These are the books people actually
-            see. Fix them first; an obscure book with one edition can wait.
+            <span className={name}>Start with On shelves, then Popular.</span>{" "}
+            These are the books people actually see. Fix them first; an obscure
+            book with one edition can wait.
           </li>
           <li className={step}>
-            <span className={name}>Wrong title or author.</span> Open the book, correct it under Fix the details and
-            Save fix. Common problems: &ldquo;[by] Author&rdquo; or a translator stuck to the title, one edition&rsquo;s
-            title standing in for the whole book, or a series name in place of the author. Use the title as it&rsquo;s
-            printed on the usual English edition; leave out subtitles unless they&rsquo;re part of how people know it.
+            <span className={name}>Wrong title or author.</span> Open the book,
+            correct it under Fix the details and Save fix. Common problems:
+            &ldquo;[by] Author&rdquo; or a translator stuck to the title, one
+            edition&rsquo;s title standing in for the whole book, or a series
+            name in place of the author. Use the title as it&rsquo;s printed on
+            the usual English edition; leave out subtitles unless they&rsquo;re
+            part of how people know it.
           </li>
           <li className={step}>
-            <span className={name}>No cover.</span> Under Open Library&rsquo;s covers, pick the clearest front cover
-            of an English edition. Skip scans of title pages, spines and covers with stickers. If there are none,
-            Open Library has nothing yet: leave it, it shows a placeholder.
+            <span className={name}>No cover.</span> Under Open Library&rsquo;s
+            covers, pick the clearest front cover of an English edition. Skip
+            scans of title pages, spines and covers with stickers. If there are
+            none, Open Library has nothing yet: leave it, it shows a
+            placeholder.
           </li>
           <li className={step}>
-            <span className={name}>No subjects.</span> Add a few broad ones, separated by commas, the way a bookshop
-            would shelve it: &ldquo;Fiction, Science Fiction&rdquo;, &ldquo;Biography, History&rdquo;. Three or four
-            is plenty. For copies already on shelves, Look up copies&rsquo; missing details tries Open Library and
-            Google Books again for their descriptions and subjects.
+            <span className={name}>No subjects.</span> Add a few broad ones,
+            separated by commas, the way a bookshop would shelve it:
+            &ldquo;Fiction, Science Fiction&rdquo;, &ldquo;Biography,
+            History&rdquo;. Three or four is plenty. For copies already on
+            shelves, Look up copies&rsquo; missing details tries Open Library
+            and Google Books again for their descriptions and subjects.
           </li>
           <li className={step}>
-            <span className={name}>Junk.</span> Study guides, summaries, books about a book, workbooks and listings
-            that aren&rsquo;t a real book: Hide from search. Hide only what nobody would want to add; a real book that
-            happens to be obscure stays.
+            <span className={name}>Junk.</span> Study guides, summaries, books
+            about a book, workbooks and listings that aren&rsquo;t a real book:
+            Hide from search. Hide only what nobody would want to add; a real
+            book that happens to be obscure stays.
           </li>
           <li className={step}>
-            <span className={name}>Cover not kept.</span> Nothing to do. Covers are saved to Stacks and backed up in
-            the background every hour; the Books tab can start a run now.
+            <span className={name}>Cover not kept.</span> Nothing to do. Covers
+            are saved to Stacks and backed up in the background every hour; the
+            Books tab can start a run now.
           </li>
           <li className={step}>
-            <span className={name}>Undoing.</span> A fixed book only takes its edition count from Open Library from
-            then on. Let Open Library update it again hands it back, and the next search refreshes it. Fixed by hand
-            and Hidden list everything changed, to check over.
+            <span className={name}>Undoing.</span> A fixed book only takes its
+            edition count from Open Library from then on. Let Open Library
+            update it again hands it back, and the next search refreshes it.
+            Fixed by hand and Hidden list everything changed, to check over.
           </li>
         </ol>
       </div>
