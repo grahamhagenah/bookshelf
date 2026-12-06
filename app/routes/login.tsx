@@ -187,6 +187,7 @@ export default function LoginPage() {
                 id="remember"
                 name="remember"
                 type="checkbox"
+                defaultChecked
                 className="h-4 w-4 rounded border-stone-300 text-stone-900 dark:text-stone-100 focus:ring-stone-900"
               />
               <label
