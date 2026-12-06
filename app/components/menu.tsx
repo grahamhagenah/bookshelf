@@ -106,7 +106,7 @@ export default function PositionedMenu() {
         aria-expanded={open}
         title={user ? `${user.firstname} ${user.surname}` : "Log in"}
         // Signed in, the avatar gets a ring in its own color; a full circle behind it jumped out
-        className={`group inline-flex items-center justify-center w-12 h-12 md:w-11 md:h-11 lg:w-9 lg:h-9 rounded-full text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors duration-200 ${
+        className={`group inline-flex items-center justify-center w-[42px] h-[42px] min-[360px]:w-12 min-[360px]:h-12 md:w-11 md:h-11 lg:w-9 lg:h-9 rounded-full text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors duration-200 ${
           user ? "" : "hover:bg-stone-100 dark:hover:bg-stone-800"
         }`}
       >
