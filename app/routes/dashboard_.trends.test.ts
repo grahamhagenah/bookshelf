@@ -40,7 +40,8 @@ test("admins see each trend carried forward; anyone else is turned away", async 
   for (const metric of trends.metrics) {
     expect(metric.history).toHaveLength(trends.times.length);
     expect(metric.steady).toHaveLength(26);
-    expect(metric.compounding).toHaveLength(26);
+    expect(metric.slowing).toHaveLength(26);
+    expect(metric.rising).toHaveLength(26);
   }
   const books = trends.metrics.find((metric) => metric.key === "books");
   expect(books?.current).toBe(await prisma.book.count({ where: { user: { demoGroup: null, invitedAt: null, nameOnly: false } } }));

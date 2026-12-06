@@ -56,14 +56,37 @@ function when(now: number, weeks: number | null) {
   return monthYear(now + weeks * WEEK);
 }
 
-function pace(perWeek: number, growth: number, noun: readonly [string, string]) {
+function pace(perWeek: number, trend: number, noun: readonly [string, string]) {
   // A tenth only matters for small numbers
   const rounded = Math.abs(perWeek) >= 10 ? Math.round(perWeek) : Math.round(perWeek * 10) / 10;
   if (rounded === 0) return "no change lately";
   const count = Math.abs(rounded);
   const sign = rounded > 0 ? "+" : "−";
-  const rate = growth ? ` (${(growth * 100).toFixed(1)}% a week)` : "";
-  return `${sign}${count.toLocaleString("en-US")} ${count === 1 ? noun[0] : noun[1]} a week lately${rate}`;
+  // Whether the weekly number has been going up or down across the weeks
+  const direction = rounded > 0 && trend > 0.01 ? ", picking up" : rounded > 0 && trend < -0.01 ? ", slowing" : "";
+  return `${sign}${count.toLocaleString("en-US")} ${count === 1 ? noun[0] : noun[1]} a week lately${direction}`;
+}
+
+// " ($3,500 if it slows, $9,000 if it keeps picking up)", leaving out
+// an outlook that comes to the same as the steady pace
+function revenueRange(slowing: number, steady: number, rising: number) {
+  const parts = [
+    Math.round(slowing) !== Math.round(steady) ? `${money(slowing)} if it slows` : null,
+    Math.round(rising) !== Math.round(steady) ? `${money(rising)} if it keeps picking up` : null,
+  ].filter(Boolean);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+}
+
+// When a milestone comes, each way, said once where they agree
+function milestoneWhen(now: number, milestone: { steady: number | null; slowing: number | null; rising: number | null }) {
+  const steady = when(now, milestone.steady);
+  const rising = when(now, milestone.rising);
+  const slowing = when(now, milestone.slowing);
+  if (steady === rising && steady === slowing) return `${steady} either way`;
+  const parts = [`${steady} at the steady pace`];
+  if (rising !== steady) parts.push(`${rising} if it keeps picking up`);
+  if (slowing !== steady) parts.push(`${slowing} if it slows`);
+  return parts.join("; ");
 }
 
 export default function Trends() {
@@ -136,7 +159,7 @@ export default function Trends() {
             <svg width="20" height="10" aria-hidden="true" className="text-forest-600 dark:text-forest-400">
               <rect x="1" y="1" width="18" height="8" rx="2" fill="currentColor" fillOpacity="0.14" />
             </svg>
-            Range up to compounding: growing by the same share each week
+            Range: from growth slowing (half as many a week every six months) to it picking up as lately
           </li>
         </ul>
 
@@ -144,7 +167,8 @@ export default function Trends() {
           {metrics.map((metric) => {
             const { title, noun } = METRICS[metric.key];
             const steadyEnd = metric.steady.at(-1) ?? metric.current;
-            const compoundingEnd = metric.compounding.at(-1) ?? metric.current;
+            const risingEnd = metric.rising.at(-1) ?? metric.current;
+            const slowingEnd = metric.slowing.at(-1) ?? metric.current;
             return (
               <figure key={metric.key} className="min-w-0">
                 <figcaption>
@@ -152,7 +176,7 @@ export default function Trends() {
                   <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
                     {formatCount(metric.current)}
                   </p>
-                  <p className={`text-sm ${muted}`}>{pace(metric.perWeek, metric.growth, noun)}</p>
+                  <p className={`text-sm ${muted}`}>{pace(metric.perWeek, metric.trend, noun)}</p>
                 </figcaption>
                 <ProjectionChart
                   label={title}
@@ -161,15 +185,22 @@ export default function Trends() {
                   future={future}
                   history={metric.history}
                   steady={metric.steady}
-                  compounding={metric.compounding}
+                  slowing={metric.slowing}
+                  rising={metric.rising}
                 />
                 <p className="mt-2 text-sm text-stone-700 dark:text-stone-300">
                   In {horizonLabel(horizon)}:{" "}
                   <span className="font-semibold tabular-nums">{formatCount(steadyEnd)}</span> at the steady pace
-                  {Math.round(compoundingEnd) !== Math.round(steadyEnd) ? (
+                  {Math.round(slowingEnd) !== Math.round(risingEnd) ? (
                     <>
-                      , <span className="font-semibold tabular-nums">{formatCount(compoundingEnd)}</span> if growth
-                      compounds
+                      {" "}
+                      (<span className="tabular-nums">{formatCount(slowingEnd)}</span> if it slows
+                      {Math.round(risingEnd) !== Math.round(steadyEnd) ? (
+                        <>
+                          , <span className="tabular-nums">{formatCount(risingEnd)}</span> if it keeps picking up
+                        </>
+                      ) : null}
+                      )
                     </>
                   ) : null}
                   .
@@ -179,9 +210,7 @@ export default function Trends() {
                     {metric.milestones.map((milestone) => (
                       <li key={milestone.value}>
                         {formatCount(milestone.value)} {noun[1]}:{" "}
-                        {when(now, milestone.steady) === when(now, milestone.compounding)
-                          ? `${when(now, milestone.steady)} either way`
-                          : `${when(now, milestone.steady)} at the steady pace, ${when(now, milestone.compounding)} if growth compounds`}
+                        {milestoneWhen(now, milestone)}
                       </li>
                     ))}
                   </ul>
@@ -202,15 +231,11 @@ export default function Trends() {
                 {money(monthly(paying.steady.at(-1) ?? paying.current) * 12)}
               </span>{" "}
               a year at the steady pace
-              {Math.round(paying.compounding.at(-1) ?? 0) !== Math.round(paying.steady.at(-1) ?? 0) ? (
-                <>
-                  , or{" "}
-                  <span className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">
-                    {money(monthly(paying.compounding.at(-1) ?? paying.current) * 12)}
-                  </span>{" "}
-                  if growth compounds
-                </>
-              ) : null}
+              {revenueRange(
+                monthly(paying.slowing.at(-1) ?? paying.current) * 12,
+                monthly(paying.steady.at(-1) ?? paying.current) * 12,
+                monthly(paying.rising.at(-1) ?? paying.current) * 12,
+              )}
               . Now: {money(monthly(paying.current) * 12)} a year.
             </p>
             <p className={`mt-2 text-sm ${muted}`}>
@@ -227,8 +252,9 @@ export default function Trends() {
 
         <p className={`mt-6 text-sm ${muted}`}>
           Counts leave out demo sandboxes and people invited who never joined. People and books since deleted
-          aren&rsquo;t in the past either, so growth reads a little low. Compounding is capped at 10% a week, so a
-          lucky week early on can&rsquo;t send it to the millions.
+          aren&rsquo;t in the past either, so growth reads a little low. Every outlook works from how many are added
+          each week, not a percentage of the total: a small app&rsquo;s weekly percentage is big only because it&rsquo;s
+          small, and can&rsquo;t keep up for long. Picking up is capped at 2% more each week.
         </p>
 
         <details className="mt-6 text-sm">
@@ -284,8 +310,8 @@ function NumbersTable({ data }: { data: ReturnType<typeof useLoaderData<typeof l
                 {monthYear(time)} (projected)
               </th>
               {metrics.map((metric) => {
-                const low = Math.min(metric.steady[index], metric.compounding[index]);
-                const high = Math.max(metric.steady[index], metric.compounding[index]);
+                const low = Math.min(metric.steady[index], metric.slowing[index]);
+                const high = Math.max(metric.steady[index], metric.rising[index]);
                 return (
                   <td key={metric.key} className={cell}>
                     {Math.round(low) === Math.round(high) ? formatCount(low) : `${formatCount(low)}–${formatCount(high)}`}

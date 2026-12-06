@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
 // One number over time and where it's heading: the past as a solid line,
-// the recent weekly pace carried on as a dashed one, and a soft band out
-// to where it lands if growth keeps compounding. One hue, so nothing rests
-// on telling colors apart: solid, dashed and band say which is which.
+// the recent weekly pace carried on as a dashed one, and a soft band from
+// where it lands if growth slows to where it lands if it keeps picking up.
+// One hue, so nothing rests on telling colors apart: solid, dashed and band
+// say which is which.
 
 const HEIGHT = 180;
 const MARGIN = { top: 12, right: 52, bottom: 24, left: 44 };
@@ -50,7 +51,8 @@ export default function ProjectionChart({
   future,
   history,
   steady,
-  compounding,
+  slowing,
+  rising,
 }: {
   label: string;
   // What one of it is called, for the readout: ["person", "people"]
@@ -59,7 +61,8 @@ export default function ProjectionChart({
   future: number[];
   history: number[];
   steady: number[];
-  compounding: number[];
+  slowing: number[];
+  rising: number[];
 }) {
   const [ref, width] = useWidth();
   const [active, setActive] = useState<number | null>(null);
@@ -68,11 +71,8 @@ export default function ProjectionChart({
   const all = [...times, ...future];
   const start = all[0] ?? now;
   const end = all.at(-1) ?? now;
-  // Scaled to the past and the steady pace: compounding can run a hundred
-  // times higher in a year, which would flatten everything else. The band
-  // is cut off at the top, and its end value is written there.
-  const top = niceMax(Math.max(1, ...history, ...steady) * 1.25);
-  const clipped = Math.max(...compounding, 0) > top;
+  // Room for every outlook, a little over the highest
+  const top = niceMax(Math.max(1, ...history, ...steady, ...rising) * 1.05);
   const plotWidth = width - MARGIN.left - MARGIN.right;
   const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
   const x = (time: number) => MARGIN.left + (end === start ? 0 : ((time - start) / (end - start)) * plotWidth);
@@ -82,8 +82,8 @@ export default function ProjectionChart({
 
   const past = line(times.map((time, index) => [time, history[index]]));
   const pace = line([[now, last], ...future.map((time, index): [number, number] => [time, steady[index]])]);
-  const upper = future.map((time, index): [number, number] => [time, Math.max(steady[index], compounding[index])]);
-  const lower = future.map((time, index): [number, number] => [time, Math.min(steady[index], compounding[index])]);
+  const upper = future.map((time, index): [number, number] => [time, Math.max(steady[index], rising[index])]);
+  const lower = future.map((time, index): [number, number] => [time, Math.min(steady[index], slowing[index])]);
   const band = future.length ? `${line([[now, last], ...upper])}${line([...lower].reverse()).replace(/^M/, "L")}Z` : "";
 
   const isPast = (index: number) => index < times.length;
@@ -94,8 +94,9 @@ export default function ProjectionChart({
     return {
       time: future[at],
       lines: [
+        [count(rising[at]), "if it keeps picking up"],
         [count(steady[at]), "at the steady pace"],
-        [count(compounding[at]), "if growth compounds"],
+        [count(slowing[at]), "if it slows"],
       ],
     };
   };
@@ -110,17 +111,13 @@ export default function ProjectionChart({
   const shown = active === null ? null : readout(active);
   const activeX = active === null ? 0 : x(all[active]);
   const steadyEnd = steady.at(-1);
-  const compoundingEnd = compounding.at(-1);
-  // The two end labels, apart enough to read
-  const endLabels =
-    steadyEnd === undefined || compoundingEnd === undefined
-      ? []
-      : Math.abs(y(steadyEnd) - y(compoundingEnd)) < 14
-        ? [{ value: steadyEnd, at: y(steadyEnd) }]
-        : [
-            { value: steadyEnd, at: y(steadyEnd) },
-            { value: compoundingEnd, at: y(compoundingEnd) },
-          ];
+  // The ends of each outlook, those too close to the one above left out
+  const endLabels: { value: number; at: number }[] = [];
+  for (const value of [rising.at(-1), steadyEnd, slowing.at(-1)]) {
+    if (value === undefined) continue;
+    const at = y(value);
+    if (endLabels.every((label) => Math.abs(label.at - at) >= 14)) endLabels.push({ value, at });
+  }
 
   return (
     <div ref={ref} className="relative mt-3">
@@ -128,7 +125,7 @@ export default function ProjectionChart({
         width={width}
         height={HEIGHT}
         role="img"
-        aria-label={`${label}: ${formatCount(last)} now, ${formatCount(steadyEnd ?? last)} by ${monthYear(end)} at the steady pace, ${formatCount(compoundingEnd ?? last)} if growth compounds`}
+        aria-label={`${label}: ${formatCount(last)} now, ${formatCount(steadyEnd ?? last)} by ${monthYear(end)} at the steady pace, between ${formatCount(slowing.at(-1) ?? last)} if growth slows and ${formatCount(rising.at(-1) ?? last)} if it keeps picking up`}
         tabIndex={0}
         className="block touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-stone-400"
         onPointerMove={(event) => pick(event.clientX, event.currentTarget.getBoundingClientRect())}
@@ -203,7 +200,7 @@ export default function ProjectionChart({
             dy="0.32em"
             className="fill-stone-600 text-[11px] tabular-nums dark:fill-stone-300"
           >
-            {clipped && value === compoundingEnd ? `↑ ${formatCount(value)}` : formatCount(value)}
+            {formatCount(value)}
           </text>
         ))}
         {[
@@ -234,7 +231,7 @@ export default function ProjectionChart({
               className="stroke-stone-400 dark:stroke-stone-500"
               strokeWidth={1}
             />
-            {(isPast(active) ? [history[active]] : [steady[active - times.length], compounding[active - times.length]]).map(
+            {(isPast(active) ? [history[active]] : [rising[active - times.length], steady[active - times.length], slowing[active - times.length]]).map(
               (value, index) => (
                 <circle
                   key={index}

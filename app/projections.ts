@@ -39,37 +39,67 @@ export function weeklyTimes(now: number, earliest: number | null, maxWeeks = 104
   return Array.from({ length: weeks + 1 }, (_, index) => now - (weeks - index) * WEEK);
 }
 
-// The most a week's compound growth is allowed: past this, a lucky week or
-// two early on would have the projection run off to the millions
-export const MAX_WEEKLY_GROWTH = 0.1;
+// Growth is projected from how many are added each week, never as a
+// percentage of the total compounding: a young app's weekly percentage is
+// big only because its total is small, and carried on for two years it
+// multiplies the total hundreds of times over.
+
+// Slowing down: the weekly additions halve every this many weeks
+export const FADE_WEEKS = 26;
+// Picking up: the weekly additions grow by at most this share each week
+// (about eight times over in two years)
+export const MAX_PICKUP = 0.02;
 
 export interface Projection {
   // Added a week lately, on average (can be negative)
   perWeek: number;
-  // The weekly growth rate lately, as a share
-  growth: number;
-  // Week by week from now: at the recent weekly pace, and if growth keeps
-  // compounding at the recent rate. Each starts one week ahead.
+  // How fast the weekly additions themselves have been changing, each week:
+  // above zero picking up, below slowing down. Not capped.
+  trend: number;
+  // Week by week from now, each starting one week ahead: the same number
+  // added every week as lately; the weekly additions fading; and the
+  // weekly additions growing as they have lately (capped)
   steady: number[];
-  compounding: number[];
+  slowing: number[];
+  rising: number[];
 }
 
-// Carries the last `window` weeks on for `ahead` weeks, two ways
+// How the weekly additions changed across the window: the later half's
+// weekly average against the earlier half's, as a weekly rate
+function additionsTrend(values: number[], span: number) {
+  const half = Math.floor(span / 2);
+  if (half < 1) return 0;
+  const end = values.length - 1;
+  const late = (values[end] - values[end - half]) / half;
+  const early = (values[end - half] - values[end - 2 * half]) / half;
+  if (early <= 0 || late <= 0) return 0;
+  return (late / early) ** (1 / half) - 1;
+}
+
+// Carries the last `window` weeks on for `ahead` weeks, three ways
 export function project(values: number[], ahead: number, window: number): Projection {
   const last = values.at(-1) ?? 0;
   const span = Math.min(window, values.length - 1);
   const first = span > 0 ? values[values.length - 1 - span] : last;
   const perWeek = span > 0 ? (last - first) / span : 0;
-  const growth =
-    span > 0 && first > 0 && last > 0
-      ? Math.min(MAX_WEEKLY_GROWTH, Math.max(-MAX_WEEKLY_GROWTH, (last / first) ** (1 / span) - 1))
-      : 0;
-  const steady = Array.from({ length: ahead }, (_, index) => Math.max(0, last + perWeek * (index + 1)));
-  // From nothing there's no rate to compound: the steady pace stands in
-  const compounding = Array.from({ length: ahead }, (_, index) =>
-    first > 0 ? Math.max(0, last * (1 + growth) ** (index + 1)) : steady[index],
-  );
-  return { perWeek, growth, steady, compounding };
+  const trend = additionsTrend(values, span);
+  const weeks = Array.from({ length: ahead }, (_, index) => index + 1);
+  const steady = weeks.map((week) => Math.max(0, last + perWeek * week));
+  // Falling already: no slowdown or pickup to add to that
+  if (perWeek <= 0) return { perWeek, trend, steady, slowing: steady, rising: steady };
+  const pickup = Math.min(MAX_PICKUP, Math.max(0, trend));
+  const fade = 0.5 ** (1 / FADE_WEEKS);
+  // Running totals of each week's additions
+  const run = (rate: number) => {
+    let total = last;
+    let added = perWeek;
+    return weeks.map(() => {
+      added *= rate;
+      total += added;
+      return total;
+    });
+  };
+  return { perWeek, trend, steady, slowing: run(fade), rising: pickup ? run(1 + pickup) : steady };
 }
 
 // The round numbers worth watching for
@@ -79,7 +109,8 @@ export interface Milestone {
   value: number;
   // Weeks from now each way gets there; null if not within the time asked
   steady: number | null;
-  compounding: number | null;
+  slowing: number | null;
+  rising: number | null;
 }
 
 // The next `count` round numbers above where it is, and when each way of
@@ -94,6 +125,7 @@ export function milestones(current: number, projection: Projection, count = 2): 
     .map((value) => ({
       value,
       steady: reaches(projection.steady, value),
-      compounding: reaches(projection.compounding, value),
+      slowing: reaches(projection.slowing, value),
+      rising: reaches(projection.rising, value),
     }));
 }

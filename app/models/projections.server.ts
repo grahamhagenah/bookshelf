@@ -61,9 +61,10 @@ export async function getProjections({ horizon, window }: { horizon: Horizon; wi
       current: values.at(-1) ?? 0,
       history: values,
       perWeek: shown.perWeek,
-      growth: shown.growth,
+      trend: shown.trend,
       steady: shown.steady,
-      compounding: shown.compounding,
+      slowing: shown.slowing,
+      rising: shown.rising,
       milestones: milestones(values.at(-1) ?? 0, longer),
     };
   });
