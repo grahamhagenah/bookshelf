@@ -4,6 +4,7 @@ import { prisma } from "~/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { coverBackedUp } from "~/models/cover-keeper.server";
 import { fillInBooks, PATIENT_MS } from "~/models/openlibrary.server";
+import { sharedCoverFor } from "~/models/shared-cover.server";
 
 // The dashboard's look at the catalog: every book Stacks has come across,
 // to find what's wrong with it and put it right by hand.
@@ -203,6 +204,46 @@ export async function fixCatalogBook(key: string, form: FormData) {
     },
   });
   return { error: null };
+}
+
+// Puts the catalog's details for a work onto every copy of it on people's
+// shelves: title, author, year, pages, publisher and subjects where the
+// catalog has them (an empty one leaves the copy's as it is), and the
+// cover on copies whose owners didn't pick their own: someone's shared
+// cover for the edition or work, else Open Library's. How many copies.
+export async function applyFixToCopies(key: string) {
+  const book = await prisma.catalogBook.findUnique({ where: { key } });
+  if (!book) return 0;
+  const where = { openLibraryKey: key };
+  const details: Prisma.BookUpdateManyMutationInput = {
+    title: book.title,
+    ...(book.author ? { author: book.author } : {}),
+    ...(book.year ? { datePublished: String(book.year) } : {}),
+    ...(book.pages ? { pageCount: book.pages } : {}),
+    ...(book.publisher ? { publisher: book.publisher } : {}),
+    ...(book.subjects ? { subjects: book.subjects } : {}),
+  };
+  const { count } = await prisma.book.updateMany({ where, data: details });
+
+  const openLibrary = book.coverId
+    ? `https://covers.openlibrary.org/b/id/${book.coverId}-L.jpg`
+    : null;
+  const copies = await prisma.book.findMany({
+    where: { ...where, coverPicked: false },
+    select: { id: true, isbn: true, openLibraryKey: true, cover: true },
+  });
+  const byCover = new Map<string, string[]>();
+  for (const copy of copies) {
+    const best = (await sharedCoverFor(copy)) ?? openLibrary;
+    if (best && best !== copy.cover)
+      byCover.set(best, [...(byCover.get(best) ?? []), copy.id]);
+  }
+  for (const [cover, ids] of byCover)
+    await prisma.book.updateMany({
+      where: { id: { in: ids } },
+      data: { cover },
+    });
+  return count;
 }
 
 // Picks one of Open Library's covers for the work, as a hand fix

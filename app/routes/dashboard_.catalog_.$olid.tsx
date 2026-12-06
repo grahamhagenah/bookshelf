@@ -22,6 +22,7 @@ import { getTabCounts } from "~/models/admin.server";
 import {
   fixCatalogBook,
   getCatalogBook,
+  applyFixToCopies,
   hideCatalogBook,
   openLibraryCoverFor,
   pickCatalogCover,
@@ -91,9 +92,16 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   const intent = form.get("intent");
   if (intent === "fix") {
     const { error } = await fixCatalogBook(key, form);
+    if (error) return data({ message: error, error: true });
+    if (form.get("copies") !== "on")
+      return data({
+        message: "Saved. Search shows the fix from now on.",
+        error: false,
+      });
+    const count = await applyFixToCopies(key);
     return data({
-      message: error ?? "Saved. Search shows the fix from now on.",
-      error: Boolean(error),
+      message: `Saved, and ${count} ${count === 1 ? "copy" : "copies"} on shelves updated.`,
+      error: false,
     });
   }
   if (intent === "pickCover") {
@@ -307,9 +315,10 @@ export default function CatalogBook() {
         </h3>
         <p className={`mt-1 text-sm ${muted}`}>
           What search and suggestions show for this book, and what books added
-          from search take from now on. Copies already on shelves keep their own
-          details. Use the title as printed on the usual English edition,
-          without &ldquo;[by] Author&rdquo; or a translator.
+          from search take from now on, and, if you tick the box, the copies
+          already on shelves (their owners&rsquo; own covers stay). Use the
+          title as printed on the usual English edition, without &ldquo;[by]
+          Author&rdquo; or a translator.
         </p>
         <Form
           method="post"
@@ -378,7 +387,17 @@ export default function CatalogBook() {
               className={field}
             />
           </label>
-          <div className="flex items-end">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
+              <input
+                type="checkbox"
+                name="copies"
+                defaultChecked
+                className="accent-forest-600"
+              />
+              Also update the {copies.length}{" "}
+              {copies.length === 1 ? "copy" : "copies"} on shelves
+            </label>
             <button type="submit" disabled={busy} className={button}>
               {navigation.formData?.get("intent") === "fix"
                 ? "Saving…"
