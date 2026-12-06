@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { makeBook, makeUser, prisma } from "../../test/db";
 
-import { coverPaths, getCoverStatus, keepCovers, wantedCoverPaths } from "./cover-keeper.server";
+import { coverPaths, getCoverStatus, keepCovers, roomForCovers, wantedCoverPaths } from "./cover-keeper.server";
+
+// The disk as the server sees it; roomy unless a test fills it
+const disk = vi.hoisted(() => ({ usedMb: 100, totalMb: 1000 }));
+vi.mock("~/server-stats.server", () => ({
+  getServerStats: async () => ({ disk }),
+}));
 
 const shelve = async (userId: string, cover: string) => {
   const book = await makeBook(userId);
@@ -95,4 +101,29 @@ test("a run copies kept covers the backup doesn't have yet", async () => {
   expect(stored).toContain(`/bucket/covers/b/id/${id}-M.jpg`);
   expect(stored).toContain(`/bucket/covers/b/id/${id}-L.jpg`);
   expect((await getCoverStatus()).backup.count).toBeGreaterThanOrEqual(2);
+});
+
+test("no covers are fetched while the disk is getting full", async () => {
+  expect(await roomForCovers()).toBe(true);
+  Object.assign(disk, { usedMb: 800, totalMb: 1000 });
+  expect(await roomForCovers()).toBe(false);
+  // Plenty of share left, but too little room in all
+  Object.assign(disk, { usedMb: 100, totalMb: 300 });
+  expect(await roomForCovers()).toBe(false);
+
+  const user = await makeUser();
+  await shelve(user.id, `https://covers.openlibrary.org/b/id/${unique()}-L.jpg`);
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(String(url));
+    return new Response(new Uint8Array(900), { status: 200 });
+  });
+  const run = await keepCovers();
+  await vi.waitFor(() => expect(run.finishedAt).not.toBeNull(), { timeout: 5000 });
+  vi.unstubAllGlobals();
+  Object.assign(disk, { usedMb: 100, totalMb: 1000 });
+
+  expect(run.stoppedForSpace).toBe(true);
+  expect(run.kept).toBe(0);
+  expect(asked.filter((url) => url.includes("covers.openlibrary.org"))).toEqual([]);
 });

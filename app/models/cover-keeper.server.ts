@@ -1,6 +1,7 @@
 import { backedUpCoverPaths, backUpCover, coverBackupEnabled } from "~/cover-backup.server";
 import { hasCover, loadCover } from "~/covers.server";
 import { prisma } from "~/db.server";
+import { getServerStats } from "~/server-stats.server";
 import { singleton } from "~/singleton.server";
 import { coverSrc } from "~/utils";
 
@@ -62,6 +63,19 @@ export async function wantedCoverPaths() {
   return [...paths];
 }
 
+// Covers share the disk with the database, which can't be let run out of
+// room: fetching stops while the disk is fuller than this, or has less
+// than this left
+export const DISK_FULL_SHARE = 0.75;
+export const DISK_MIN_FREE_MB = 250;
+
+// Whether there's room on the disk for more covers; yes when it can't be told
+export async function roomForCovers() {
+  const disk = (await getServerStats()).disk;
+  if (!disk || disk.totalMb === 0) return true;
+  return disk.usedMb / disk.totalMb < DISK_FULL_SHARE && disk.totalMb - disk.usedMb > DISK_MIN_FREE_MB;
+}
+
 export interface CoverRun {
   startedAt: Date;
   finishedAt: Date | null;
@@ -75,6 +89,8 @@ export interface CoverRun {
   toBackUp: number | null;
   backedUp: number;
   backupFailed: boolean;
+  // Stopped because the disk was getting full
+  stoppedForSpace: boolean;
 }
 
 const state = singleton("cover-keeper", () => ({
@@ -144,9 +160,16 @@ export async function keepCovers() {
     toBackUp: null,
     backedUp: 0,
     backupFailed: false,
+    stoppedForSpace: false,
   };
   state.run = run;
   void inTurn(todo, async (path) => {
+    // The disk is checked every so often: a run can add a lot
+    if (run.stoppedForSpace) return;
+    if (run.done % 25 === 0 && !(await roomForCovers())) {
+      run.stoppedForSpace = true;
+      return;
+    }
     const bytes = await loadCover(path).catch(() => null);
     if (bytes) run.kept += 1;
     else {
