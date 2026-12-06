@@ -17,7 +17,7 @@ import { requireUserId } from "~/session.server";
 export const meta: MetaFunction = () => seo({ title: "Catalog · Admin", noindex: true });
 
 export const handle = {
-  breadcrumbs: () => [{ label: "Admin Dashboard", href: "/dashboard" }, { label: "Catalog" }],
+  breadcrumb: () => <span>Admin Dashboard</span>,
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
