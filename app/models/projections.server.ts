@@ -10,6 +10,8 @@ import { horizonWeeks, milestones, project, totalsAt, WEEK, weeklyTimes } from "
 // since deleted aren't in the past either, so growth reads a little low.
 
 const real = { demoGroup: null, invitedAt: null, nameOnly: false } as const;
+// Admins run Stacks and don't pay, even on a subscription
+const customer = { ...real, isAdmin: false } as const;
 
 // Milestones look further ahead than the chart, so "when do we reach
 // 1,000" has an answer beyond the months shown
@@ -23,14 +25,14 @@ export async function getProjections({ horizon, window }: { horizon: Horizon; wi
     prisma.lendingHistory.findMany({ where: { book: { user: real } }, select: { borrowedAt: true } }),
     // Paid at some point: from when it began to when it ended, if it has
     prisma.user.findMany({
-      where: { ...real, stripeSubscriptionId: { not: null }, planStartedAt: { not: null } },
+      where: { ...customer, stripeSubscriptionId: { not: null }, planStartedAt: { not: null } },
       select: { plan: true, planStartedAt: true, planEndsAt: true },
     }),
     // What paying subscribers bring in a month, in cents: the same people
     // the paying line counts now, where Stripe has told us what they pay
     prisma.user.findMany({
       where: {
-        ...real,
+        ...customer,
         plan: "plus",
         stripeSubscriptionId: { not: null },
         planStartedAt: { not: null },

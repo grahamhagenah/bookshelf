@@ -31,3 +31,24 @@ test("revenue counts what subscribers pay, not unknown amounts as nothing", asyn
   if (before.revenueAssumed) expect(after.revenuePerPaying).toBe(400);
   expect(after.revenueAssumed).toBe(false);
 });
+
+test("an admin on Plus isn't a paying subscriber", async () => {
+  const before = await getProjections({ horizon: 3, window: 8 });
+  const admin = await makeUser("Ada");
+  await prisma.user.update({
+    where: { id: admin.id },
+    data: {
+      isAdmin: true,
+      plan: "plus",
+      stripeSubscriptionId: `sub_${admin.id}`,
+      planStartedAt: new Date(Date.now() - 30 * 86_400_000),
+      planInterval: "year",
+      planAmount: 1200,
+    },
+  });
+
+  const after = await getProjections({ horizon: 3, window: 8 });
+  const paying = (data: typeof after) => data.metrics.find((metric) => metric.key === "paying")?.current;
+  expect(paying(after)).toBe(paying(before));
+  expect(after.mrr).toBe(before.mrr);
+});
