@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { renderAnnouncement, renderBookRequest, renderLoanInvite, renderRequestAnswer, renderVerification } from "~/email.server";
+import { renderAnnouncement, renderBookRequest, renderLoanInvite, renderLoanLate, renderRequestAnswer, renderVerification } from "~/email.server";
 
 test("a borrow request names the person and book, with its cover", () => {
   const { subject, html, text } = renderBookRequest({
@@ -115,4 +115,21 @@ test("a loan to someone not on Stacks says whose book, when it's due, and links 
   expect(text).toContain("/lent/abc.def");
   expect(html).toContain("Tom &amp; Jerry");
   expect(html).toContain("know Jordan Lee, ignore this email");
+});
+
+test("a late loan's dates are on the owner's calendar", () => {
+  const late = (timeZone?: string) =>
+    renderLoanLate({
+      toUserId: "u1",
+      toName: "Sam",
+      borrowerName: "Ana",
+      title: "Circe",
+      bookId: "b1",
+      borrowedAt: null,
+      // Just after midnight on Mar 3 in UTC: still Mar 2 in Chicago
+      dueDate: new Date(Date.UTC(2026, 2, 3, 2)),
+      timeZone,
+    }).text;
+  expect(late()).toContain("due back on March 3");
+  expect(late("America/Chicago")).toContain("due back on March 2");
 });

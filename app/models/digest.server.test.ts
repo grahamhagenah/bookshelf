@@ -72,3 +72,19 @@ test("only real accounts who want email and have something going on get one", as
   expect(ids).not.toContain(demo.id);
   expect(ids).not.toContain(unconfirmed.id);
 });
+
+test("due days in the digest fall on the reader's own calendar", async () => {
+  const me = await makeUser("Evening");
+  const maya = await makeUser("Morning");
+  const lent = await makeBook(me.id, "Circe");
+  await lendBook(lent.id, maya.id);
+  // 3am on Mar 3 in UTC is the evening of Mar 2 in Chicago
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(Date.UTC(2026, 2, 3, 3)) });
+  try {
+    await prisma.book.update({ where: { id: lent.id }, data: { dueDate: new Date(Date.UTC(2026, 2, 3, 15)) } });
+    expect((await buildDigest(me.id)).due[0].days).toBe(0);
+    expect((await buildDigest(me.id, "America/Chicago")).due[0].days).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

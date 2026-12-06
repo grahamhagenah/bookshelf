@@ -21,6 +21,11 @@ export function timeZoneFromRequest(request: Request): string {
 }
 
 export function timeZoneFromCookie(header: string | null): string {
+  return timeZoneCookie(header) ?? DEFAULT_TIME_ZONE;
+}
+
+// The zone the browser has said, or null when it hasn't (or said nonsense)
+export function timeZoneCookie(header: string | null): string | null {
   const cookies = header ?? "";
   const match = cookies.match(
     new RegExp(`(?:^|;\\s*)${TIME_ZONE_COOKIE}=([^;]*)`),
@@ -31,5 +36,5 @@ export function timeZoneFromCookie(header: string | null): string {
   } catch {
     value = null;
   }
-  return validTimeZone(value) ?? DEFAULT_TIME_ZONE;
+  return validTimeZone(value);
 }

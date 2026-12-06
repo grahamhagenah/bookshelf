@@ -11,6 +11,12 @@ import { normalizeEmail } from "~/utils";
 
 export type { User } from "~/generated/prisma/client";
 
+// Keeps the time zone their browser last said, for the days in their
+// emails (see ~/time-zone)
+export async function saveTimeZone(id: User["id"], timeZone: string) {
+  await prisma.user.update({ where: { id }, data: { timeZone } });
+}
+
 export async function getUserById(id: User["id"]) {
   return prisma.user.findUnique({
     where: { id },
@@ -31,6 +37,7 @@ export async function getUserById(id: User["id"]) {
       profileEmoji: true,
       emailNotifications: true,
       weeklyDigest: true,
+      timeZone: true,
       discoverable: true,
       emailVerifiedAt: true,
       demoGroup: true,

@@ -4,10 +4,12 @@ import invariant from "tiny-invariant";
 
 import BookCover from "~/components/book-cover";
 import { primaryButton, textField } from "~/components/ui";
+import { formatDate } from "~/dates";
 import { notifyAdminsOfSignup } from "~/models/admin.server";
 import { claimInvite, getInvite } from "~/models/loan-invite.server";
 import { seo } from "~/seo";
 import { createUserSession, getUserId } from "~/session.server";
+import { timeZoneFromRequest } from "~/time-zone";
 
 // Where the email lands when someone not on Stacks is lent a book: what
 // they have and whose it is, and a form to make the waiting account
@@ -20,10 +22,8 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
     noindex: true,
   });
 
-const dueWords = (date: string | Date | null) =>
-  date
-    ? `Due back ${new Date(date).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}`
-    : null;
+const dueWords = (date: string | Date | null, timeZone: string) =>
+  date ? `Due back ${formatDate(date, { month: "long", day: "numeric" }, timeZone)}` : null;
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   invariant(params.token, "token not found");
@@ -36,7 +36,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     title: book.title,
     author: book.author,
     cover: book.cover,
-    due: dueWords(book.dueDate),
+    due: dueWords(book.dueDate, timeZoneFromRequest(request)),
     lender: book.user.firstname,
   }));
   return data({

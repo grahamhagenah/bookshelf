@@ -145,7 +145,7 @@ export async function sendLoanInvite(userId: User["id"], { throttle = true } = {
           author: true,
           cover: true,
           dueDate: true,
-          user: { select: { firstname: true, surname: true } },
+          user: { select: { firstname: true, surname: true, timeZone: true } },
         },
       },
     },
@@ -163,6 +163,7 @@ export async function sendLoanInvite(userId: User["id"], { throttle = true } = {
       cover: book.cover,
       lenderName: `${book.user.firstname} ${book.user.surname}`.trim(),
       dueDate: book.dueDate,
+      lenderTimeZone: book.user.timeZone,
     })),
   });
   return { sent: result.success };
