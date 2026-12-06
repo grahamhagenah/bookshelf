@@ -15,6 +15,7 @@ import {
 import type { WithEnglishEdition } from "~/utils";
 
 import { rememberSearchResults } from "./catalog.server";
+import { googleBooksDetails } from "./google-books.server";
 import {
   openLibraryJson,
   RECORD_MAX_AGE_MS,
@@ -463,6 +464,17 @@ export async function fillInBook(
       !copy && found?.authorKey ? refreshAuthor(found.authorKey, timeoutMs) : undefined,
     ]);
 
+    // Open Library had no description or subjects for it: Google Books
+    // often does
+    const subjects = book.subjects ?? found?.subjects ?? null;
+    const google =
+      (!book.body && !description) || !subjects
+        ? await googleBooksDetails(
+            { title: book.title, author: book.author, isbn: book.isbn ?? found?.isbn },
+            timeoutMs,
+          )
+        : null;
+
     // A cover made from the ISBN is kept by its edition's cover ID, which
     // Open Library doesn't rate limit; if the edition has no picture, the
     // work's cover stands in
@@ -486,12 +498,12 @@ export async function fillInBook(
       where: { id: book.id },
       data: {
         cover,
-        body: book.body || description,
+        body: book.body || description || google?.description || "",
         openLibraryKey: key,
         isbn: book.isbn ?? found?.isbn ?? null,
         datePublished: book.datePublished ?? found?.datePublished ?? null,
         pageCount: book.pageCount ?? found?.pageCount ?? null,
-        subjects: book.subjects ?? found?.subjects ?? null,
+        subjects: subjects ?? google?.subjects ?? null,
         publisher: book.publisher ?? found?.publisher ?? null,
         firstSentence: found?.firstSentence ?? null,
         authorKey: found?.authorKey ?? null,
@@ -507,11 +519,15 @@ export async function fillInBook(
 
 // After an import: fill in the new books a few at a time, in the
 // background, so the import itself stays quick
-export async function fillInBooks(bookIds: Book["id"][], concurrency = 3) {
+export async function fillInBooks(
+  bookIds: Book["id"][],
+  concurrency = 3,
+  { fresh = false } = {},
+) {
   const queue = [...bookIds];
   const worker = async () => {
     for (let id = queue.shift(); id; id = queue.shift()) {
-      await fillInBook(id);
+      await fillInBook(id, TIMEOUT_MS, { fresh });
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));

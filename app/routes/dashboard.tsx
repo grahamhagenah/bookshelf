@@ -30,6 +30,7 @@ import {
   getAdminEmailChoices,
   isSignupEmailChoice,
   setAdminEmailChoices,
+  refillMissingDetails,
 } from "~/models/admin.server";
 import { deleteExpiredDemoGroups } from "~/models/demo.server";
 import {
@@ -120,6 +121,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const userId = await requireAdmin(request);
   const form = await request.formData();
   const intent = form.get("intent");
+
+  if (intent === "refillDetails") {
+    return data({ refilling: await refillMissingDetails() });
+  }
 
   if (intent === "clearDemos") {
     await deleteExpiredDemoGroups();
@@ -314,9 +319,11 @@ function Stat({
     // A card of its own: label, figure, then a line for the note, kept
     // even when empty so every card in a row lines up
     <div
-      className={`rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-900/60 sm:p-4 ${className}`}
+      className={`flex flex-col rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-900/60 sm:p-4 ${className}`}
     >
-      <dt className={`flex items-center gap-2 text-sm ${mutedClass}`}>
+      {/* A label that wraps takes up the slack, so the figures in a row
+          still line up */}
+      <dt className={`flex flex-1 items-start gap-2 text-sm ${mutedClass}`}>
         {Icon ? (
           <span
             className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg ${tones[tone].tile}`}
@@ -325,7 +332,9 @@ function Stat({
             <Icon size={16} />
           </span>
         ) : null}
-        <span className="truncate">{label}</span>
+        <span className={`min-w-0 break-words ${Icon ? "flex min-h-7 items-center" : ""}`}>
+          {label}
+        </span>
       </dt>
       <dd className="mt-2 text-2xl font-semibold leading-tight tabular-nums text-stone-900 dark:text-stone-50">
         {typeof value === "number" ? value.toLocaleString() : value}
@@ -1616,6 +1625,8 @@ function IconFiles() {
 function DataQuality({ quality }: { quality: Data["quality"] }) {
   const fetcher = useFetcher<typeof action>({ key: "clear-demos" });
   const clearing = fetcher.state !== "idle";
+  const refill = useFetcher<{ refilling?: number }>({ key: "refill-details" });
+  const refilling = refill.state !== "idle";
   return (
     <section aria-labelledby="data-quality">
       <h2 id="data-quality" className={sectionHeading}>
@@ -1626,6 +1637,21 @@ function DataQuality({ quality }: { quality: Data["quality"] }) {
         <Stat label="No description" value={quality.noDescription} />
         <Stat label="No subjects" value={quality.noSubjects} />
       </dl>
+      {quality.noDescription || quality.noSubjects ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <refill.Form method="post">
+            <input type="hidden" name="intent" value="refillDetails" />
+            <button type="submit" disabled={refilling} className={outlineButton}>
+              {refilling ? "Starting…" : "Look up missing details again"}
+            </button>
+          </refill.Form>
+          <p className={`text-sm ${mutedClass}`}>
+            {refill.data?.refilling !== undefined
+              ? `Looking up ${refill.data.refilling} books in the background. Reload in a few minutes.`
+              : "Tries Open Library again, then Google Books."}
+          </p>
+        </div>
+      ) : null}
       {quality.books.length ? (
         <ul className="mt-4 divide-y divide-stone-100 text-sm dark:divide-stone-800">
           {quality.books.map((book) => (

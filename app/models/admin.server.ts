@@ -4,6 +4,8 @@ import { sendNewSignupEmail, sendSignupSummaryEmail } from "~/email.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { NEAR_LIMIT_SHARE, freeBookLimit } from "~/plan";
 
+import { fillInBooks } from "./openlibrary.server";
+
 // Everything the admin dashboard shows. Demo sandboxes are left out of
 // every number: only real accounts (demoGroup null) count.
 
@@ -257,6 +259,21 @@ const missing = {
   description: { body: "" },
   subjects: { OR: [{ subjects: null }, { subjects: "" }] },
 } satisfies Record<string, Prisma.BookWhereInput>;
+
+// Books still missing a description or subjects, looked up again from
+// scratch: Open Library may have them by now, and Google Books may when it
+// doesn't. In the background, a few at a time; gives back how many.
+export async function refillMissingDetails() {
+  const books = await prisma.book.findMany({
+    where: { user: real, OR: [missing.description, missing.subjects] },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+  });
+  const ids = books.map((book) => book.id);
+  void fillInBooks(ids, 3, { fresh: true });
+  return ids.length;
+}
 
 export async function getDataQuality() {
   const [books, noCover, noDescription, noSubjects, sandboxes] =
