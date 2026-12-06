@@ -2,6 +2,7 @@
 import { makeBook, makeUser, prisma } from "../../test/db";
 
 import {
+  getAdminGroups,
   getAdminUsers,
   getDataQuality,
   getFunnel,
@@ -249,4 +250,63 @@ test("shelves close to the free limit: by shelf, its own limit, none on Plus", a
   const order = near.shelves.map((s) => s.id);
   expect(order.indexOf(full.id)).toBeLessThan(order.indexOf(filling.id));
   expect(near.atLimit).toBeGreaterThanOrEqual(1);
+});
+
+test("the group list shows who's in each group and how they came", async () => {
+  const maker = await makeUser("Laurence");
+  const friend = await makeUser("Els");
+  // Signed up an hour or more before joining: already on Stacks
+  await prisma.user.update({ where: { id: friend.id }, data: { createdAt: new Date(Date.now() - 3 * DAY) } });
+  const newcomer = await makeUser("Joris");
+  const demo = await makeUser("Demo");
+  await prisma.user.update({ where: { id: demo.id }, data: { demoGroup: "sandbox-1" } });
+  const name = `Leesclub ${crypto.randomUUID().slice(0, 6)}`;
+  await prisma.group.create({
+    data: {
+      name,
+      inviteToken: crypto.randomUUID(),
+      pickTitle: "Het Smelt",
+      pickAuthor: "Lize Spit",
+      chatUrl: "https://chat.example/secret",
+      members: {
+        create: [
+          { userId: maker.id, joinedAt: new Date(Date.now() - 2000) },
+          { userId: friend.id, joinedAt: new Date(Date.now() - 1000) },
+          { userId: newcomer.id },
+          { userId: demo.id },
+        ],
+      },
+    },
+  });
+
+  const group = (await getAdminGroups()).find((found) => found.name === name);
+  expect(group).toMatchObject({ pick: { title: "Het Smelt", author: "Lize Spit" } });
+  expect(group?.members.map((member) => [member.name.split(" ")[0], member.started, member.newToStacks])).toEqual([
+    ["Laurence", true, false],
+    ["Els", false, false],
+    ["Joris", false, true],
+  ]);
+  expect(JSON.stringify(group)).not.toContain("chat.example");
+});
+
+test("someone is new by a group's link only in the first group they joined", async () => {
+  const [a, b] = [await makeUser("Ana"), await makeUser("Bo")];
+  const names = [0, 1].map(() => `Club ${crypto.randomUUID().slice(0, 6)}`);
+  for (const [index, name] of names.entries()) {
+    await prisma.group.create({
+      data: {
+        name,
+        inviteToken: crypto.randomUUID(),
+        members: {
+          create: [
+            { userId: a.id, joinedAt: new Date(Date.now() - 5000 + index * 1000) },
+            { userId: b.id, joinedAt: new Date(Date.now() - 2000 + index * 1000) },
+          ],
+        },
+      },
+    });
+  }
+  const groups = await getAdminGroups();
+  const bo = (name: string) => groups.find((group) => group.name === name)?.members[1].newToStacks;
+  expect([bo(names[0]), bo(names[1])]).toEqual([true, false]);
 });
