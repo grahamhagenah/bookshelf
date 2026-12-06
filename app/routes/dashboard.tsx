@@ -331,24 +331,12 @@ function ago(date: string | Date) {
   });
 }
 
-// One hue per kind of thing, so the eye can find people, books and loans
-// across the page: the stat's icon tile and its chart share it
+// The stat's icon tile and its chart: the accent for the page's headline
+// numbers, gray for the rest. Nothing else gets color (see CLAUDE.md).
 const tones = {
-  sky: {
-    tile: "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
-    bar: "bg-sky-600 group-hover:bg-sky-800 dark:bg-sky-400 dark:group-hover:bg-sky-200",
-  },
-  amber: {
-    tile: "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
-    bar: "bg-amber-500 group-hover:bg-amber-700 dark:bg-amber-400 dark:group-hover:bg-amber-200",
-  },
   forest: {
     tile: "bg-forest-600/10 text-forest-700 dark:bg-forest-400/15 dark:text-forest-400",
     bar: "bg-forest-600 group-hover:bg-forest-700 dark:bg-forest-400 dark:group-hover:bg-forest-500",
-  },
-  violet: {
-    tile: "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300",
-    bar: "bg-violet-600 group-hover:bg-violet-800 dark:bg-violet-400 dark:group-hover:bg-violet-200",
   },
   stone: {
     tile: "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300",
@@ -525,7 +513,7 @@ function Plus({
           value={revenue.paying}
           note={split || undefined}
           icon={CheckCircleIcon}
-          tone="violet"
+          tone="stone"
         />
         <Stat
           label="Monthly revenue"
@@ -538,7 +526,7 @@ function Plus({
           label="Gifted"
           value={revenue.gifted}
           icon={HeartIcon}
-          tone="amber"
+          tone="stone"
         />
         <Stat
           label="Canceling"
@@ -578,7 +566,7 @@ function Plus({
                       : "Plus"}
                 </span>
                 <span
-                  className={`block text-xs ${user.pastDue ? warnText : user.endsAt ? "text-amber-700 dark:text-amber-400" : mutedClass}`}
+                  className={`block text-xs ${user.pastDue ? warnText : user.endsAt ? "font-medium text-stone-800 dark:text-stone-200" : mutedClass}`}
                 >
                   {user.pastDue
                     ? "Payment failing"
@@ -630,7 +618,7 @@ function Plus({
               <span
                 className={`flex-shrink-0 tabular-nums ${
                   shelf.books >= shelf.limit
-                    ? "font-medium text-amber-700 dark:text-amber-400"
+                    ? "font-semibold text-stone-900 dark:text-stone-50"
                     : "text-stone-800 dark:text-stone-200"
                 }`}
               >
@@ -662,14 +650,14 @@ function Health({ health }: { health: Data["health"] }) {
           value={health.users}
           note={`+${health.newUsers7} this week`}
           icon={UserIcon}
-          tone="sky"
+          tone="stone"
         />
         <Stat
           label="Books"
           value={health.books}
           note={`+${health.booksAdded7} this week`}
           icon={BookIcon}
-          tone="amber"
+          tone="stone"
         />
         <Stat
           label="On loan"
@@ -683,7 +671,7 @@ function Health({ health }: { health: Data["health"] }) {
           label="Friendships"
           value={health.friendships}
           icon={GroupIcon}
-          tone="violet"
+          tone="stone"
         />
         <Stat
           // People who looked around; bots that only press the button
@@ -701,7 +689,7 @@ function Health({ health }: { health: Data["health"] }) {
           total={health.newUsers30}
           days={health.signupsPerDay}
           noun={["sign-up", "sign-ups"]}
-          tone="sky"
+          tone="stone"
         />
         <DailyBars
           title="Loans started"
@@ -809,13 +797,13 @@ function Groups({ groups }: { groups: Data["groups"] }) {
           value={groups.groups}
           note={`+${groups.newGroups30} this month`}
           icon={GroupsIcon}
-          tone="violet"
+          tone="stone"
         />
         <Stat
           label="People in groups"
           value={groups.people}
           icon={UserIcon}
-          tone="sky"
+          tone="stone"
         />
         <Stat
           label="Joined by a link"
@@ -829,7 +817,7 @@ function Groups({ groups }: { groups: Data["groups"] }) {
           value={groups.averageSize}
           note="people"
           icon={GroupIcon}
-          tone="amber"
+          tone="stone"
         />
       </dl>
     </section>
@@ -1223,7 +1211,7 @@ function Feedback({ feedback }: { feedback: Data["feedback"] }) {
       <h2 id="feedback-heading" className={sectionHeading}>
         Feedback
         {open.length ? (
-          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+          <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 align-middle text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
             {open.length} open
           </span>
         ) : null}
@@ -1715,7 +1703,7 @@ function UserRow({ user, isYou }: { user: AdminUser; isYou: boolean }) {
             </span>
           ) : null}
           {user.plus ? (
-            <span className="ml-2 rounded px-1.5 py-0.5 text-xs font-medium bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+            <span className="ml-2 rounded px-1.5 py-0.5 text-xs font-medium bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
               Plus
             </span>
           ) : null}

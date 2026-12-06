@@ -47,7 +47,9 @@ const monthName = (key: string) => {
   return { short: MONTHS[month - 1], long: `${MONTHS[month - 1]} ${year}` };
 };
 
-const card = "rounded-xl border border-stone-200 dark:border-stone-800 p-5";
+// A hairline over each number and section, not a box round it: the page
+// is mostly numbers, and a grid of boxes is louder than what's in them
+const card = "border-t border-stone-200 pt-4 dark:border-stone-800";
 const muted = "text-sm text-stone-500 dark:text-stone-400";
 const bookLink =
   "text-stone-900 dark:text-stone-100 underline-offset-4 decoration-stone-300 dark:decoration-stone-600 hover:underline";

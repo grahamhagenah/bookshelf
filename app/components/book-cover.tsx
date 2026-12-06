@@ -4,6 +4,12 @@ import { coverSrc } from "~/utils";
 
 import CoverPlaceholder from "./cover-placeholder";
 
+// How narrow and how square a cover may be when it keeps its own shape:
+// most books fall between, a mass-market paperback at the narrow end, a
+// picture book at the square one
+const MOST_NARROW = 0.58;
+const MOST_SQUARE = 0.85;
+
 // A book's cover in a clipped box, over the title-and-author placeholder.
 // The placeholder shows while the picture loads and stays if there is no
 // picture, if it fails to load, or if Open Library answers with its 1x1
@@ -22,6 +28,7 @@ export default function BookCover({
   className = "",
   eager = false,
   compact = false,
+  shape = false,
 }: {
   // The cover's address as stored, turned into the site's own URL at `size`
   cover?: string | null;
@@ -38,6 +45,10 @@ export default function BookCover({
   eager?: boolean;
   // A tiny tile: the placeholder shows one letter, not the title
   compact?: boolean;
+  // Takes the cover's own shape, as books come tall and narrow or nearly
+  // square, kept between those so a row never gets too short or too tall;
+  // only what's past them is trimmed. Before it loads, a usual 2:3.
+  shape?: boolean;
 }) {
   const source = src ?? (cover ? coverSrc(cover, size) : null);
   // Given how wide it shows (sizes), an Open Library cover also offers its
@@ -49,7 +60,13 @@ export default function BookCover({
       : undefined;
   const sources = srcSet ?? sharp;
   const [state, setState] = useState<"loading" | "shown" | "failed">(source ? "loading" : "failed");
-  const check = (img: HTMLImageElement) => setState(img.naturalWidth <= 1 ? "failed" : "shown");
+  const [ratio, setRatio] = useState(2 / 3);
+  const check = (img: HTMLImageElement) => {
+    const failed = img.naturalWidth <= 1;
+    setState(failed ? "failed" : "shown");
+    if (shape && !failed && img.naturalHeight > 0)
+      setRatio(Math.min(MOST_SQUARE, Math.max(MOST_NARROW, img.naturalWidth / img.naturalHeight)));
+  };
 
   // Small corners: scans often carry a thin border, and tight corners keep
   // it reading as part of the cover rather than a clipped edge
@@ -59,6 +76,7 @@ export default function BookCover({
     // one with an empty alt shows nothing over the placeholder
     <span
       className={`relative block overflow-hidden rounded-xs ring-1 ring-stone-900/5 dark:ring-white/10 ${className}`}
+      style={shape ? { aspectRatio: ratio } : undefined}
       {...(alt ? { role: "img", "aria-label": alt } : {})}
     >
       {state !== "shown" ? <CoverPlaceholder title={title} author={author} compact={compact} className="absolute inset-0" /> : null}

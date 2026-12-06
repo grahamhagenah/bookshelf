@@ -73,7 +73,7 @@ export function DashboardTabs({
                 <span
                   className={
                     value === "messages"
-                      ? "rounded-full bg-amber-100 px-1.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                      ? "rounded-full bg-forest-600 px-1.5 text-xs font-medium text-white dark:bg-forest-400 dark:text-stone-950"
                       : "font-normal text-stone-400 dark:text-stone-500"
                   }
                 >
