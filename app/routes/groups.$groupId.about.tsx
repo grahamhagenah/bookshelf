@@ -183,7 +183,7 @@ function NameSetting({ name, path }: { name: string; path: string }) {
           </button>
         ) : null}
       </div>
-      {fetcher.data?.error ? <p className="mt-1 text-sm text-rose-700 dark:text-rose-400">{fetcher.data.error}</p> : null}
+      {fetcher.data?.error ? <p className="mt-1 text-sm text-danger-700 dark:text-danger-400">{fetcher.data.error}</p> : null}
     </fetcher.Form>
   );
 }
@@ -340,7 +340,7 @@ function PersonCard({
               <button
                 type="submit"
                 disabled={busy}
-                className="whitespace-nowrap rounded-md px-2 py-1 text-sm text-stone-500 dark:text-stone-400 hover:bg-stone-100 hover:text-rose-700 dark:hover:bg-stone-800 dark:hover:text-rose-400 transition-colors"
+                className="whitespace-nowrap rounded-md px-2 py-1 text-sm text-stone-500 dark:text-stone-400 hover:bg-stone-100 hover:text-danger-700 dark:hover:bg-stone-800 dark:hover:text-danger-400 transition-colors"
               >
                 {action.label}
               </button>
@@ -513,7 +513,7 @@ function LeaveOrDelete({ name, path, runIt }: { name: string; path: string; runI
             type="submit"
             name="intent"
             value={choice.intent}
-            className={`${quietButton("md")} hover:text-rose-700 dark:hover:text-rose-400`}
+            className={`${quietButton("md")} hover:text-danger-700 dark:hover:text-danger-400`}
           >
             {choice.label}
           </button>

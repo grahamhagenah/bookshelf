@@ -12,6 +12,23 @@
   --color-forest-600: #1f6b4e;
   --color-forest-700: #195a41;
 
+  /* Status only, never decoration, and always with words or an icon:
+     danger for what's late or can't be undone, warn for what's due soon */
+  --color-danger-50: #fbefed;
+  --color-danger-200: #efc4bd;
+  --color-danger-400: #e07a6c;
+  --color-danger-600: #b23f30;
+  --color-danger-700: #963427;
+  --color-danger-900: #5a2018;
+  --color-danger-950: #34130e;
+  --color-warn-50: #fbf4e3;
+  --color-warn-200: #f0d9a6;
+  --color-warn-400: #dcaa4c;
+  --color-warn-600: #a86c14;
+  --color-warn-700: #8a5810;
+  --color-warn-900: #533509;
+  --color-warn-950: #2f1f07;
+
   /* The one shadow for floating things: menus, cards */
   --shadow-soft: 0 4px 12px -2px rgb(28 25 23 / 0.06);
   --font-sans: 'Source Sans 3', system-ui, sans-serif;

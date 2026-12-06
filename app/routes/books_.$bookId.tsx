@@ -1404,7 +1404,7 @@ function LendToFriend({
         </select>
       </label>
       {actionData?.lendError ? (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
           {actionData.lendError}
         </p>
       ) : null}
@@ -1657,10 +1657,13 @@ function LoanCard({ data }: { data: BookData }) {
   const extended = extend.data?.loanExtended === true;
   const name = borrower.firstname;
   const label = "text-sm text-stone-500 dark:text-stone-400";
-  const chip = `flex-shrink-0 rounded-full bg-stone-100 dark:bg-stone-800 px-2.5 py-0.5 text-xs ${
+  const dueSoon = !overdue && daysLeft !== null && daysLeft <= 2;
+  const chip = `flex-shrink-0 rounded-full px-2.5 py-0.5 text-xs ${
     overdue
-      ? "font-semibold text-stone-900 dark:text-stone-100"
-      : "text-stone-500 dark:text-stone-400"
+      ? "bg-danger-50 font-semibold text-danger-700 dark:bg-danger-950 dark:text-danger-400"
+      : dueSoon
+        ? "bg-warn-50 font-medium text-warn-700 dark:bg-warn-950 dark:text-warn-400"
+        : "bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400"
   }`;
   const button =
     "rounded-md border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors";
@@ -1810,9 +1813,16 @@ function CurrentLoan({ data }: { data: BookData }) {
   if (!due) return <>has it now</>;
   const late = new Date(due) < new Date();
   if (data.isOwner || data.isBorrower) {
-    return late ? (
-      <span className="font-semibold text-stone-900 dark:text-stone-100">
-        overdue since {monthDay(due)}
+    if (late) {
+      return (
+        <span className="font-semibold text-danger-700 dark:text-danger-400">
+          overdue since {monthDay(due)}
+        </span>
+      );
+    }
+    return daysUntil(due) <= 2 ? (
+      <span className="font-medium text-warn-700 dark:text-warn-400">
+        due {monthDay(due)}
       </span>
     ) : (
       <>due {monthDay(due)}</>
@@ -2601,7 +2611,7 @@ export default function BookDetailsPage() {
                   {actionData?.coverError ? (
                     <p
                       role="alert"
-                      className="mt-1.5 text-sm text-red-700 dark:text-red-400"
+                      className="mt-1.5 text-sm text-danger-700 dark:text-danger-400"
                     >
                       {actionData.coverError}
                     </p>
@@ -2714,7 +2724,7 @@ export default function BookDetailsPage() {
                     <input type="hidden" name="intent" value="delete" />
                     <button
                       type="submit"
-                      className={`${quietButton("lg")} hover:bg-stone-900 hover:text-white hover:border-stone-900 dark:hover:bg-stone-100 dark:hover:text-stone-900`}
+                      className={`${quietButton("lg")} text-danger-700 hover:bg-danger-600 hover:text-white hover:border-danger-600 dark:text-danger-400 dark:hover:bg-danger-600 dark:hover:text-white`}
                     >
                       Delete
                     </button>

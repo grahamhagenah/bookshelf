@@ -138,7 +138,7 @@ export default function ActivityIcon({
       aria-hidden="true"
       className={`${box} flex-shrink-0 rounded-full flex items-center justify-center ${
         urgent
-          ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+          ? "bg-danger-600 text-white dark:bg-danger-400 dark:text-stone-950"
           : badge
             ? "bg-white text-stone-600 dark:bg-stone-950 dark:text-stone-300"
             : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"

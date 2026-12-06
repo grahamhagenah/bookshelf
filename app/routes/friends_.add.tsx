@@ -285,7 +285,7 @@ function FindByEmail({ inviteUrl }: { inviteUrl: string }) {
         </button>
       </fetcher.Form>
       {result?.errors?.email ? (
-        <p id="email-error" className="mt-2 text-sm text-rose-700 dark:text-rose-400">
+        <p id="email-error" className="mt-2 text-sm text-danger-700 dark:text-danger-400">
           {result.errors.email}
         </p>
       ) : null}

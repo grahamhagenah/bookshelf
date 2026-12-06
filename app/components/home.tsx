@@ -43,21 +43,25 @@ export interface Waiting {
   place: number;
 }
 
-// How far ahead a due date counts as coming up
+// How far ahead a due date counts as coming up, and as due soon
 const COMING_UP_DAYS = 7;
+const DUE_SOON_DAYS = 2;
 
 // How a loan's due date reads in the lists: in words (see dueText), a
-// little heavier once it's within the week, and bold once it's late
+// little heavier once it's within the week, amber in the last couple of
+// days and red once it's late
 function dueLabel(dueDate: string | Date) {
   const days = daysUntil(dueDate);
   return {
     text: dueText(dueDate),
     className:
       days < 0
-        ? "font-semibold text-stone-900 dark:text-stone-100"
-        : days <= COMING_UP_DAYS
-          ? "font-medium text-stone-700 dark:text-stone-200"
-          : "",
+        ? "font-semibold text-danger-700 dark:text-danger-400"
+        : days <= DUE_SOON_DAYS
+          ? "font-medium text-warn-700 dark:text-warn-400"
+          : days <= COMING_UP_DAYS
+            ? "font-medium text-stone-700 dark:text-stone-200"
+            : "",
   };
 }
 

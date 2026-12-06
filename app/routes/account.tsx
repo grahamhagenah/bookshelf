@@ -889,7 +889,7 @@ function Field({
       <div className="mt-1">{children}</div>
       {error ? (
         <p
-          className="mt-1 text-sm text-rose-700 dark:text-rose-400"
+          className="mt-1 text-sm text-danger-700 dark:text-danger-400"
           id={`${id}-error`}
         >
           {error}
@@ -1512,8 +1512,8 @@ function DeleteAccount({ plus, shared }: { plus: boolean; shared: boolean }) {
           // Same width either way, so nothing moves
           className={`w-48 rounded-md px-4 py-2 text-sm font-medium ring-1 ring-inset transition-colors disabled:opacity-60 ${
             armed || deleting
-              ? "bg-red-600 text-white ring-red-600 hover:bg-red-700"
-              : "text-red-700 ring-red-200 hover:bg-red-50 dark:text-red-400 dark:ring-red-900 dark:hover:bg-red-950/40"
+              ? "bg-danger-600 text-white ring-danger-600 hover:bg-danger-700"
+              : "text-danger-700 ring-danger-200 hover:bg-danger-50 dark:text-danger-400 dark:ring-danger-900 dark:hover:bg-danger-950/40"
           }`}
         >
           {deleting
@@ -1799,7 +1799,7 @@ function PublicPage({
           </button>
           <span role="status" className="text-sm">
             {error ? (
-              <span className="text-red-700 dark:text-red-400">{error}</span>
+              <span className="text-danger-700 dark:text-danger-400">{error}</span>
             ) : saved ? (
               <span className="text-forest-700 dark:text-forest-400">
                 Saved
