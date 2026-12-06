@@ -945,9 +945,10 @@ function IconPicker({
     <>
       {/* On phones the six colors sit in the icon grid's six columns, so the
           two line up, and the word goes unsaid (the group is still labeled).
-          From there, one row with the word in front. */}
+          From there, one row with the word in front. The smallest phones
+          (under 360px) get smaller circles closer together, so six fit. */}
       <div
-        className="grid w-fit grid-cols-[repeat(6,2.75rem)] justify-items-center gap-3 pt-1 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5"
+        className="grid w-fit grid-cols-[repeat(6,2.5rem)] justify-items-center gap-2 pt-1 min-[360px]:grid-cols-[repeat(6,2.75rem)] min-[360px]:gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5"
         role="group"
         aria-label="Color"
       >
@@ -973,7 +974,7 @@ function IconPicker({
           </button>
         ))}
       </div>
-      <div className="!mt-6 grid w-fit grid-cols-[repeat(6,2.75rem)] gap-3 sm:grid-cols-[repeat(9,2.75rem)]">
+      <div className="!mt-6 grid w-fit grid-cols-[repeat(6,2.5rem)] gap-2 min-[360px]:grid-cols-[repeat(6,2.75rem)] min-[360px]:gap-3 sm:grid-cols-[repeat(9,2.75rem)]">
         {/* Your initials first, then the icons: six across on phones, nine
             from there, the same gap between them both ways */}
         <button
@@ -989,7 +990,7 @@ function IconPicker({
             firstname={firstname}
             surname={surname}
             color={color}
-            box="h-11 w-11 text-sm"
+            box="h-10 w-10 text-sm min-[360px]:h-11 min-[360px]:w-11"
             framed
             className={ring(!picture.icon)}
           />
@@ -1004,7 +1005,7 @@ function IconPicker({
               value={value(icon, color)}
               aria-label={`Use the ${icon} icon`}
               aria-pressed={chosen}
-              className={`flex h-11 w-11 items-center justify-center rounded-full ${iconTone(color)} ${ring(chosen)}`}
+              className={`flex h-10 w-10 items-center justify-center rounded-full min-[360px]:h-11 min-[360px]:w-11 [&>svg]:h-[31px] [&>svg]:w-[31px] min-[360px]:[&>svg]:h-[34px] min-[360px]:[&>svg]:w-[34px] ${iconTone(color)} ${ring(chosen)}`}
             >
               <AvatarGlyph icon={icon} size={34} />
             </button>
