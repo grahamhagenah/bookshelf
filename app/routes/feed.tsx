@@ -5,9 +5,11 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import EmptyList from "~/components/empty-list";
 import { RailLoved, RailPeople, RailWanted } from "~/components/feed-rail";
 import { FeedPost, NotePrompt } from "~/components/friend-activity";
+import FriendsTabs from "~/components/friends-tabs";
 import { FeedIcon } from "~/components/icons";
 import SideRail from "~/components/side-rail";
 import { sendBookRequestEmail } from "~/email.server";
+import { getFriendsTabCounts } from "~/friends-tabs.server";
 import { isNotLending } from "~/lending";
 import { getFriendActivity, getNotePrompts } from "~/models/activity.server";
 import { getBookById } from "~/models/book.server";
@@ -38,10 +40,10 @@ import { requireUserId } from "~/session.server";
 // feed of posts you can act on
 
 export const meta: MetaFunction = () =>
-  seo({ title: "Feed", noindex: true });
+  seo({ title: "Activity", noindex: true });
 
 export const handle = {
-  breadcrumb: () => <span>Feed</span>,
+  breadcrumb: () => <Link to="/friends">Friends</Link>,
 };
 
 // Posts at a time: "Show older" adds another page's worth below. How many
@@ -57,7 +59,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     MOST,
     Math.max(PAGE, Number.isFinite(asked) ? Math.floor(asked) : PAGE),
   );
-  const [user, activity, prompts, groups, wanted, loved, people] = await Promise.all([
+  const [user, activity, prompts, groups, wanted, loved, people, counts] = await Promise.all([
     getUserById(userId),
     // One more than shown, to know whether there's anything older
     getFriendActivity(userId, {
@@ -72,6 +74,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     getWantedAtFriends(userId),
     getLovedByFriends(userId),
     getFriendsOfFriends(userId),
+    // For the Friends tabs above it: the feed is their Activity tab
+    getFriendsTabCounts(userId),
   ]);
   const friends =
     user?.following.map(({ id, firstname, surname, profileEmoji }) => ({
@@ -92,6 +96,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     wanted,
     loved,
     people,
+    counts,
   });
 };
 
@@ -242,6 +247,7 @@ export default function Feed() {
     wanted,
     loved,
     people,
+    counts,
   } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const loadingOlder =
@@ -250,11 +256,16 @@ export default function Feed() {
   return (
     // The feed reads best in a narrow column; it lines up under the logo
     // like every other page, with the rail in the room that leaves
-    <main className="mx-auto w-full max-w-[var(--page-max,64rem)] px-4 py-6 md:px-8 md:py-8 lg:grid lg:grid-cols-[minmax(0,37rem)_20rem] lg:justify-between lg:gap-12">
+    // Spaced as every other page is, so the Friends tabs above don't jump
+    // when you switch between them
+    <main className="mx-auto w-full max-w-[var(--page-max,64rem)] px-4 py-8 md:px-8 md:py-10 lg:grid lg:grid-cols-[minmax(0,37rem)_20rem] lg:justify-between lg:gap-x-12">
+      <div className="lg:col-span-2">
+        <FriendsTabs counts={counts} />
+      </div>
       {/* The same width with the rail or without it, so posts and their
           covers don't balloon on screens just short of room for the rail */}
       <div className="mx-auto min-w-0 max-w-[37rem] lg:mx-0 lg:max-w-none">
-        <h1 className="sr-only">Feed</h1>
+        <h1 className="sr-only">Activity</h1>
         {prompts.length > 0 ? (
           <div className="mb-6">
             <NotePrompt books={prompts} userId={userId} />

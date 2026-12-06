@@ -1,6 +1,6 @@
 import { Link, NavLink, useLocation, useMatches } from "react-router";
 
-import { BookIcon, BorrowIcon, FeedIcon, GroupIcon } from "./icons";
+import { BookIcon, BorrowIcon, GroupIcon } from "./icons";
 import PositionedMenu from "./menu";
 import { sectionOf } from "./nav-sections";
 import Notifications from "./notifications";
@@ -85,10 +85,6 @@ export default function Header() {
               <NavLink title="Borrow" to="/friends/books" className={() => navClass({ isActive: here === "borrow" })}>
                 <BorrowIcon size={18} />
                 <span className={label}>Borrow</span>
-              </NavLink>
-              <NavLink title="Feed" to="/feed" className={() => navClass({ isActive: here === "feed" })}>
-                <FeedIcon size={18} strokeWidth={1.5} />
-                <span className={label}>Feed</span>
               </NavLink>
               {/* Friends and your groups, and a friend's own page; their
                   books are Borrow */}

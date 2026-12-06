@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import Tabs from "./tabs";
 
 // The Friends page's views, side by side as My shelf's tabs are: the
-// people and the groups you're in. Every book they have between them is
-// Borrow, in the header.
+// people, the groups you're in, and what they've all been up to (the
+// feed, still at /feed). Every book they have between them is Borrow.
 // Across from them, where My shelf has its share button, the way to add
 // more.
 export default function FriendsTabs({
@@ -28,6 +28,7 @@ export default function FriendsTabs({
           label: "Groups",
           count: counts.groups,
         },
+        { to: "/feed", label: "Activity" },
       ]}
     >
       {/* Just the + on phones, so the tabs keep their room */}
