@@ -331,8 +331,34 @@ function oneRowPerBook<T extends SearchDoc>(docs: T[]): T[] {
   return [...best.values()];
 }
 
+// A book about a book names both in its title: "Kazuo Ishiguro's the
+// Remains of the Day" by Adam Parkes, "The Remains of the Day, Kazuo
+// Ishiguro" by Sarah Peters, "...de Kazuo Ishiguro". A result whose title
+// holds a real book's title (one with five or more editions here) and its
+// author's surname, but is by someone else, is about that book.
+function aboutAnotherBook(docs: SearchDoc[]) {
+  const real = docs.filter((doc) => (doc.edition_count ?? 0) >= 5 && authorKey(doc));
+  const plain = (text: string) =>
+    ` ${text.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  return (doc: SearchDoc) => {
+    const title = plain(doc.title ?? "");
+    return real.some((book) => {
+      if (book === doc || authorKey(book) === authorKey(doc)) return false;
+      const surname = authorKey(book).split(" ").pop() ?? "";
+      const bookTitle = titleKey(book.title ?? "");
+      return (
+        surname.length > 2 &&
+        bookTitle.length > 2 &&
+        title.includes(` ${bookTitle} `) &&
+        title.includes(` ${surname} `)
+      );
+    });
+  };
+}
+
 export function tidySearchResults<T extends SearchDoc>(docs: T[]): T[] {
-  const kept = docs.filter((doc) => !isKnockoff(doc));
+  const about = aboutAnotherBook(docs);
+  const kept = docs.filter((doc) => !isKnockoff(doc) && !about(doc));
   const strongest = new Map<string, number>();
   for (const doc of kept) {
     const key = titleKey(doc.title ?? "");
