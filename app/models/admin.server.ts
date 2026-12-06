@@ -168,6 +168,66 @@ export async function getGroupStats() {
   return summarizeGroups(groups, daysAgo(30));
 }
 
+// Every group with a real member, newest first: what it's called, who's in
+// it and whether it's planning anything. Not its chat link, which is for
+// members only.
+export async function getAdminGroups() {
+  const groups = await prisma.group.findMany({
+    where: { members: { some: { user: real } } },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      createdAt: true,
+      updatedAt: true,
+      planning: true,
+      pickTitle: true,
+      pickAuthor: true,
+      meetsAt: true,
+      members: {
+        where: { user: real },
+        orderBy: { joinedAt: "asc" },
+        select: {
+          joinedAt: true,
+          user: { select: { id: true, firstname: true, surname: true, createdAt: true } },
+        },
+      },
+    },
+  });
+  // Each person's first group: the one that could have brought them
+  const firstJoin = new Map<string, number>();
+  for (const member of groups.flatMap((group) => group.members)) {
+    const at = member.joinedAt.getTime();
+    firstJoin.set(member.user.id, Math.min(at, firstJoin.get(member.user.id) ?? at));
+  }
+  return groups.map((group) => ({
+    id: group.id,
+    name: group.name,
+    description: group.description,
+    createdAt: group.createdAt,
+    // The last time anything happened: a change to it, or someone joining
+    lastActive: new Date(
+      Math.max(group.updatedAt.getTime(), ...group.members.map((member) => member.joinedAt.getTime())),
+    ),
+    planning: group.planning,
+    pick: group.pickTitle ? { title: group.pickTitle, author: group.pickAuthor } : null,
+    meetsAt: group.meetsAt,
+    members: group.members.map((member, index) => ({
+      id: member.user.id,
+      name: `${member.user.firstname} ${member.user.surname}`.trim(),
+      joinedAt: member.joinedAt,
+      // The first member made it; anyone who signed up within the hour
+      // before joining their first group came to Stacks for it
+      started: index === 0,
+      newToStacks:
+        index > 0 &&
+        member.joinedAt.getTime() === firstJoin.get(member.user.id) &&
+        member.joinedAt.getTime() - member.user.createdAt.getTime() < 60 * 60 * 1000,
+    })),
+  }));
+}
+
 interface GroupForStats {
   createdAt: Date;
   // Oldest first

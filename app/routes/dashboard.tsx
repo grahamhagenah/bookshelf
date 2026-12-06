@@ -21,6 +21,7 @@ import {
   getAdminUsers,
   getDataQuality,
   getFunnel,
+  getAdminGroups,
   getGroupStats,
   getHealth,
   getLending,
@@ -87,7 +88,7 @@ async function requireAdmin(request: Request) {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireAdmin(request);
-  const [health, revenue, nearLimit, funnel, feedback, lending, users, quality, emailChoices, groups, server] =
+  const [health, revenue, nearLimit, funnel, feedback, lending, users, quality, emailChoices, groups, groupList, server] =
     await Promise.all([
       getHealth(),
       getRevenue(),
@@ -99,6 +100,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       getDataQuality(),
       getAdminEmailChoices(userId),
       getGroupStats(),
+      getAdminGroups(),
       getServerStats(),
     ]);
   return data({
@@ -113,6 +115,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     users,
     quality,
     groups,
+    groupList,
     server,
   });
 };
@@ -728,6 +731,77 @@ function Groups({ groups }: { groups: Data["groups"] }) {
         />
         <Stat label="Average size" value={groups.averageSize} note="people" icon={GroupIcon} tone="amber" />
       </dl>
+    </section>
+  );
+}
+
+// A day, the same wherever the page is read, so the server's page and the
+// browser's agree
+const day = (date: string | Date) =>
+  new Date(date).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+// Every group: what it's called, what it's for, who's in it and how they
+// got there, and whether it's reading or meeting
+function GroupList({ groups }: { groups: Data["groupList"] }) {
+  return (
+    <section aria-labelledby="group-list">
+      <h2 id="group-list" className={sectionHeading}>
+        Every group <span className={`font-normal ${mutedClass}`}>{groups.length}</span>
+      </h2>
+      {groups.length ? (
+        <ul className="mt-2 divide-y divide-stone-100 dark:divide-stone-800">
+          {groups.map((group) => (
+            <li key={group.id} className="py-4 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h3 className="font-semibold text-stone-900 dark:text-stone-100">
+                  {group.name}{" "}
+                  <span className={`font-normal ${mutedClass}`}>
+                    · {group.members.length} {group.members.length === 1 ? "person" : "people"}
+                  </span>
+                </h3>
+                <span className={mutedClass}>
+                  Started {day(group.createdAt)} · active {ago(group.lastActive)}
+                </span>
+              </div>
+              {group.description ? (
+                <p className={`mt-1 line-clamp-2 ${mutedClass}`}>{group.description}</p>
+              ) : null}
+              {group.pick || group.meetsAt || !group.planning ? (
+                <p className="mt-1 text-stone-700 dark:text-stone-300">
+                  {[
+                    group.pick
+                      ? `Reading ${group.pick.title}${group.pick.author ? ` by ${group.pick.author}` : ""}`
+                      : null,
+                    group.meetsAt ? `meets ${day(group.meetsAt)}` : null,
+                    group.planning ? null : "plans in its own chat",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5">
+                {group.members.map((member) => (
+                  <li key={member.id} title={`Joined ${day(member.joinedAt)}`}>
+                    <Link
+                      to={`/dashboard/users/${member.id}`}
+                      className="text-stone-900 underline-offset-2 hover:underline dark:text-stone-100"
+                    >
+                      {member.name}
+                    </Link>
+                    {member.started ? (
+                      <span className={mutedClass}> (started it)</span>
+                    ) : member.newToStacks ? (
+                      <span className={mutedClass}> (new, by its link)</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={`mt-4 text-sm ${mutedClass}`}>No groups yet.</p>
+      )}
     </section>
   );
 }
@@ -1716,6 +1790,7 @@ export default function Dashboard() {
     quality,
     emailChoices,
     groups,
+    groupList,
     server,
   } = useLoaderData<typeof loader>();
   const tab = useDashboardTab();
@@ -1726,7 +1801,7 @@ export default function Dashboard() {
       header={
         <DashboardTabs
           current={tab}
-          counts={{ people: users.length, messages: openFeedback }}
+          counts={{ people: users.length, groups: groupList.length, messages: openFeedback }}
         />
       }
     >
@@ -1734,8 +1809,12 @@ export default function Dashboard() {
         <>
           <Health health={health} />
           <Funnel funnel={funnel} />
-          <Groups groups={groups} />
           <Server server={server} />
+        </>
+      ) : tab === "groups" ? (
+        <>
+          <Groups groups={groups} />
+          <GroupList groups={groupList} />
         </>
       ) : tab === "people" ? (
         <People users={users} userId={userId} />
@@ -1763,6 +1842,7 @@ const TABS = [
   ["overview", "Overview"],
   ["people", "People"],
   ["books", "Books"],
+  ["groups", "Groups"],
   ["plus", "Plus"],
   ["messages", "Messages"],
 ] as const;
@@ -1773,7 +1853,8 @@ type Tab = (typeof TABS)[number][0];
 const TAB_OF_SECTION: Record<string, Tab> = {
   health: "overview",
   funnel: "overview",
-  groups: "overview",
+  groups: "groups",
+  "group-list": "groups",
   people: "people",
   lending: "books",
   "data-quality": "books",
@@ -1799,10 +1880,16 @@ function DashboardTabs({
   counts,
 }: {
   current: Tab;
-  counts: { people: number; messages: number };
+  counts: { people: number; groups: number; messages: number };
 }) {
   const count = (value: Tab) =>
-    value === "people" ? counts.people : value === "messages" && counts.messages ? counts.messages : null;
+    value === "people"
+      ? counts.people
+      : value === "groups"
+        ? counts.groups
+        : value === "messages" && counts.messages
+          ? counts.messages
+          : null;
   return (
     <nav
       aria-label="Dashboard"
