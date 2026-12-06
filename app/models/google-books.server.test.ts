@@ -124,3 +124,31 @@ test("Google is still asked when Open Library doesn't answer", async () => {
   expect(filled.detailsFetchedAt).toBeNull();
   expect(googleBooksStatus()).toMatchObject({ configured: true, last: { status: 200 } });
 });
+
+test("a broad category sends it to the book's own record for the full ones", async () => {
+  vi.stubEnv("GOOGLE_BOOKS_API_KEY", "test-key");
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (input: string | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.startsWith("https://www.googleapis.com/books/v1/volumes/vol123"))
+      return reply({ volumeInfo: { categories: ["Juvenile Fiction / Animals / Horses", "Juvenile Fiction / General"] } });
+    if (url.includes("isbn%3A")) return reply({ totalItems: 0 });
+    if (url.includes("googleapis"))
+      return reply({ items: [{ id: "vol123", volumeInfo: { title: "Das tollste Pony der Welt", authors: ["Doris Arend"], description: "Ein Pony.", categories: ["Juvenile Fiction"] } }] });
+    return reply(url.includes("search.json") ? { docs: [] } : {});
+  });
+  const owner = await makeUser("Anja");
+  const book = await makeBook(owner.id, "Das tollste Pony der Welt");
+  await prisma.book.update({
+    where: { id: book.id },
+    data: { author: "Doris Arend", body: "", subjects: null, isbn: `97834733${String(Math.random()).slice(2, 7)}` },
+  });
+
+  await fillInBook(book.id);
+
+  const filled = await prisma.book.findUniqueOrThrow({ where: { id: book.id } });
+  expect(filled).toMatchObject({ body: "Ein Pony.", subjects: "Animals, Horses" });
+  // Not known by its ISBN, so found by its title
+  expect(calls.filter((url) => url.includes("googleapis")).length).toBe(3);
+});

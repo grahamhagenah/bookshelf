@@ -69,35 +69,58 @@ function sameBook(
   return simple(authors).includes(surname);
 }
 
+interface Volume { id?: string; volumeInfo?: Record<string, unknown> }
+
+async function googleJson(url: string, timeoutMs: number) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  lastAnswer = { at: new Date(), status: response.status };
+  return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
+}
+
 export async function googleBooksDetails(
   book: { title: string; author: string; isbn?: string | null },
   timeoutMs = TIMEOUT_MS,
 ): Promise<GoogleDetails | null> {
   const key = process.env.GOOGLE_BOOKS_API_KEY;
   if (!key) return null;
-  const query = book.isbn
-    ? `isbn:${book.isbn}`
-    : `intitle:${book.title}${book.author ? ` inauthor:${book.author}` : ""}`;
-  const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3&printType=books&key=${encodeURIComponent(key)}`;
+  const search = (query: string) =>
+    googleJson(
+      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3&printType=books&key=${encodeURIComponent(key)}`,
+      timeoutMs,
+    );
+  const byTitle = `intitle:${book.title}${book.author ? ` inauthor:${book.author}` : ""}`;
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-    lastAnswer = { at: new Date(), status: response.status };
-    if (!response.ok) return null;
-    const data = (await response.json()) as {
-      items?: { volumeInfo?: Record<string, unknown> }[];
-    };
-    const infos = (data.items ?? [])
-      .map((item) => item.volumeInfo)
-      .filter((info): info is Record<string, unknown> => Boolean(info))
+    // By ISBN first; Google doesn't know every edition's, so then by title
+    let volumes: Volume[] = [];
+    if (book.isbn) volumes = ((await search(`isbn:${book.isbn}`))?.items as Volume[] | undefined) ?? [];
+    const byIsbn = volumes.length > 0;
+    if (!byIsbn) volumes = ((await search(byTitle))?.items as Volume[] | undefined) ?? [];
+    const found = volumes
+      .filter((volume): volume is Volume & { volumeInfo: Record<string, unknown> } => Boolean(volume.volumeInfo))
       // An ISBN names the book; a title search has to be checked
-      .filter((info) => book.isbn || sameBook(info, book));
-    if (!infos.length) return null;
+      .filter((volume) => byIsbn || sameBook(volume.volumeInfo, book));
+    if (!found.length) return null;
+
     // The first result with a description, and the first with categories,
     // which aren't always the same edition
-    const withText = infos.find((info) => typeof info.description === "string");
-    const description = withText ? plainDescription(withText.description as string) : "";
-    const subjects =
-      infos.map((info) => categorySubjects(info.categories)).find(Boolean) ?? null;
+    const withText = found.find((volume) => typeof volume.volumeInfo.description === "string");
+    let description = withText ? plainDescription(withText.volumeInfo.description as string) : "";
+    let subjects =
+      found.map((volume) => categorySubjects(volume.volumeInfo.categories)).find(Boolean) ?? null;
+
+    // Search results carry only a book's broad category ("Fiction"), which
+    // says nothing; its own record has the full ones ("Fiction / Family
+    // Life / Siblings"), and sometimes a description the search left out
+    const first = found[0];
+    if ((!subjects || !description) && first.id) {
+      const full = await googleJson(
+        `https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(first.id)}?key=${encodeURIComponent(key)}`,
+        timeoutMs,
+      );
+      const info = (full?.volumeInfo ?? {}) as Record<string, unknown>;
+      subjects ??= categorySubjects(info.categories);
+      if (!description && typeof info.description === "string") description = plainDescription(info.description);
+    }
     return { description: description || null, subjects };
   } catch {
     lastAnswer = { at: new Date(), status: "unreachable" };
