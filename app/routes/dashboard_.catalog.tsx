@@ -212,7 +212,9 @@ export default function Catalog() {
                     {book.coverId && !book.coverKept ? (
                       <Flag>Cover not kept</Flag>
                     ) : null}
-                    {book.edited ? <Flag>Fixed</Flag> : null}
+                    {book.edited ? (
+                      <Flag>{book.upstream ? "Fixed upstream" : "Fixed"}</Flag>
+                    ) : null}
                     {book.hidden ? <Flag>Hidden</Flag> : null}
                   </div>
                 </div>

@@ -143,6 +143,7 @@ export async function listCatalog({
         editions: row.editions,
         subjects: Boolean(row.subjects),
         edited: Boolean(row.editedAt),
+        upstream: Boolean(row.upstreamAt),
         hidden: row.hidden,
         issues: row.reviewedAt
           ? []
@@ -525,7 +526,18 @@ export async function openLibraryCoverFor(key: string) {
 
 // Lets Open Library's searches update the book again
 export async function undoCatalogFix(key: string) {
-  await prisma.catalogBook.update({ where: { key }, data: { editedAt: null } });
+  await prisma.catalogBook.update({
+    where: { key },
+    data: { editedAt: null, upstreamAt: null },
+  });
+}
+
+// Remembers that the fix was made on Open Library too, or forgets it
+export async function markUpstream(key: string, sent: boolean) {
+  await prisma.catalogBook.update({
+    where: { key },
+    data: { upstreamAt: sent ? new Date() : null },
+  });
 }
 
 export async function hideCatalogBook(key: string, hidden: boolean) {

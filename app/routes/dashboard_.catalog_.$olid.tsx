@@ -34,6 +34,7 @@ import {
   getCatalogBook,
   applyFixToCopies,
   hideCatalogBook,
+  markUpstream,
   nextInQueue,
   reviewCatalogBook,
   readCoverField,
@@ -49,10 +50,17 @@ import {
   shareWorkCover,
   workCover,
 } from "~/models/shared-cover.server";
+import { openLibraryVersion } from "~/models/upstream.server";
 import { isUserAdmin } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
+import {
+  openLibraryEditUrl,
+  openLibraryUrl,
+  upstreamDiff,
+  type UpstreamChange,
+} from "~/upstream";
 
 // One book in the catalog: what Stacks knows about it, the copies on
 // shelves, and fixing it by hand
@@ -90,6 +98,19 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   })
     .then((list) => list.map((cover) => cover.id))
     .catch(() => null);
+  // A hand fix set against Open Library's own version, to make there too
+  const upstream = found.book.editedAt
+    ? openLibraryVersion(found.book.key)
+        .then((theirs) =>
+          theirs
+            ? {
+                changes: upstreamDiff(found.book, theirs),
+                hasCover: theirs.coverId !== null,
+              }
+            : null,
+        )
+        .catch(() => null)
+    : null;
   const [linkedCover, next] = await Promise.all([
     workCover(found.book.key),
     nextInQueue(found.book.key),
@@ -98,6 +119,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   return {
     ...found,
     covers,
+    upstream,
     tabCounts,
     linkedCover,
     issues: book.reviewedAt
@@ -224,6 +246,16 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       error: false,
     });
   }
+  if (intent === "upstream" || intent === "notUpstream") {
+    await markUpstream(key, intent === "upstream");
+    return data({
+      message:
+        intent === "upstream"
+          ? "Marked as fixed on Open Library too. Thank you."
+          : "No longer marked as fixed on Open Library.",
+      error: false,
+    });
+  }
   if (intent === "refill") {
     const count = await refillCopies(key);
     return data({
@@ -273,6 +305,7 @@ export default function CatalogBook() {
     wants,
     copies,
     covers,
+    upstream,
     tabCounts,
     linkedCover,
     issues,
@@ -302,8 +335,7 @@ export default function CatalogBook() {
         <aside className="flex-shrink-0 space-y-4 md:w-[200px] md:self-start lg:w-[240px]">
           <BookCover
             cover={
-              linkedCover ??
-              (book.coverId ? coverUrl(book.coverId, "L") : null)
+              linkedCover ?? (book.coverId ? coverUrl(book.coverId, "L") : null)
             }
             size="L"
             title={book.title}
@@ -354,7 +386,9 @@ export default function CatalogBook() {
 
         <section className="min-w-0 flex-1">
           {done && !result ? <Status>{done}</Status> : null}
-          {result ? <Status error={result.error}>{result.message}</Status> : null}
+          {result ? (
+            <Status error={result.error}>{result.message}</Status>
+          ) : null}
 
           <NeedsALook
             issues={issues}
@@ -378,6 +412,16 @@ export default function CatalogBook() {
             copies={copies.length}
             next={next}
           />
+
+          {upstream ? (
+            <Upstream
+              bookKey={book.key}
+              upstream={upstream}
+              upstreamAt={book.upstreamAt}
+              linkedCover={linkedCover}
+              busy={busy}
+            />
+          ) : null}
 
           {/* Kept outside the edit form: forms can't nest */}
           <div className="mt-10 space-y-5 border-t border-stone-100 pt-6 dark:border-stone-800">
@@ -632,9 +676,9 @@ function FixForm({
           className={textField}
         />
         <p className={hint}>
-          An Open Library cover ID, or an image link from Open Library,
-          Amazon, Goodreads, Google Books, Bookshop.org, Wikipedia or the
-          Internet Archive, under 5 MB.
+          An Open Library cover ID, or an image link from Open Library, Amazon,
+          Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet
+          Archive, under 5 MB.
         </p>
         <p className="mt-4 text-sm text-stone-700 dark:text-stone-300">
           Or pick one of Open Library&rsquo;s: the clearest front cover of an
@@ -696,8 +740,8 @@ function FixForm({
           defaultChecked
           className="accent-forest-600"
         />
-        Also update the {copies} {copies === 1 ? "copy" : "copies"} on
-        shelves (their owners&rsquo; own covers stay)
+        Also update the {copies} {copies === 1 ? "copy" : "copies"} on shelves
+        (their owners&rsquo; own covers stay)
       </label>
       <div className="flex flex-wrap items-center gap-2 pt-2">
         {next ? (
@@ -791,5 +835,180 @@ function NeedsALook({
         ) : null}
       </div>
     </div>
+  );
+}
+
+// The hand fix, set against Open Library's version, to make there too with
+// one's own Open Library account. Title, author, subjects, first year and
+// covers are the work's there; pages and publisher each edition's.
+function Upstream({
+  bookKey,
+  upstream,
+  upstreamAt,
+  linkedCover,
+  busy,
+}: {
+  bookKey: string;
+  upstream: Promise<{ changes: UpstreamChange[]; hasCover: boolean } | null>;
+  upstreamAt: Date | string | null;
+  linkedCover: string | null;
+  busy: boolean;
+}) {
+  const timeZone = useTimeZone();
+  const link =
+    "font-medium text-stone-800 underline underline-offset-2 hover:text-stone-950 dark:text-stone-200 dark:hover:text-white";
+  return (
+    <section
+      aria-labelledby="upstream-heading"
+      className="mt-10 border-t border-stone-100 pt-6 dark:border-stone-800"
+    >
+      <h3 id="upstream-heading" className={sectionHeading}>
+        Also fix on Open Library
+      </h3>
+      <p className={`mt-1 text-sm ${muted}`}>
+        Where Stacks&rsquo; details come from. Make the change there with your
+        own Open Library account, and everyone using it gets the fix.
+      </p>
+      <Suspense
+        fallback={
+          <p className={`mt-4 text-sm ${muted}`}>Checking Open Library…</p>
+        }
+      >
+        <Await resolve={upstream}>
+          {(found) => {
+            if (!found)
+              return (
+                <p className={`mt-4 text-sm ${muted}`}>
+                  Open Library couldn&rsquo;t be reached just now. Reload to try
+                  again.
+                </p>
+              );
+            const changes = [...found.changes];
+            if (
+              linkedCover &&
+              !found.hasCover &&
+              !changes.some((c) => c.field === "cover")
+            )
+              changes.push({
+                field: "cover",
+                label: "Cover",
+                level: "work",
+                theirs: null,
+                ours: linkedCover,
+              });
+            if (changes.length === 0)
+              return (
+                <p className="mt-4 text-sm text-stone-700 dark:text-stone-300">
+                  Open Library already matches this fix.
+                </p>
+              );
+            const onWork = changes.some((c) => c.level === "work");
+            const onEdition = changes.some((c) => c.level === "edition");
+            return (
+              <>
+                <dl className="mt-4 divide-y divide-stone-100 text-sm dark:divide-stone-800">
+                  {changes.map((change) => (
+                    <div
+                      key={change.field}
+                      className="grid gap-1 py-2.5 sm:grid-cols-[9rem_1fr_1fr] sm:gap-4"
+                    >
+                      <dt className="font-medium text-stone-800 dark:text-stone-200">
+                        {change.label}
+                        <span className={`block text-xs font-normal ${muted}`}>
+                          {change.level === "work"
+                            ? "On the work"
+                            : "On an edition"}
+                        </span>
+                      </dt>
+                      <dd className="min-w-0">
+                        <span className={`block text-xs ${muted}`}>
+                          Open Library
+                        </span>
+                        <Value change={change} side="theirs" />
+                      </dd>
+                      <dd className="min-w-0">
+                        <span className={`block text-xs ${muted}`}>Stacks</span>
+                        <Value change={change} side="ours" />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  {onWork ? (
+                    <a
+                      href={openLibraryEditUrl(bookKey)}
+                      className={link}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Edit the work ↗
+                    </a>
+                  ) : null}
+                  {onEdition ? (
+                    <a
+                      href={openLibraryUrl(bookKey)}
+                      className={link}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Pick an edition to edit ↗
+                    </a>
+                  ) : null}
+                </p>
+                {onEdition ? (
+                  <p className={hint}>
+                    Pages and publisher belong to each edition: fix the usual
+                    English one.
+                  </p>
+                ) : null}
+              </>
+            );
+          }}
+        </Await>
+      </Suspense>
+      <div className="mt-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <p className={`text-sm ${muted}`}>
+          {upstreamAt
+            ? `Marked as fixed on Open Library ${formatDate(upstreamAt, { month: "short", day: "numeric", year: "numeric" }, timeZone)}.`
+            : "Not marked as fixed on Open Library yet."}
+        </p>
+        <Form method="post" className="flex-shrink-0">
+          <input
+            type="hidden"
+            name="intent"
+            value={upstreamAt ? "notUpstream" : "upstream"}
+          />
+          <button type="submit" disabled={busy} className={quietButton("lg")}>
+            {upstreamAt ? "Not done after all" : "Mark as fixed there"}
+          </button>
+        </Form>
+      </div>
+    </section>
+  );
+}
+
+function Value({
+  change,
+  side,
+}: {
+  change: UpstreamChange;
+  side: "theirs" | "ours";
+}) {
+  const value = change[side];
+  if (!value) return <span className={muted}>None</span>;
+  if (change.field === "cover") {
+    const src = /^\d+$/.test(value) ? coverUrl(Number(value)) : value;
+    return (
+      <img
+        src={src}
+        alt={side === "theirs" ? "Open Library's cover" : "Stacks' cover"}
+        className="mt-1 aspect-[2/3] w-14 rounded-xs object-cover ring-1 ring-stone-900/5 dark:ring-white/10"
+      />
+    );
+  }
+  return (
+    <span className="break-words text-stone-900 dark:text-stone-100">
+      {value}
+    </span>
   );
 }
