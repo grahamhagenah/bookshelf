@@ -46,8 +46,10 @@ test("an announcement carries the message, escaped, with its opt-out", () => {
   // A blank line starts a new paragraph
   expect(html).toContain("<p style=\"margin: 0 0 16px; white-space: pre-wrap; font-size: 16px; line-height: 1.55; color: #44403c;\">Questions &amp; notes welcome.</p>");
   expect(html).toContain("/notifications");
-  // The front page's lending scene sits on top, covers through the site
-  expect(html).toContain("Due soon");
+  // A shelf of covers sits on top, through the site, and nothing that
+  // reads as news about the reader's own loans
+  expect(html).not.toContain("Due soon");
+  expect(html).not.toContain("Reminder sent");
   expect(html).toContain("/covers/b/isbn/9780063251922-M.jpg");
   // Turning these off is the email-notifications switch
   expect(html).toContain("k=requests");
@@ -57,9 +59,8 @@ test("an announcement carries the message, escaped, with its opt-out", () => {
 test("without a headline the announcement still has its eyebrow and a plain subject", () => {
   const { subject, html } = renderAnnouncement({ toName: "Maya", message: "Hello" });
   expect(subject).toBe("News from Stacks");
-  // The brand is in the masthead, once for wide screens and once for
-  // phones, and not above the card
-  expect(html.split("wordmark").length - 1).toBe(2);
+  // The brand is in the masthead, once, and not above the card
+  expect(html.split("wordmark").length - 1).toBe(1);
   expect(html.indexOf("wordmark")).toBeGreaterThan(html.indexOf("border-bottom: 1px solid"));
   expect(html).not.toContain("<h1");
 });

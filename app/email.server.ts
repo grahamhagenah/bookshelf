@@ -69,7 +69,6 @@ function layout({
 <html>
   <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style>@media (max-width: 480px) { .phone { display: block !important; } .wide { display: none !important; } }</style>
   </head>
   <body style="margin: 0; padding: 32px 16px; background: ${page}; font-family: ${font}; color: ${ink};">
     <div style="display: none; max-height: 0; overflow: hidden;">${esc(preheader)}</div>
@@ -713,12 +712,13 @@ export async function sendDigestEmail({
   });
 }
 
-// ---- The homepage's lending scene, as a strip for the top of an email ----
+// ---- A shelf, as a strip for the top of an announcement ----
 
-// Three books from the front page stand on the card's edge like a shelf,
-// different heights, under the mark and name, after the "Due soon" note
-// and the reminder that's gone out. Tables and plain boxes only: no tilt, since mail clients
-// drop transforms.
+// The wordmark, and three books from the front page standing on the card's
+// edge like a shelf, different heights. Nothing about anyone's loans: a
+// "due soon" note here read as news about the reader's own books. Tables
+// and plain boxes only, since mail clients drop transforms. On a narrow
+// screen the books wrap under the wordmark and still stand on the line.
 const SCENE_COVERS = [
   { isbn: "9780063251922", width: 60 },
   { isbn: "9780593321447", width: 70 },
@@ -730,24 +730,10 @@ function scene() {
     ({ isbn, width }) =>
       `<td style="padding: 0 8px 0 0; vertical-align: bottom;">${cover(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`, width).replace("border-radius: 3px;", "border-radius: 3px 3px 0 0;")}</td>`,
   ).join("");
-  const name = (text: string) =>
-    `<strong style="color: ${ink};">${esc(text)}</strong>`;
-  const note = `
-    <div style="background: #ffffff; border: 1px solid ${line}; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: ${body};">
-      <p style="margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: ${muted};">Due soon</p>
-      <p style="margin: 0;">${name("Demon Copperhead")} is with Anika · ${name("3 days late")}</p>
-      <p style="margin: 2px 0 0;">${name("Sea of Tranquility")} goes back to Maya · tomorrow</p>
-    </div>
-    <p style="margin: 10px 0 0;"><span style="display: inline-block; background: ${ink}; color: #ffffff; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600;">&#10003;&nbsp; Reminder sent to Anika</span></p>`;
-  // Two blocks side by side; on a narrow screen the covers drop under the
-  // note and still stand on the line, and the wordmark moves to the top,
-  // by the one media query mail clients honor
   return `
       <div style="background: ${page}; border-bottom: 1px solid ${line}; padding: 20px 24px 0; font-size: 0; line-height: 0;">
-        <div class="phone" style="display: none; margin: 0 0 18px;">${brand(75)}</div>
-        <div style="display: inline-block; vertical-align: bottom; width: 270px; max-width: 100%; margin: 0 16px 16px 0; font-size: 13px; line-height: 1.45;">${note}</div>
+        <div style="display: inline-block; vertical-align: top; margin: 4px 28px 18px 0; line-height: 0;">${brand(75)}</div>
         <div style="display: inline-block; vertical-align: bottom; white-space: nowrap;">
-          <div class="wide" style="margin: 0 0 18px; line-height: 0;">${brand(75)}</div>
           <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse: collapse;"><tr>${books}</tr></table>
         </div>
       </div>`;
