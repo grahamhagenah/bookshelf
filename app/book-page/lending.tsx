@@ -5,7 +5,7 @@ import Avatar from "~/components/avatar";
 import PersonLink from "~/components/person-link";
 import { dueToneText, primaryButton, quietButton, sectionHeading } from "~/components/ui";
 import { useDates } from "~/components/use-time-zone";
-import { isNotLending, lendingAgainOn, NOT_LENDING_CHOICES } from "~/lending";
+import { isNotLending, lendingAgainOn, NOT_LENDING_CHOICES, REQUEST_NOTE_MAX } from "~/lending";
 
 import { gapLink, quietLabel } from "./styles";
 import type { BookData } from "./types";
@@ -480,9 +480,14 @@ export function LoanCard({ data }: { data: BookData }) {
         <div className="sm:pr-5">
           <p className={label}>
             {data.extensionAsked && !extended
-              ? `${name} asked for ${data.extensionAsked} more ${data.extensionAsked === 1 ? "week" : "weeks"}`
+              ? `${name} asked for ${data.extensionAsked.weeks} more ${data.extensionAsked.weeks === 1 ? "week" : "weeks"}`
               : `Give ${name} more time`}
           </p>
+          {data.extensionAsked?.note && !extended ? (
+            <p className="mt-1 italic text-stone-600 dark:text-stone-300">
+              “{data.extensionAsked.note}”
+            </p>
+          ) : null}
           <extend.Form method="post" className="mt-2 flex gap-1.5">
             <input type="hidden" name="intent" value="extendLoan" />
             {data.extendWeeks.map((weeks) => (
@@ -835,7 +840,7 @@ export function AskForTime({ data }: { data: BookData }) {
   const ask = useFetcher<{ timeAsked?: boolean }>();
   const owner = data.book.user?.firstname ?? "The owner";
   const asking = ask.formData ? Number(ask.formData.get("weeks")) : null;
-  const asked = asking ?? data.extensionAsked;
+  const asked = asking ?? data.extensionAsked?.weeks;
   // Asked, and already answered yes by the time the page came back
   if (!asked && ask.data?.timeAsked && data.book.dueDate) {
     return (
@@ -857,8 +862,19 @@ export function AskForTime({ data }: { data: BookData }) {
     <ask.Form method="post">
       <input type="hidden" name="intent" value="askForTime" />
       <p className="text-xs text-stone-500 dark:text-stone-400">
-        Need longer? Ask {owner} for
+        Need longer? Ask {owner} for more time.
       </p>
+      <label htmlFor="time-note" className="sr-only">
+        A note to {owner}
+      </label>
+      <input
+        id="time-note"
+        name="note"
+        type="text"
+        maxLength={REQUEST_NOTE_MAX}
+        placeholder={`A note to ${owner} (optional)`}
+        className="mt-1.5 block w-full rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
+      />
       <div className="mt-1.5 flex gap-1.5">
         {data.extendWeeks.map((weeks) => (
           <button

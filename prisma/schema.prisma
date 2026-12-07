@@ -242,6 +242,8 @@ model Notification {
   message   String?
   // The group someone joined, for a GROUP_JOINED notice
   groupId   String?
+  // How many more weeks a borrower asked for, on an EXTENSION_REQUEST
+  weeks     Int?
 
   read        Boolean  @default(false)
   actionTaken String?
