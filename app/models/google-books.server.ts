@@ -1,3 +1,7 @@
+import sharp from "sharp";
+
+import { NO_COVER_BYTES } from "~/covers.server";
+import { isbnForms } from "~/isbn";
 import { cleanSubjects } from "~/utils";
 
 // A second source for what Open Library often lacks: a description and
@@ -126,5 +130,110 @@ export async function googleBooksDetails(
     lastAnswer = { at: new Date(), status: "unreachable" };
     // Slow, unreachable or over quota: Open Library's answer stands
     return null;
+  }
+}
+
+// Covers from Google Books, for the cover picker: often the publisher's own,
+// sharper than a scan. By ISBN its image server needs no key; with our key,
+// its search finds the book's other editions too.
+export interface GoogleCover {
+  id: string;
+  thumb: string;
+  full: string;
+}
+
+const COVER_TIMEOUT_MS = 8000;
+// Narrower than this and it's Google's small "image not available"
+// picture, or a thumbnail too small to be anyone's cover
+const MIN_WIDTH = 250;
+
+// Google's cover for a book, as wide as it has up to `width`. Its zoom
+// levels each have a placeholder of their own when it lacks that size (an
+// "image not available" one, or a blank grey book); asked this way, it
+// sends the largest real one it has, or one small placeholder.
+export const googleCoverUrl = (
+  by: { isbn: string } | { id: string },
+  width: number,
+) =>
+  `https://books.google.com/books/content?${
+    "isbn" in by
+      ? `vid=ISBN${encodeURIComponent(by.isbn)}`
+      : `id=${encodeURIComponent(by.id)}`
+  }&printsec=frontcover&img=1&zoom=1&fife=w${width}`;
+
+const asCover = (id: string, by: { isbn: string } | { id: string }) => ({
+  id,
+  thumb: googleCoverUrl(by, 300),
+  full: googleCoverUrl(by, 800),
+});
+
+// Whether what Google sent is a cover worth offering: a picture, and wide
+// enough not to be its placeholder or a tiny thumbnail
+export async function isRealGoogleCover(bytes: Buffer, contentType: string | null) {
+  if (!contentType?.startsWith("image/") || bytes.length < NO_COVER_BYTES)
+    return false;
+  try {
+    const { width } = await sharp(bytes).metadata();
+    return (width ?? 0) >= MIN_WIDTH;
+  } catch {
+    return false;
+  }
+}
+
+async function hasGoogleCover(url: string) {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(COVER_TIMEOUT_MS),
+    });
+    if (!response.ok) return false;
+    return isRealGoogleCover(
+      Buffer.from(await response.arrayBuffer()),
+      response.headers.get("content-type"),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function googleCovers(book: {
+  title: string;
+  author: string;
+  isbn?: string | null;
+}): Promise<GoogleCover[]> {
+  const isbn = book.isbn ? isbnForms(book.isbn).find((form) => form.length === 13) : undefined;
+  const key = process.env.GOOGLE_BOOKS_API_KEY;
+  const [isbnHasCover, volumes] = await Promise.all([
+    isbn ? hasGoogleCover(googleCoverUrl({ isbn }, 300)) : false,
+    key ? coveredVolumes(book, key) : [],
+  ]);
+  return [
+    ...(isbn && isbnHasCover ? [asCover(`google:isbn:${isbn}`, { isbn })] : []),
+    ...volumes,
+  ];
+}
+
+// Editions Google's search finds with a cover of their own
+async function coveredVolumes(
+  book: { title: string; author: string },
+  key: string,
+): Promise<GoogleCover[]> {
+  try {
+    const query = `intitle:${book.title}${book.author ? ` inauthor:${book.author}` : ""}`;
+    const data = await googleJson(
+      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=10&printType=books&fields=items(id,volumeInfo(title,authors,imageLinks))&key=${encodeURIComponent(key)}`,
+      COVER_TIMEOUT_MS,
+    );
+    return (((data?.items as Volume[] | undefined) ?? [])
+      .filter(
+        (volume): volume is Volume & { id: string; volumeInfo: Record<string, unknown> } =>
+          typeof volume.id === "string" &&
+          Boolean(volume.volumeInfo?.imageLinks) &&
+          sameBook(volume.volumeInfo ?? {}, book),
+      )
+      .slice(0, 6)
+      .map((volume) => asCover(`google:${volume.id}`, { id: volume.id })));
+  } catch {
+    lastAnswer = { at: new Date(), status: "unreachable" };
+    return [];
   }
 }
