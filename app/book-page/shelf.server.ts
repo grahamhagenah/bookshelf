@@ -1,18 +1,11 @@
 import { data, redirect } from "react-router";
 
 import { importCover, isOpenLibraryCover } from "~/covers.server";
+import { prisma } from "~/db.server";
 import { deleteBook, updateBookMetadata } from "~/models/book.server";
-import { openLibraryJson } from "~/models/openlibrary-cache.server";
-import { ensureBookDetails, PATIENT_MS } from "~/models/openlibrary.server";
+import { fillInBook, PATIENT_MS } from "~/models/openlibrary.server";
 import { shareCover } from "~/models/shared-cover.server";
 import { moveToWantToRead } from "~/models/wish.server";
-import { adoptWorkNotes } from "~/models/work-note.server";
-import {
-  cleanSubjects,
-  editionPublisher,
-  ENGLISH_EDITION_FIELDS,
-  ENGLISH_EDITION_PARAMS,
-} from "~/utils";
 
 import type { BookAction } from "./context";
 
@@ -54,67 +47,29 @@ export async function shelfActions({
       throw new Response("Unauthorized", { status: 403 });
     }
 
-    // Search Open Library for this book
-    const searchQuery = encodeURIComponent(`${book.title} ${book.author}`);
-    const fields = [
-      "title",
-      "author_name",
-      "first_publish_year",
-      "number_of_pages_median",
-      "subject",
-      "key",
-      ENGLISH_EDITION_FIELDS,
-    ].join(",");
-
-    // Asked for, so straight to Open Library, falling back on what's kept
-    const data = await openLibraryJson(
-      `https://openlibrary.org/search.json?q=${searchQuery}&limit=1&${ENGLISH_EDITION_PARAMS}&fields=${fields}`,
-      { timeoutMs: PATIENT_MS, fresh: true },
-    ).catch(() => ({ docs: [] }));
-
-    if (data.docs && data.docs.length > 0) {
-      const bookData = data.docs[0];
-
-      // Fetch description from Works API
-      let description = book.body;
-      if (bookData.key) {
-        try {
-          const workData = await openLibraryJson(
-            `https://openlibrary.org${bookData.key}.json`,
-            { timeoutMs: PATIENT_MS, fresh: true },
-          );
-          if (typeof workData.description === "string") {
-            description = workData.description;
-          } else if (workData.description?.value) {
-            description = workData.description.value;
-          }
-        } catch {
-          // Keep existing description if fetch fails
-        }
-      }
-
-      await updateBookMetadata(book.id, {
-        datePublished: bookData.first_publish_year?.toString() || null,
-        pageCount: bookData.number_of_pages_median || null,
-        subjects: cleanSubjects(bookData.subject).join(", ") || null,
-        publisher: editionPublisher(bookData),
-        openLibraryKey: bookData.key || null,
-        body: description,
-      });
-      await ensureBookDetails(
-        { id: book.id, detailsFetchedAt: null },
-        { force: true },
-      );
-      await adoptWorkNotes(book.id);
-      return data({
-        refreshed: true,
-        message: "Details refreshed.",
-      });
-    }
-
+    // Only what's missing: what the owner wrote or fixed stays. Looked up
+    // by the work it's matched to, else its ISBN, else title and author,
+    // with Google Books for a description or subjects Open Library lacks
+    const before = await prisma.book.findUnique({
+      where: { id: book.id },
+      select: DETAILS,
+    });
+    await fillInBook(book.id, PATIENT_MS, { fresh: true });
+    const after = await prisma.book.findUnique({
+      where: { id: book.id },
+      select: DETAILS,
+    });
+    const filled =
+      before && after
+        ? DETAIL_NAMES.filter(
+            ([field]) => !before[field] && Boolean(after[field]),
+          ).map(([, name]) => name)
+        : [];
     return data({
-      refreshed: false,
-      message: "Couldn't find more details for this book.",
+      refreshed: filled.length > 0,
+      message: filled.length
+        ? `Filled in ${listed(filled)}.`
+        : "Nothing new turned up. Anything still missing can be added above.",
     });
   }
 
@@ -181,4 +136,29 @@ export async function shelfActions({
   }
 
   return undefined;
+}
+
+// The details a look-up can fill in, and what to call them
+const DETAILS = {
+  datePublished: true,
+  pageCount: true,
+  publisher: true,
+  subjects: true,
+  body: true,
+  cover: true,
+} as const;
+const DETAIL_NAMES: [keyof typeof DETAILS, string][] = [
+  ["cover", "the cover"],
+  ["datePublished", "the year"],
+  ["pageCount", "the pages"],
+  ["publisher", "the publisher"],
+  ["subjects", "the subjects"],
+  ["body", "the description"],
+];
+
+// "the year, the pages and the description"
+function listed(items: string[]) {
+  return items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
