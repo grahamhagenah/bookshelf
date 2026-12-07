@@ -69,15 +69,21 @@
 
 /* Room at the foot of every page for the phones' bottom bar, while it's
    there, so nothing ends up behind it. Anything else fixed to the bottom
-   sits on top of it with bottom: var(--bottom-nav) */
+   sits on top of it with bottom: var(--bottom-nav-now), which drops to
+   nothing while the bar has slipped away on a scroll down */
 @layer base {
   :root {
     --bottom-nav: 0px;
+    --bottom-nav-now: 0px;
   }
   @media (width < 48rem) {
     body:has(#bottom-nav) {
       --bottom-nav: calc(4rem + 1px + env(safe-area-inset-bottom));
+      --bottom-nav-now: var(--bottom-nav);
       padding-bottom: var(--bottom-nav);
+    }
+    body:has(#bottom-nav[data-hidden]) {
+      --bottom-nav-now: 0px;
     }
   }
 }
