@@ -28,7 +28,7 @@ import {
   UserIcon,
 } from "~/components/icons";
 import Layout from "~/components/layout";
-import { primaryButton, sectionHeading } from "~/components/ui";
+import { primaryButton, quietButton, sectionHeading } from "~/components/ui";
 import { useTimeZone } from "~/components/use-time-zone";
 import { formatDate, monthDay } from "~/dates";
 import { sendAnnouncementEmail } from "~/email.server";
@@ -60,6 +60,7 @@ import {
 import {
   deleteUsers,
   getUserByEmail,
+  getUserById,
   isUserAdmin,
   updateUser,
   createAnnouncement,
@@ -180,7 +181,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return data({ ok: true });
   }
 
-  if (intent === "announce") {
+  if (intent === "announce" || intent === "announceTest") {
     const message = String(form.get("message") ?? "").trim();
     const headline = String(form.get("headline") ?? "").trim();
     if (headline.length > HEADLINE_MAX) {
@@ -201,6 +202,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { announceError: `Keep it under ${ANNOUNCEMENT_MAX} characters.` },
         { status: 400 },
       );
+    }
+    // Just the email, to the admin sending it, to see it in an inbox
+    // before everyone does. Not in anyone's Activity.
+    if (intent === "announceTest") {
+      const me = await getUserById(userId);
+      if (!me) throw new Response("Not Found", { status: 404 });
+      const result = await sendAnnouncementEmail({
+        toEmail: me.email,
+        toUserId: userId,
+        toName: me.firstname || "there",
+        headline,
+        message,
+      });
+      return result.success
+        ? data({ tested: me.email })
+        : data(
+            { announceError: `The test didn't send: ${String(result.error)}` },
+            { status: 502 },
+          );
     }
     // In Activity the headline leads the message on one line; the email
     // sets it as a title
@@ -1018,12 +1038,15 @@ function Announce({ people }: { people: number }) {
   const fetcher = useFetcher<{
     announced?: number;
     emailed?: number;
+    tested?: string;
     announceError?: string;
   }>();
   const [text, setText] = useState("");
   const sending = fetcher.state !== "idle";
   const sent = fetcher.state === "idle" ? fetcher.data?.announced : undefined;
   const emailed = fetcher.state === "idle" ? fetcher.data?.emailed : undefined;
+  const tested = fetcher.state === "idle" ? fetcher.data?.tested : undefined;
+  const testing = sending && fetcher.formData?.get("intent") === "announceTest";
   const error =
     fetcher.state === "idle" ? fetcher.data?.announceError : undefined;
   return (
@@ -1042,6 +1065,9 @@ function Announce({ people }: { people: number }) {
         method="post"
         className="mt-4 max-w-xl"
         onSubmit={(event) => {
+          // A test goes only to you: no need to ask
+          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          if (submitter?.getAttribute("value") === "announceTest") return;
           if (
             !confirm(
               `Send this to ${people} ${people === 1 ? "person" : "people"}? It can't be taken back.`,
@@ -1051,7 +1077,6 @@ function Announce({ people }: { people: number }) {
           }
         }}
       >
-        <input type="hidden" name="intent" value="announce" />
         <label htmlFor="announcement-headline" className="sr-only">
           Headline
         </label>
@@ -1077,12 +1102,24 @@ function Announce({ people }: { people: number }) {
           className="w-full resize-none rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2 text-sm leading-relaxed text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3">
+          {/* First, so Enter in the headline sends this one */}
           <button
             type="submit"
+            name="intent"
+            value="announce"
             disabled={sending || !text.trim()}
             className={`${primaryButton("lg")} disabled:opacity-60`}
           >
-            {sending ? "Sending…" : "Send to everyone"}
+            {sending && !testing ? "Sending…" : "Send to everyone"}
+          </button>
+          <button
+            type="submit"
+            name="intent"
+            value="announceTest"
+            disabled={sending || !text.trim()}
+            className={`${quietButton("lg")} disabled:opacity-60`}
+          >
+            {testing ? "Sending test…" : "Send a test to me"}
           </button>
           <span className={`text-xs tabular-nums ${mutedClass}`}>
             {text.length}/{ANNOUNCEMENT_MAX}
@@ -1090,6 +1127,8 @@ function Announce({ people }: { people: number }) {
           <span role="status" className="text-sm">
             {error ? (
               <span className="text-danger-700 dark:text-danger-400">{error}</span>
+            ) : tested ? (
+              <span className={mutedClass}>Test sent to {tested}.</span>
             ) : sent !== undefined ? (
               <span className="text-forest-700 dark:text-forest-400">
                 Sent to {sent} {sent === 1 ? "person" : "people"}
