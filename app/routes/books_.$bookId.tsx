@@ -452,7 +452,6 @@ export default function BookDetailsPage() {
       ) : lookingUp ? (
         <Placeholder className="mt-3 md:mt-4 w-48 max-w-full text-sm" />
       ) : null}
-      <FixInCatalog workKey={data.book.openLibraryKey} className="mt-2 inline-block text-sm" />
     </>
   );
 
@@ -920,6 +919,10 @@ export default function BookDetailsPage() {
                         , then refresh.
                       </p>
                     ) : null}
+                    <FixInCatalog
+                      workKey={data.book.openLibraryKey}
+                      className="mt-1 inline-block"
+                    />
                     {refreshResult ? (
                       <p className="mt-1 text-stone-800 dark:text-stone-200">
                         {refreshResult.message}
