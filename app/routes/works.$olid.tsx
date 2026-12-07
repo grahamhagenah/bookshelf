@@ -343,7 +343,6 @@ export default function WorkPage() {
           {details.join(" · ")}
         </p>
       ) : null}
-      <FixInCatalog workKey={work.key} className="mt-2 inline-block text-sm" />
     </>
   );
 
@@ -517,6 +516,7 @@ export default function WorkPage() {
             Open Library
           </a>
           .
+          <FixInCatalog workKey={work.key} className="ml-3" />
         </p>
       </section>
     </main>

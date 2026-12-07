@@ -4,7 +4,6 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 
 import BarcodeScanner from "~/components/barcode-scanner";
 import BookCover from "~/components/book-cover";
-import FixInCatalog from "~/components/fix-in-catalog";
 import { BookmarkIcon, CameraIcon, CheckCircleIcon, ReadIcon } from "~/components/icons";
 import SearchBox from "~/components/search-box";
 import { useLocalToday } from "~/components/use-local-today";
@@ -392,7 +391,9 @@ function SearchResultItem({
             }
             title={book.title}
             author={author}
-            className="w-[74px]"
+            sizes="96px"
+            // About as tall as the title, details and buttons beside it
+            className="w-[84px] sm:w-24"
           />
         </WorkLink>
         <div className="flex-1 min-w-0">
@@ -406,7 +407,9 @@ function SearchResultItem({
           </h3>
           <p className="text-stone-500 dark:text-stone-400">{author}</p>
           {opening ? (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-stone-500 dark:text-stone-400" role="status">
+            // A block the same height as the details it stands in for, so
+            // the row doesn't move
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-stone-500 dark:text-stone-400" role="status">
               <span
                 className="h-3 w-3 animate-spin rounded-full border-2 border-stone-300 border-t-stone-600 dark:border-stone-600 dark:border-t-stone-300"
                 aria-hidden
@@ -418,7 +421,6 @@ function SearchResultItem({
               {details.join(" · ")}
             </p>
           ) : null}
-          <FixInCatalog workKey={book.key} className="mt-1 inline-block text-xs" />
 
           <input type="hidden" name="title" value={book.title ?? ""} />
           {/* For I read it: read today where they are, not where the server is */}
