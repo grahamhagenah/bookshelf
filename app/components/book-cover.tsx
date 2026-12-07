@@ -29,6 +29,8 @@ export default function BookCover({
   eager = false,
   compact = false,
   shape = false,
+  priority = false,
+  onSettled,
 }: {
   // The cover's address as stored, turned into the site's own URL at `size`
   cover?: string | null;
@@ -49,6 +51,10 @@ export default function BookCover({
   // square, kept between those so a row never gets too short or too tall;
   // only what's past them is trimmed. Before it loads, a usual 2:3.
   shape?: boolean;
+  // The one picture the page is about: fetched first, ahead of the rest
+  priority?: boolean;
+  // Once it has loaded or failed, or there's nothing to load
+  onSettled?: () => void;
 }) {
   const source = src ?? (cover ? coverSrc(cover, size) : null);
   // Given how wide it shows (sizes), an Open Library cover also offers its
@@ -64,6 +70,7 @@ export default function BookCover({
   const check = (img: HTMLImageElement) => {
     const failed = img.naturalWidth <= 1;
     setState(failed ? "failed" : "shown");
+    onSettled?.();
     if (shape && !failed && img.naturalHeight > 0)
       setRatio(Math.min(MOST_SQUARE, Math.max(MOST_NARROW, img.naturalWidth / img.naturalHeight)));
   };
@@ -86,7 +93,8 @@ export default function BookCover({
           srcSet={sources}
           sizes={sources ? sizes : undefined}
           alt=""
-          loading={eager ? "eager" : "lazy"}
+          loading={eager || priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
           decoding="async"
           // Visible from the first paint, over the placeholder
           className="relative h-full w-full object-cover"
@@ -94,7 +102,10 @@ export default function BookCover({
             if (img?.complete) check(img);
           }}
           onLoad={(e) => check(e.currentTarget)}
-          onError={() => setState("failed")}
+          onError={() => {
+            setState("failed");
+            onSettled?.();
+          }}
         />
       ) : null}
     </span>
