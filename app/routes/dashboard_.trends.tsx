@@ -140,7 +140,9 @@ export default function Trends() {
     `?months=${months}&pace=${weeks}`;
   const paying = metrics.find((metric) => metric.key === "paying");
   const people = metrics.find((metric) => metric.key === "people");
-  const monthly = (count: number) => count * data.revenuePerPaying;
+  const yearly = (count: number) => count * data.revenuePerPaying * 12;
+  const revenueNow =
+    paying && data.revenueAssumed ? yearly(paying.current) : data.mrr * 12;
 
   return (
     <Layout
@@ -158,51 +160,7 @@ export default function Trends() {
           From the last {window} weeks&rsquo; pace. A guide, not a forecast.
         </p>
 
-        {paying && people ? (
-          <section
-            aria-labelledby="revenue-heading"
-            className="mt-4 rounded-lg px-5 py-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800"
-          >
-            <h3
-              id="revenue-heading"
-              className="text-sm font-semibold text-stone-500 dark:text-stone-400"
-            >
-              Revenue
-            </h3>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
-              {money(
-                (data.revenueAssumed ? monthly(paying.current) : data.mrr) * 12,
-              )}
-              <span className={`ml-1.5 text-sm font-normal ${muted}`}>
-                a year now
-              </span>
-            </p>
-            <p className="mt-1 text-sm text-stone-700 dark:text-stone-300">
-              In {horizonLabel(horizon)}:{" "}
-              <span className="font-semibold tabular-nums">
-                {money(monthly(paying.steady.at(-1) ?? paying.current) * 12)}
-              </span>{" "}
-              a year
-              {outlookRange(
-                monthly(paying.slowing.at(-1) ?? paying.current) * 12,
-                monthly(paying.steady.at(-1) ?? paying.current) * 12,
-                monthly(paying.rising.at(-1) ?? paying.current) * 12,
-                money,
-              )}
-            </p>
-            <p className={`mt-1 text-sm ${muted}`}>
-              {data.revenueAssumed
-                ? `Assumes ${money(data.revenuePerPaying)} a month each`
-                : `${money(data.revenuePerPaying)} a month each`}
-              {people.current
-                ? ` · ${((paying.current / people.current) * 100).toFixed(1)}% of people pay`
-                : ""}{" "}
-              · before fees and tax
-            </p>
-          </section>
-        ) : null}
-
-        {/* The choices, in one row above the charts */}
+        {/* The choices first, since every number below follows them */}
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
           <nav
             aria-label="Look ahead"
@@ -239,6 +197,51 @@ export default function Trends() {
             ))}
           </nav>
         </div>
+
+        {/* Where everything stands, and where it's heading, at a glance */}
+        <ul
+          aria-label="At a glance"
+          className={`mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5 ${navigation.state === "loading" ? "opacity-60" : ""}`}
+        >
+          {paying && people ? (
+            <StatCard
+              className="col-span-2 lg:col-span-1"
+              label="Revenue"
+              value={money(revenueNow)}
+              unit="a year"
+              ahead={`${money(yearly(paying.steady.at(-1) ?? paying.current))} in ${horizonLabel(horizon)}`}
+              detail={`${data.revenueAssumed ? "Assumes " : ""}${money(data.revenuePerPaying)} a month each${
+                people.current
+                  ? ` · ${((paying.current / people.current) * 100).toFixed(1)}% pay`
+                  : ""
+              }`}
+            />
+          ) : null}
+          {metrics.map((metric) => {
+            const { title, noun } = METRICS[metric.key];
+            return (
+              <StatCard
+                key={metric.key}
+                label={title}
+                value={formatCount(metric.current)}
+                ahead={`${formatCount(metric.steady.at(-1) ?? metric.current)} in ${horizonLabel(horizon)}`}
+                detail={pace(metric.perWeek, metric.trend, noun)}
+              />
+            );
+          })}
+        </ul>
+        {paying ? (
+          <p className={`mt-2 text-xs ${muted}`}>
+            Revenue is before fees and tax
+            {paying.steady.at(-1) !== undefined
+              ? `; in ${horizonLabel(horizon)}, from ${money(
+                  yearly(paying.slowing.at(-1) ?? paying.current),
+                )} if it slows to ${money(
+                  yearly(paying.rising.at(-1) ?? paying.current),
+                )} if it picks up.`
+              : "."}
+          </p>
+        ) : null}
 
         {/* What the marks mean, once for every chart */}
         <ul
@@ -316,15 +319,9 @@ export default function Trends() {
             return (
               <figure key={metric.key} className="min-w-0">
                 <figcaption>
-                  <span className="text-sm font-semibold text-stone-500 dark:text-stone-400">
+                  <span className="text-sm font-semibold text-stone-900 dark:text-stone-100">
                     {title}
                   </span>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
-                    {formatCount(metric.current)}
-                  </p>
-                  <p className={`text-sm ${muted}`}>
-                    {pace(metric.perWeek, metric.trend, noun)}
-                  </p>
                 </figcaption>
                 <ProjectionChart
                   label={title}
@@ -380,6 +377,43 @@ export default function Trends() {
         </details>
       </section>
     </Layout>
+  );
+}
+
+// One number at a glance: what it is now, where it's heading, and a line
+// on how it's getting there
+function StatCard({
+  label,
+  value,
+  unit,
+  ahead,
+  detail,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  unit?: string;
+  ahead: string;
+  detail: string;
+  className?: string;
+}) {
+  return (
+    <li
+      className={`min-w-0 rounded-lg px-4 py-3 ring-1 ring-inset ring-stone-200 dark:ring-stone-800 ${className}`}
+    >
+      <p className={`text-sm ${muted}`}>{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
+        {value}
+        {unit ? (
+          <span className={`ml-1 text-sm font-normal ${muted}`}>{unit}</span>
+        ) : null}
+      </p>
+      <p className="mt-1 text-sm tabular-nums text-stone-700 dark:text-stone-300">
+        <span aria-hidden="true">→ </span>
+        {ahead}
+      </p>
+      <p className={`mt-0.5 text-xs ${muted}`}>{detail}</p>
+    </li>
   );
 }
 
