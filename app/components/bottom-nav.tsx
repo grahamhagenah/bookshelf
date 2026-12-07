@@ -15,8 +15,8 @@ const TABS: { section: Section; to: string; label: string; icon: (here: boolean)
 // of a thumb and named under their icons. Four, so each has room: the
 // feed is Friends' Activity tab, and Home's Friend activity opens it. Search and
 // alerts stay in the header, the tools you want from anywhere. The one you're
-// in has its icon lit in green, filled where it has a filled form, and its
-// name in the usual dark. Opaque, like the header, so Safari
+// in is lit in green, icon and name, its icon filled where it has a
+// filled form. Opaque, like the header, so Safari
 // tints its bottom bar to match. The page leaves room for it (see
 // --bottom-nav in tailwind.css), and anything else fixed to the bottom sits
 // on it.
@@ -49,7 +49,7 @@ export default function BottomNav() {
                 aria-current={on ? "page" : undefined}
                 className={`relative flex h-full flex-col items-center justify-center gap-1.5 text-xs font-medium leading-none transition-colors [&_svg]:[stroke-width:1.75] ${
                   on
-                    ? "text-stone-900 dark:text-stone-100 [&_svg]:text-forest-600 dark:[&_svg]:text-forest-400"
+                    ? "text-forest-600 dark:text-forest-400"
                     : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
                 }`}
               >

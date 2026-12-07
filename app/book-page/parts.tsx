@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import CoverPlaceholder from "~/components/cover-placeholder";
-import { PencilIcon } from "~/components/icons";
+import { PencilIcon, ReadIcon } from "~/components/icons";
 import { sectionHeading } from "~/components/ui";
 import { useDates } from "~/components/use-time-zone";
 import type { CoversResponse } from "~/routes/api.covers";
@@ -285,80 +285,112 @@ export function BookFacts({ data }: { data: BookData }) {
   );
 }
 
-// Covers Open Library has for this book, to choose from instead of
-// pasting a URL. Loads only when asked for.
+// Covers for this book from Google Books and Open Library, with the one it
+// has now first, to tap rather than paste a link to. A row to scroll
+// sideways on a phone; wrapping on wider screens.
 export function CoverPicker({
   bookId,
+  current,
   selected,
   onPick,
 }: {
   bookId: string;
+  // The cover the book has now, offered first so it can be picked back
+  current: string;
   selected: string;
   onPick: (url: string) => void;
 }) {
   const fetcher = useFetcher<{ covers: CoversResponse; failed?: boolean }>({
     key: `covers-${bookId}`,
   });
-  const covers = fetcher.data?.covers;
+  const { load } = fetcher;
+  const loaded = fetcher.data !== undefined;
+  // Asked for as soon as the form opens: a cover to tap is what gets used,
+  // where a link to fetch them first went unnoticed
+  useEffect(() => {
+    if (!loaded) load(`/api/covers?bookId=${bookId}`);
+  }, [loaded, load, bookId]);
+  const loading = fetcher.state !== "idle" || !loaded;
   const failed = fetcher.data?.failed === true;
-  const loading = fetcher.state !== "idle";
+  // A dozen is plenty to choose from: Google's first, then Open Library's
+  const found = (fetcher.data?.covers ?? [])
+    .filter((cover) => cover.full !== current)
+    .slice(0, 12);
+  const options: { id: string; thumb: string; full: string; label: string }[] = [
+    ...(current
+      ? [{ id: "current", thumb: coverSrc(current, "M"), full: current, label: "Current cover" }]
+      : []),
+    ...found.map((cover) => ({ ...cover, label: `From ${cover.source}` })),
+  ];
 
-  if (!covers || failed) {
-    return (
-      <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
-        {failed && !loading ? "Covers aren't loading right now. " : null}
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => fetcher.load(`/api/covers?bookId=${bookId}`)}
-          className="text-stone-700 dark:text-stone-200 underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:underline disabled:opacity-60"
-        >
-          {loading
-            ? "Looking for covers, which can take a few seconds…"
-            : failed
-              ? "Try again"
-              : "Or pick another cover for it"}
-        </button>
-      </p>
-    );
-  }
-  if (covers.length === 0) {
-    return (
-      <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
-        There are no other covers for this book yet.
-      </p>
-    );
-  }
+  const tile = "h-30 w-20 shrink-0 overflow-hidden rounded-xs";
   return (
-    <ul
-      className="mt-3 flex flex-wrap gap-2"
-      aria-label="Covers on Open Library"
-    >
-      {covers.map((cover) => {
-        const picked = selected === cover.full;
-        return (
-          <li key={cover.id}>
-            <button
-              type="button"
-              onClick={() => onPick(cover.full)}
-              aria-pressed={picked}
-              className={`block h-24 w-16 overflow-hidden rounded-xs bg-stone-100 dark:bg-stone-800 transition-shadow ${
-                picked
-                  ? "ring-2 ring-stone-900 dark:ring-stone-100"
-                  : "ring-1 ring-stone-900/10 dark:ring-white/10 hover:ring-stone-400"
-              }`}
-            >
-              <img
-                src={cover.thumb}
-                alt=""
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div>
+      <ul
+        className="-mx-4 flex gap-3 overflow-x-auto px-4 pt-1 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        aria-label="Covers to choose from"
+        aria-busy={loading}
+      >
+        {options.map((cover) => {
+          const picked = selected === cover.full;
+          return (
+            <li key={cover.id} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => onPick(cover.full)}
+                aria-pressed={picked}
+                aria-label={cover.label}
+                title={cover.label}
+                className={`relative block ${tile} bg-stone-100 dark:bg-stone-800 transition-shadow ${
+                  picked
+                    ? "ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-stone-100 dark:ring-offset-stone-950"
+                    : "ring-1 ring-stone-900/10 dark:ring-white/10 hover:ring-stone-400"
+                }`}
+              >
+                <img
+                  src={cover.thumb}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+                {picked ? (
+                  <span className="absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-stone-900 text-white shadow-sm dark:bg-stone-100 dark:text-stone-900">
+                    <ReadIcon size={12} />
+                  </span>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+        {loading
+          ? Array.from({ length: 4 }, (_, index) => (
+              <li key={`waiting-${index}`} aria-hidden="true" className="shrink-0">
+                <span className={`block ${tile} animate-pulse bg-stone-100 dark:bg-stone-800`} />
+              </li>
+            ))
+          : null}
+      </ul>
+      <p className="mt-1 text-xs text-stone-400 dark:text-stone-500" role="status">
+        {loading
+          ? "Looking on Open Library and Google Books…"
+          : failed
+            ? (
+                <>
+                  Covers aren&rsquo;t loading right now.{" "}
+                  <button
+                    type="button"
+                    onClick={() => load(`/api/covers?bookId=${bookId}`)}
+                    className="text-stone-600 underline underline-offset-2 dark:text-stone-300"
+                  >
+                    Try again
+                  </button>
+                </>
+              )
+            : found.length === 0
+              ? "No other covers for this book yet."
+              : "Tap one to use it, then save."}
+      </p>
+    </div>
   );
 }
 

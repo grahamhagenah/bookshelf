@@ -487,7 +487,7 @@ export default function BookDetailsPage() {
                       setIsEditing(true);
                       requestAnimationFrame(() =>
                         document
-                          .getElementById("cover")
+                          .getElementById("cover-picker")
                           ?.scrollIntoView({ block: "center" }),
                       );
                     }
@@ -825,38 +825,48 @@ export default function BookDetailsPage() {
                     Separate with commas.
                   </p>
                 </div>
-                <div>
-                  <label htmlFor="cover" className={labelClass}>
-                    Cover image URL
-                  </label>
-                  <input
-                    type="url"
-                    id="cover"
-                    name="cover"
-                    value={cover}
-                    onChange={(event) => setCover(event.target.value)}
-                    placeholder="https://covers.openlibrary.org/..."
-                    className={textField}
-                  />
-                  <p className="mt-1.5 text-xs text-stone-400 dark:text-stone-500">
-                    {/* The full list of sites is in the message if one is
-                        turned down */}
-                    An image link from Open Library, Amazon, Goodreads or
-                    another book site, under 5 MB.
-                  </p>
-                  {actionData?.coverError ? (
-                    <p
-                      role="alert"
-                      className="mt-1.5 text-sm text-danger-700 dark:text-danger-400"
-                    >
-                      {actionData.coverError}
-                    </p>
-                  ) : null}
+                <div id="cover-picker" className="scroll-mt-24">
+                  <p className={labelClass}>Cover</p>
                   <CoverPicker
                     bookId={data.book.id}
+                    current={data.book.cover}
                     selected={cover}
                     onPick={setCover}
                   />
+                  {/* For a cover found elsewhere. Open when its link was
+                      turned down, so the reason shows by it */}
+                  <details
+                    open={Boolean(actionData?.coverError) || undefined}
+                    className="mt-3 text-sm"
+                  >
+                    <summary className="cursor-pointer text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100">
+                      Or paste a link to a cover
+                    </summary>
+                    <input
+                      type="url"
+                      id="cover"
+                      name="cover"
+                      aria-label="Cover image link"
+                      value={cover}
+                      onChange={(event) => setCover(event.target.value)}
+                      placeholder="https://…"
+                      className={`mt-2 ${textField}`}
+                    />
+                    <p className="mt-1.5 text-xs text-stone-400 dark:text-stone-500">
+                      {/* The full list of sites is in the message if one is
+                          turned down */}
+                      An image link from Open Library, Amazon, Goodreads or
+                      another book site, under 5 MB.
+                    </p>
+                    {actionData?.coverError ? (
+                      <p
+                        role="alert"
+                        className="mt-1.5 text-sm text-danger-700 dark:text-danger-400"
+                      >
+                        {actionData.coverError}
+                      </p>
+                    ) : null}
+                  </details>
                 </div>
 
                 <div className="flex items-center gap-2 pt-2">
