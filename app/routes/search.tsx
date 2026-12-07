@@ -378,9 +378,14 @@ function SearchResultItem({
 
   return (
     <li className="py-4">
-      <fetcher.Form method="post" className="flex gap-4">
+      {/* On a phone the buttons take a row of their own under the cover and
+          title, as three don't fit beside the cover; from sm, beside it */}
+      <fetcher.Form
+        method="post"
+        className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:grid-rows-[auto_1fr]"
+      >
         {/* The cover and title open the book's own page; the buttons stay here */}
-        <WorkLink workKey={book.key} className="flex-shrink-0 self-start">
+        <WorkLink workKey={book.key} className="self-start sm:row-span-2">
           <BookCover
             shape
             cover={
@@ -393,10 +398,10 @@ function SearchResultItem({
             author={author}
             sizes="96px"
             // About as tall as the title, details and buttons beside it
-            className="w-[84px] sm:w-24"
+            className="w-[72px] sm:w-24"
           />
         </WorkLink>
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0">
           <h3 className="font-semibold text-stone-900 dark:text-stone-100 leading-snug">
             <WorkLink
               workKey={book.key}
@@ -453,7 +458,9 @@ function SearchResultItem({
           />
           <input type="hidden" name="openLibraryKey" value={book.key ?? ""} />
 
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+        </div>
+        <div className="col-span-2 sm:col-span-1 sm:col-start-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-2">
             <button
               type="submit"
               disabled={isAdding || isAdded || alreadyInLibrary}
