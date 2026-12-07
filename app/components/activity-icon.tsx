@@ -62,6 +62,18 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M11 8v4l2.5 1.5M19.5 3.5v5M17 6h5" />
     </>
   ),
+  EXTENSION_REQUEST: (
+    <>
+      <circle cx="11" cy="12" r="7.5" />
+      <path d="M11 8v4l2.5 1.5M19.5 3.5v5M17 6h5" />
+    </>
+  ),
+  EXTENSION_DECLINED: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M6 18L18 6" />
+    </>
+  ),
   // Clock
   DUE_SOON_REMINDER: (
     <>

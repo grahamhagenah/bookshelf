@@ -17,6 +17,7 @@ import { groupPath } from "~/group-links";
 import { REQUEST_NOTE_MAX } from "~/lending";
 import {
   DEFAULT_LOAN_WEEKS,
+  extendLoan,
   LOAN_WEEKS,
   lendBook,
   loanWeeks,
@@ -34,6 +35,8 @@ import {
   getReceivedNotification,
   dismissUpdates,
   createBookDeclinedNotification,
+  createExtensionDeclinedNotification,
+  createLoanExtendedNotification,
   getUserEmailById,
 } from "~/models/user.server";
 import { seo } from "~/seo";
@@ -189,6 +192,52 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return null;
   }
 
+  // A borrower asked for more time: yes extends the loan, either way
+  // they hear back
+  if (type === "EXTENSION_REQUEST") {
+    const answer = formData.get("extension");
+    if (answer !== "approve" && answer !== "decline") return null;
+    const book = notification.bookId
+      ? await prisma.book.findUnique({
+          where: { id: notification.bookId },
+          select: { userId: true, borrowerId: true, title: true },
+        })
+      : null;
+    // Only while they still have it, and only a book on your own shelf
+    if (
+      !book ||
+      book.borrowerId !== notification.senderId ||
+      !(await shelfIds(userId)).includes(book.userId)
+    ) {
+      await markNotificationAsRead(notification.id, "dismissed");
+      return null;
+    }
+    const owner = await getUserById(userId);
+    const ownerName = owner ? `${owner.firstname} ${owner.surname}` : "Your friend";
+    const title = notification.bookTitle ?? book.title;
+    if (answer === "approve") {
+      await extendLoan(notification.bookId!, Number(notification.message) || 1);
+      await createLoanExtendedNotification(
+        userId,
+        notification.senderId,
+        ownerName,
+        notification.bookId!,
+        title,
+      );
+      await markNotificationAsRead(notification.id, "approved");
+    } else {
+      await createExtensionDeclinedNotification(
+        userId,
+        notification.senderId,
+        ownerName,
+        notification.bookId!,
+        title,
+      );
+      await markNotificationAsRead(notification.id, "declined");
+    }
+    return null;
+  }
+
   // The book was marked returned, but it never actually came back
   if (
     type === "BOOK_RETURNED" &&
@@ -221,6 +270,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 const NEEDS_ACTION = new Set([
   "FRIEND_REQUEST",
   "BOOK_REQUEST",
+  "EXTENSION_REQUEST",
   "OVERDUE_REMINDER",
   "DUE_SOON_REMINDER",
   "LOAN_OVERDUE",
@@ -549,6 +599,36 @@ function ActivityItem({
         </>
       );
       break;
+    case "EXTENSION_REQUEST": {
+      const weeks = Number(notification.message) || 1;
+      text = (
+        <>
+          {name} would like {weeks} more {weeks === 1 ? "week" : "weeks"} with{" "}
+          {book}
+        </>
+      );
+      actions = (
+        <>
+          <button
+            className={primaryAction}
+            type="submit"
+            name="extension"
+            value="approve"
+          >
+            Give more time
+          </button>
+          <button
+            className={quietAction}
+            type="submit"
+            name="extension"
+            value="decline"
+          >
+            Not this time
+          </button>
+        </>
+      );
+      break;
+    }
     case "OVERDUE_REMINDER":
     case "DUE_SOON_REMINDER":
       text =
@@ -668,6 +748,18 @@ function ActivityItem({
           {name} is lending you {book}
           {notification.message ? <Quote text={notification.message} /> : null}
         </>
+      );
+      break;
+    case "EXTENSION_DECLINED":
+      text = (
+        <>
+          {name} needs {book} back by the date you agreed
+        </>
+      );
+      actions = (
+        <a href={`/books/${notification.bookId}`} className={quietAction}>
+          View book
+        </a>
       );
       break;
     case "BOOK_DECLINED":
@@ -792,7 +884,8 @@ function ActivityItem({
   }
 
   // Anything but a request can simply be dismissed
-  const dismissable = type !== "FRIEND_REQUEST" && type !== "BOOK_REQUEST";
+  const dismissable =
+    type !== "FRIEND_REQUEST" && type !== "BOOK_REQUEST" && type !== "EXTENSION_REQUEST";
 
   return (
     <form method="post">
@@ -852,6 +945,23 @@ const getHistoryText = (
       return (
         <>
           {name} asked to borrow {book}, {action}
+        </>
+      );
+    case "EXTENSION_REQUEST":
+      return (
+        <>
+          {name} asked for more time with {book}
+          {notification.actionTaken === "approved"
+            ? ", given"
+            : notification.actionTaken === "declined"
+              ? ", declined"
+              : ""}
+        </>
+      );
+    case "EXTENSION_DECLINED":
+      return (
+        <>
+          {name} needed {book} back on time
         </>
       );
     case "FRIEND_JOINED":

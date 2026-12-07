@@ -94,6 +94,7 @@ export async function getUserEmailById(id: User["id"]) {
       surname: true,
       emailNotifications: true,
       emailVerifiedAt: true,
+      timeZone: true,
     },
   });
 }
@@ -203,7 +204,7 @@ export function getAnnouncementRecipients() {
 export function getReceivedNotification(userId: string, notificationId: string) {
   return prisma.notification.findFirst({
     where: { id: notificationId, receiverId: userId },
-    select: { id: true, type: true, senderId: true, bookId: true, bookTitle: true },
+    select: { id: true, type: true, senderId: true, bookId: true, bookTitle: true, message: true },
   });
 }
 
@@ -872,6 +873,61 @@ export function createLoanExtendedNotification(
   return prisma.notification.create({
     data: {
       type: "LOAN_EXTENDED",
+      receiver: { connect: { id: receiverId } },
+      sender: { connect: { id: senderId } },
+      senderName,
+      book: { connect: { id: bookId } },
+      bookTitle,
+    },
+    select: { id: true },
+  });
+}
+
+// A borrower asking the owner for longer with a book, for so many weeks.
+// The weeks ride in the message; the request is open until it's answered.
+export function createExtensionRequestNotification(
+  senderId: User["id"],
+  receiverId: User["id"],
+  senderName: string,
+  bookId: string,
+  bookTitle: string,
+  weeks: number,
+) {
+  return prisma.notification.create({
+    data: {
+      type: "EXTENSION_REQUEST",
+      message: String(weeks),
+      receiver: { connect: { id: receiverId } },
+      sender: { connect: { id: senderId } },
+      senderName,
+      book: { connect: { id: bookId } },
+      bookTitle,
+    },
+    select: { id: true },
+  });
+}
+
+// How many more weeks a borrower has asked for and is waiting to hear
+// about, if they have
+export async function pendingExtension(bookId: string, borrowerId: User["id"]) {
+  const request = await prisma.notification.findFirst({
+    where: { type: "EXTENSION_REQUEST", bookId, senderId: borrowerId, actionTaken: null },
+    select: { message: true },
+  });
+  return request ? Number(request.message) || null : null;
+}
+
+// The owner said no to more time
+export function createExtensionDeclinedNotification(
+  senderId: User["id"],
+  receiverId: User["id"],
+  senderName: string,
+  bookId: string,
+  bookTitle: string,
+) {
+  return prisma.notification.create({
+    data: {
+      type: "EXTENSION_DECLINED",
       receiver: { connect: { id: receiverId } },
       sender: { connect: { id: senderId } },
       senderName,

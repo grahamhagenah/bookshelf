@@ -478,7 +478,11 @@ export function LoanCard({ data }: { data: BookData }) {
         className={`grid gap-5 p-4 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-stone-100 sm:dark:divide-stone-800 ${divider}`}
       >
         <div className="sm:pr-5">
-          <p className={label}>Give {name} more time</p>
+          <p className={label}>
+            {data.extensionAsked && !extended
+              ? `${name} asked for ${data.extensionAsked} more ${data.extensionAsked === 1 ? "week" : "weeks"}`
+              : `Give ${name} more time`}
+          </p>
           <extend.Form method="post" className="mt-2 flex gap-1.5">
             <input type="hidden" name="intent" value="extendLoan" />
             {data.extendWeeks.map((weeks) => (
@@ -820,5 +824,54 @@ export function LendingHistory({ data }: { data: BookData }) {
         ) : null}
       </ul>
     </div>
+  );
+}
+
+// For the borrower: ask the owner for longer, in the same steps the owner
+// can give it. One request at a time; the owner answers from their
+// notifications.
+export function AskForTime({ data }: { data: BookData }) {
+  const { monthDay } = useDates();
+  const ask = useFetcher<{ timeAsked?: boolean }>();
+  const owner = data.book.user?.firstname ?? "The owner";
+  const asking = ask.formData ? Number(ask.formData.get("weeks")) : null;
+  const asked = asking ?? data.extensionAsked;
+  // Asked, and already answered yes by the time the page came back
+  if (!asked && ask.data?.timeAsked && data.book.dueDate) {
+    return (
+      <p role="status" className="text-xs text-stone-500 dark:text-stone-400">
+        {owner} gave you more time. It&apos;s now due back{" "}
+        {monthDay(data.book.dueDate)}.
+      </p>
+    );
+  }
+  if (asked) {
+    return (
+      <p role="status" className="text-xs text-stone-500 dark:text-stone-400">
+        You asked {owner} for {asked} more {asked === 1 ? "week" : "weeks"}.
+        You&apos;ll hear when they answer.
+      </p>
+    );
+  }
+  return (
+    <ask.Form method="post">
+      <input type="hidden" name="intent" value="askForTime" />
+      <p className="text-xs text-stone-500 dark:text-stone-400">
+        Need longer? Ask {owner} for
+      </p>
+      <div className="mt-1.5 flex gap-1.5">
+        {data.extendWeeks.map((weeks) => (
+          <button
+            key={weeks}
+            type="submit"
+            name="weeks"
+            value={weeks}
+            className="flex-1 whitespace-nowrap rounded-md border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors"
+          >
+            +{weeks} {weeks === 1 ? "week" : "weeks"}
+          </button>
+        ))}
+      </div>
+    </ask.Form>
   );
 }

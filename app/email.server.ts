@@ -249,6 +249,64 @@ export async function sendBookRequestEmail({
   });
 }
 
+// ---- A borrower asked for more time ----
+
+export function renderExtensionRequest({
+  toUserId,
+  toName,
+  borrowerName,
+  bookTitle,
+  weeks,
+  dueDate,
+}: {
+  toUserId?: string;
+  toName: string;
+  borrowerName: string;
+  bookTitle: string;
+  weeks: number;
+  // When it's due back now, already written out for the owner
+  dueDate?: string | null;
+}) {
+  const link = `${APP_URL}/notifications`;
+  const more = `${weeks} more ${weeks === 1 ? "week" : "weeks"}`;
+  const subject = `${borrowerName} would like ${more} with ${bookTitle}`;
+  const due = dueDate ? ` It's due back ${dueDate}.` : "";
+  const html = layout({
+    preheader: `Say yes or no from your notifications.`,
+    content: `
+        ${paragraph(`Hi ${esc(toName)}, <strong style="color: ${ink};">${esc(borrowerName)}</strong> would like ${more} with <strong style="color: ${ink};">${esc(bookTitle)}</strong>.${esc(due)}`)}
+        ${button(link, "See the request")}`,
+    footer: optOutFooter(
+      toUserId,
+      "requests",
+      "Stop emails about borrow requests",
+    ),
+  });
+  const text = `Hi ${toName},
+
+${borrowerName} would like ${more} with ${bookTitle}.${due}
+
+Say yes or no here: ${link}
+
+${optOutText(toUserId, "requests", "Stop emails about borrow requests")}`;
+  return { subject, html, text };
+}
+
+export async function sendExtensionRequestEmail({
+  toEmail,
+  ...details
+}: Parameters<typeof renderExtensionRequest>[0] & {
+  toEmail: string;
+  toUserId: string;
+}) {
+  if (isDemoEmail(toEmail)) return { success: false, error: "Demo account" };
+  return send({
+    to: toEmail,
+    ...renderExtensionRequest(details),
+    headers: optOutHeaders(details.toUserId, "requests"),
+  });
+}
+
 // ---- The owner answered a borrow request ----
 
 export function renderRequestAnswer({
