@@ -13,6 +13,7 @@ import invariant from "tiny-invariant";
 
 import type { BookAction } from "~/book-page/context";
 import {
+  AskForTime,
   WaitInLine,
   NotLendingNotice,
   NotLendingSetting,
@@ -58,7 +59,12 @@ import { shelfIds } from "~/models/household.server";
 import { nameList } from "~/models/name-list.server";
 import { NOTE_MAX_LENGTH, canLeaveNote, getReaderNotes } from "~/models/note.server";
 import { fillInBookOnce, getAuthor, tidyAuthor } from "~/models/openlibrary.server";
-import { getUserById, getLoanReply, hasPendingBookRequest } from "~/models/user.server";
+import {
+  getUserById,
+  getLoanReply,
+  hasPendingBookRequest,
+  pendingExtension,
+} from "~/models/user.server";
 import { getFriendsWorkNotes, getMyWorkNote } from "~/models/work-note.server";
 import { getPin } from "~/profile.server";
 import { seo } from "~/seo";
@@ -252,6 +258,12 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       : null,
     // What the lender said when they said yes, for the one borrowing it
     loanReply: isBorrower ? await getLoanReply(book.id, userId) : null,
+    // More weeks the borrower has asked for and is waiting to hear about,
+    // for them and for the owner
+    extensionAsked:
+      book.borrowerId && (isBorrower || isOwner)
+        ? await pendingExtension(book.id, book.borrowerId)
+        : null,
     fillingIn,
     // Where this book stands on the viewer's public page: theirs to pin
     // or keep off, or, once they've borrowed it, theirs to pin
@@ -703,6 +715,7 @@ export default function BookDetailsPage() {
               </Form>
             </div>
           ) : null}
+          {data.isBorrower ? <AskForTime data={data} /> : null}
           {/* Someone's waiting: hand it straight on, as a book club does */}
           {data.isBorrower &&
           data.waiting.length > 0 &&

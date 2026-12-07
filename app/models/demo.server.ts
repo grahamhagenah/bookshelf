@@ -1,8 +1,9 @@
 import { prisma } from "~/db.server";
 import type { User } from "~/generated/prisma/client";
-import { lendBook } from "~/models/book.server";
+import { extendLoan, lendBook } from "~/models/book.server";
 import {
   createBookApprovedNotification,
+  createLoanExtendedNotification,
   createFriendship,
   deleteUsers,
   markNotificationAsRead,
@@ -1819,6 +1820,7 @@ export async function respondAsDemoPersona(notificationId: string) {
       senderId: true,
       bookId: true,
       bookTitle: true,
+      message: true,
       receiver: {
         select: { id: true, firstname: true, surname: true, demoGroup: true },
       },
@@ -1848,6 +1850,19 @@ export async function respondAsDemoPersona(notificationId: string) {
       notification.bookTitle ?? "",
       notification.bookId,
       "Of course! I'm around Saturday morning if you want to grab it.",
+    );
+    await markNotificationAsRead(notification.id, "approved");
+  }
+
+  // More time with a book borrowed from them: of course
+  if (notification.type === "EXTENSION_REQUEST" && notification.bookId) {
+    await extendLoan(notification.bookId, Number(notification.message) || 1);
+    await createLoanExtendedNotification(
+      persona.id,
+      notification.senderId,
+      `${persona.firstname} ${persona.surname}`,
+      notification.bookId,
+      notification.bookTitle ?? "",
     );
     await markNotificationAsRead(notification.id, "approved");
   }

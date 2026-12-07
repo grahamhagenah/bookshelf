@@ -1,6 +1,7 @@
 import { data, redirect } from "react-router";
 
-import { sendBookRequestEmail } from "~/email.server";
+import { formatDate } from "~/dates";
+import { sendBookRequestEmail, sendExtensionRequestEmail } from "~/email.server";
 import { isNotLending, notLendingEnd, REQUEST_NOTE_MAX } from "~/lending";
 import {
   EXTEND_WEEKS,
@@ -24,8 +25,10 @@ import {
   createBookReturnedNotification,
   createNotification,
   createReminderNotification,
+  createExtensionRequestNotification,
   createLoanExtendedNotification,
   hasPendingBookRequest,
+  pendingExtension,
 } from "~/models/user.server";
 
 import type { BookAction } from "./context";
@@ -282,6 +285,44 @@ export async function lendingActions({
     await respondAsDemoPersona(friendRequest.id);
 
     return data({ friendRequestSent: true, message: "Friend request sent." });
+  }
+
+  // The borrower asking the owner for longer, once at a time
+  if (intent === "askForTime") {
+    if (book.borrowerId !== userId) {
+      throw new Response("Unauthorized", { status: 403 });
+    }
+    if (await pendingExtension(book.id, userId)) {
+      return data({ timeAsked: true });
+    }
+    const weeks = loanWeeks(formData.get("weeks"), EXTEND_WEEKS);
+    const borrower = await getUserById(userId);
+    if (!borrower) throw new Response("User not found", { status: 404 });
+    const borrowerName = `${borrower.firstname} ${borrower.surname}`;
+    const request = await createExtensionRequestNotification(
+      userId,
+      book.userId,
+      borrowerName,
+      book.id,
+      book.title,
+      weeks,
+    );
+    const owner = await getUserEmailById(book.userId);
+    if (owner && owner.emailNotifications && owner.emailVerifiedAt) {
+      await sendExtensionRequestEmail({
+        toEmail: owner.email,
+        toUserId: owner.id,
+        toName: owner.firstname || "there",
+        borrowerName,
+        bookTitle: book.title,
+        weeks,
+        dueDate: book.dueDate
+          ? formatDate(book.dueDate, { month: "long", day: "numeric" }, owner.timeZone ?? undefined)
+          : null,
+      });
+    }
+    await respondAsDemoPersona(request.id);
+    return data({ timeAsked: true });
   }
 
   if (intent === "extendLoan" || intent === "markReturned") {

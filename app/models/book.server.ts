@@ -374,7 +374,18 @@ export async function extendLoan(bookId: Book["id"], weeks: number) {
   const from = Math.max(book.dueDate?.getTime() ?? 0, Date.now());
   const dueDate = new Date(from + weeks * 7 * DAY);
   await clearDueReminders(bookId, book.borrowerId);
+  // More time answers any asking for it
+  await closeExtensionRequests(bookId, "approved");
   return prisma.book.update({ where: { id: bookId }, data: { dueDate } });
+}
+
+// Requests for more time still waiting on an answer, closed once the
+// loan is extended or over
+function closeExtensionRequests(bookId: Book["id"], actionTaken: string) {
+  return prisma.notification.updateMany({
+    where: { type: "EXTENSION_REQUEST", bookId, actionTaken: null },
+    data: { read: true, actionTaken },
+  });
 }
 
 export async function returnBook(bookId: Book["id"]) {
@@ -383,6 +394,7 @@ export async function returnBook(bookId: Book["id"]) {
     select: { borrowerId: true, dueDate: true },
   });
   if (current?.borrowerId) await clearDueReminders(bookId, current.borrowerId);
+  await closeExtensionRequests(bookId, "returned");
 
   // Update the most recent lending history record with return date
   const latestLending = await prisma.lendingHistory.findFirst({

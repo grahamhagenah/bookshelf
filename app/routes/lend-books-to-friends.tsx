@@ -36,8 +36,8 @@ export default function LendBooksToFriends() {
         <p>
           When you lend a book on Stacks, it gets a due date, four weeks unless you pick
           something else. Three days before it&apos;s due, your friend gets a reminder from
-          Stacks, not from you. If it runs late, they get another. Need to give them longer?
-          Extend it in a tap.
+          Stacks, not from you. If it runs late, they get another. If they need longer, they can
+          ask for more time, and you say yes or no in a tap.
         </p>
         <p>
           So the conversation you&apos;d rather not have mostly doesn&apos;t happen. Books come
