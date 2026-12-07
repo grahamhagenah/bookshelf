@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
   Await,
   data,
@@ -316,6 +316,17 @@ export default function CatalogBook() {
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const olid = book.key.replace("/works/", "");
+  const mainCover =
+    linkedCover ?? (book.coverId ? coverUrl(book.coverId, "L") : null);
+  // Open Library's other covers wait for this one: all of them at once
+  // held the one that matters up behind a slow, rate-limited server.
+  // Three seconds at most, so a stuck cover doesn't hold them for good.
+  const [settledFor, setSettledFor] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledFor(book.key), 3000);
+    return () => clearTimeout(timer);
+  }, [book.key]);
+  const othersReady = !mainCover || settledFor === book.key;
 
   // Laid out as a book's own Edit on a shelf: the cover and facts down the
   // side, the form beside them, and the rarer actions as rows under it
@@ -334,9 +345,10 @@ export default function CatalogBook() {
       <div className="mt-6 flex flex-col gap-6 md:flex-row md:gap-12 lg:gap-16">
         <aside className="flex-shrink-0 space-y-4 md:w-[200px] md:self-start lg:w-[240px]">
           <BookCover
-            cover={
-              linkedCover ?? (book.coverId ? coverUrl(book.coverId, "L") : null)
-            }
+            key={mainCover ?? "none"}
+            cover={mainCover}
+            priority
+            onSettled={() => setSettledFor(book.key)}
             size="L"
             title={book.title}
             author={book.author}
@@ -409,6 +421,7 @@ export default function CatalogBook() {
             book={book}
             linkedCover={linkedCover}
             covers={covers}
+            othersReady={othersReady}
             copies={copies.length}
             next={next}
           />
@@ -571,12 +584,15 @@ function FixForm({
   book,
   linkedCover,
   covers,
+  othersReady,
   copies,
   next,
 }: {
   book: Data["book"];
   linkedCover: Data["linkedCover"];
   covers: Data["covers"];
+  // Whether the page's own cover is in, so these can start
+  othersReady: boolean;
   copies: number;
   next: string | null;
 }) {
@@ -717,7 +733,9 @@ function FixForm({
                           }`}
                         >
                           <BookCover
-                            cover={coverUrl(id)}
+                            // Starts afresh once it may load
+                            key={othersReady ? "ready" : "waiting"}
+                            cover={othersReady ? coverUrl(id) : null}
                             title={book.title}
                             author={book.author}
                             compact
