@@ -296,6 +296,7 @@ export async function lendingActions({
       return data({ timeAsked: true });
     }
     const weeks = loanWeeks(formData.get("weeks"), EXTEND_WEEKS);
+    const note = String(formData.get("note") ?? "").trim().slice(0, REQUEST_NOTE_MAX) || null;
     const borrower = await getUserById(userId);
     if (!borrower) throw new Response("User not found", { status: 404 });
     const borrowerName = `${borrower.firstname} ${borrower.surname}`;
@@ -306,6 +307,7 @@ export async function lendingActions({
       book.id,
       book.title,
       weeks,
+      note,
     );
     const owner = await getUserEmailById(book.userId);
     if (owner && owner.emailNotifications && owner.emailVerifiedAt) {
@@ -316,6 +318,7 @@ export async function lendingActions({
         borrowerName,
         bookTitle: book.title,
         weeks,
+        note,
         dueDate: book.dueDate
           ? formatDate(book.dueDate, { month: "long", day: "numeric" }, owner.timeZone ?? undefined)
           : null,

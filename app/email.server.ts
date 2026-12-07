@@ -257,6 +257,7 @@ export function renderExtensionRequest({
   borrowerName,
   bookTitle,
   weeks,
+  note,
   dueDate,
 }: {
   toUserId?: string;
@@ -264,6 +265,8 @@ export function renderExtensionRequest({
   borrowerName: string;
   bookTitle: string;
   weeks: number;
+  // What the borrower said with it
+  note?: string | null;
   // When it's due back now, already written out for the owner
   dueDate?: string | null;
 }) {
@@ -271,10 +274,12 @@ export function renderExtensionRequest({
   const more = `${weeks} more ${weeks === 1 ? "week" : "weeks"}`;
   const subject = `${borrowerName} would like ${more} with ${bookTitle}`;
   const due = dueDate ? ` It's due back ${dueDate}.` : "";
+  const said = note?.trim() || null;
   const html = layout({
     preheader: `Say yes or no from your notifications.`,
     content: `
         ${paragraph(`Hi ${esc(toName)}, <strong style="color: ${ink};">${esc(borrowerName)}</strong> would like ${more} with <strong style="color: ${ink};">${esc(bookTitle)}</strong>.${esc(due)}`)}
+        ${said ? `<blockquote style="margin: 16px 0 0; padding: 0 0 0 12px; border-left: 2px solid ${line}; font-size: 15px; line-height: 1.5; color: ${body}; white-space: pre-wrap;">${esc(said)}</blockquote>` : ""}
         ${button(link, "See the request")}`,
     footer: optOutFooter(
       toUserId,
@@ -285,7 +290,7 @@ export function renderExtensionRequest({
   const text = `Hi ${toName},
 
 ${borrowerName} would like ${more} with ${bookTitle}.${due}
-
+${said ? `\nThey said: ${said}\n` : ""}
 Say yes or no here: ${link}
 
 ${optOutText(toUserId, "requests", "Stop emails about borrow requests")}`;

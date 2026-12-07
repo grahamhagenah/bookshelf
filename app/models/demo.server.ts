@@ -1821,6 +1821,7 @@ export async function respondAsDemoPersona(notificationId: string) {
       bookId: true,
       bookTitle: true,
       message: true,
+      weeks: true,
       receiver: {
         select: { id: true, firstname: true, surname: true, demoGroup: true },
       },
@@ -1856,7 +1857,7 @@ export async function respondAsDemoPersona(notificationId: string) {
 
   // More time with a book borrowed from them: of course
   if (notification.type === "EXTENSION_REQUEST" && notification.bookId) {
-    await extendLoan(notification.bookId, Number(notification.message) || 1);
+    await extendLoan(notification.bookId, notification.weeks ?? 1);
     await createLoanExtendedNotification(
       persona.id,
       notification.senderId,

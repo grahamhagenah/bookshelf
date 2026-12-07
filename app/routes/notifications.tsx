@@ -216,7 +216,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const ownerName = owner ? `${owner.firstname} ${owner.surname}` : "Your friend";
     const title = notification.bookTitle ?? book.title;
     if (answer === "approve") {
-      await extendLoan(notification.bookId!, Number(notification.message) || 1);
+      await extendLoan(notification.bookId!, notification.weeks ?? 1);
       await createLoanExtendedNotification(
         userId,
         notification.senderId,
@@ -321,6 +321,8 @@ interface ActivityNotification {
   bookTitle?: string | null;
   // What an announcement from Stacks says; a group's name
   message?: string | null;
+  // More weeks asked for, on a request for more time
+  weeks?: number | null;
   groupId?: string | null;
   createdAt: string | Date;
   sender?: { profileEmoji: string | null } | null;
@@ -600,11 +602,12 @@ function ActivityItem({
       );
       break;
     case "EXTENSION_REQUEST": {
-      const weeks = Number(notification.message) || 1;
+      const weeks = notification.weeks ?? 1;
       text = (
         <>
           {name} would like {weeks} more {weeks === 1 ? "week" : "weeks"} with{" "}
           {book}
+          {notification.message ? <Quote text={notification.message} /> : null}
         </>
       );
       actions = (

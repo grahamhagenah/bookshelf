@@ -49,11 +49,16 @@ const request = (bookId: string) =>
 test("the borrower asks once for more time, and a yes moves the due date and tells them", async () => {
   const { sam, me, book, dueDate } = await lent();
 
-  await onBook(me.id, book.id, { intent: "askForTime", weeks: "2" });
+  await onBook(me.id, book.id, { intent: "askForTime", weeks: "2", note: "  Halfway through, slow week  " });
   await onBook(me.id, book.id, { intent: "askForTime", weeks: "4" });
   expect(await prisma.notification.count({ where: { type: "EXTENSION_REQUEST", bookId: book.id } })).toBe(1);
   const asked = await request(book.id);
-  expect(asked).toMatchObject({ receiverId: sam.id, senderId: me.id, message: "2" });
+  expect(asked).toMatchObject({
+    receiverId: sam.id,
+    senderId: me.id,
+    weeks: 2,
+    message: "Halfway through, slow week",
+  });
 
   await onNotifications(sam.id, { notificationId: asked.id, extension: "approve" });
   const after = await prisma.book.findUniqueOrThrow({ where: { id: book.id } });

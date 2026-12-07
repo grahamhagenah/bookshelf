@@ -53,6 +53,7 @@ export async function getUserById(id: User["id"]) {
           bookId: true,
           bookTitle: true,
           message: true,
+          weeks: true,
           groupId: true,
           createdAt: true,
           sender: { select: { profileEmoji: true } },
@@ -204,7 +205,7 @@ export function getAnnouncementRecipients() {
 export function getReceivedNotification(userId: string, notificationId: string) {
   return prisma.notification.findFirst({
     where: { id: notificationId, receiverId: userId },
-    select: { id: true, type: true, senderId: true, bookId: true, bookTitle: true, message: true },
+    select: { id: true, type: true, senderId: true, bookId: true, bookTitle: true, message: true, weeks: true },
   });
 }
 
@@ -892,11 +893,14 @@ export function createExtensionRequestNotification(
   bookId: string,
   bookTitle: string,
   weeks: number,
+  // Why they'd like longer, if they said
+  note: string | null = null,
 ) {
   return prisma.notification.create({
     data: {
       type: "EXTENSION_REQUEST",
-      message: String(weeks),
+      weeks,
+      message: note?.trim().slice(0, REQUEST_NOTE_MAX) || null,
       receiver: { connect: { id: receiverId } },
       sender: { connect: { id: senderId } },
       senderName,
@@ -907,14 +911,14 @@ export function createExtensionRequestNotification(
   });
 }
 
-// How many more weeks a borrower has asked for and is waiting to hear
-// about, if they have
+// The more time a borrower has asked for and is waiting to hear about, if
+// they have: how many weeks, and what they said
 export async function pendingExtension(bookId: string, borrowerId: User["id"]) {
   const request = await prisma.notification.findFirst({
     where: { type: "EXTENSION_REQUEST", bookId, senderId: borrowerId, actionTaken: null },
-    select: { message: true },
+    select: { weeks: true, message: true },
   });
-  return request ? Number(request.message) || null : null;
+  return request ? { weeks: request.weeks ?? 1, note: request.message } : null;
 }
 
 // The owner said no to more time
