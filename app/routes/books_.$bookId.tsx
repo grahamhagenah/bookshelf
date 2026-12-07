@@ -64,7 +64,7 @@ import { getPin } from "~/profile.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 import { timeZoneFromRequest } from "~/time-zone";
-import { cleanSubjects, stripMarkdown, workPath } from "~/utils";
+import { cleanSubjects, stripMarkdown, useOptionalUser, workPath } from "~/utils";
 
 interface BreadcrumbData {
   book: {
@@ -300,6 +300,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 export default function BookDetailsPage() {
   const { monthDay } = useDates();
   const data = useLoaderData<typeof loader>();
+  const user = useOptionalUser();
   const actionData = useActionData<typeof action>() as {
     success?: boolean;
     refreshed?: boolean;
@@ -894,45 +895,26 @@ export default function BookDetailsPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-sm">
                     <p className="font-medium text-stone-800 dark:text-stone-200">
-                      Refresh from Open Library
+                      Fill in missing details
                     </p>
                     <p className="text-stone-500 dark:text-stone-400">
-                      Fill in the year, pages, publisher, subjects and
-                      description.
-                      {data.book.openLibraryKey ? (
-                        <>
-                          {" "}
-                          <a
-                            href={`https://openlibrary.org${data.book.openLibraryKey}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline underline-offset-2 hover:text-stone-800 dark:hover:text-stone-200"
-                          >
-                            View on Open Library
-                          </a>
-                        </>
-                      ) : null}
+                      Looks up the cover, year, pages, publisher, subjects and
+                      description. What you&rsquo;ve already filled in stays.
                     </p>
-                    {data.book.openLibraryKey ? (
-                      // Open Library is a wiki: a fix made there is a fix for
-                      // everyone who adds the book after
-                      <p className="mt-1 text-stone-500 dark:text-stone-400">
-                        Something wrong at the source?{" "}
+                    {/* Where the details come from, for the admin only */}
+                    {user?.isAdmin && data.book.openLibraryKey ? (
+                      <p className="mt-1 flex flex-wrap gap-x-3 text-stone-500 dark:text-stone-400">
                         <a
-                          href={`https://openlibrary.org${data.book.openLibraryKey}/edit`}
+                          href={`https://openlibrary.org${data.book.openLibraryKey}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="underline underline-offset-2 hover:text-stone-800 dark:hover:text-stone-200"
                         >
-                          Fix it on Open Library
+                          View on Open Library
                         </a>
-                        , then refresh.
+                        <FixInCatalog workKey={data.book.openLibraryKey} />
                       </p>
                     ) : null}
-                    <FixInCatalog
-                      workKey={data.book.openLibraryKey}
-                      className="mt-1 inline-block"
-                    />
                     {refreshResult ? (
                       <p className="mt-1 text-stone-800 dark:text-stone-200">
                         {refreshResult.message}
@@ -946,7 +928,7 @@ export default function BookDetailsPage() {
                       disabled={isRefreshing}
                       className={`${quietButton("lg")} ${isRefreshing ? "opacity-60 cursor-wait" : ""}`}
                     >
-                      {isRefreshing ? "Refreshing…" : "Refresh"}
+                      {isRefreshing ? "Looking…" : "Look up"}
                     </button>
                   </Form>
                 </div>
