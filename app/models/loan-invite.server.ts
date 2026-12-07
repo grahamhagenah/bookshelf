@@ -108,6 +108,98 @@ export async function lendByEmail(
   return { ok: true, borrowerId: person.id, invited: true };
 }
 
+// A book lent by name only, now with an email for the borrower: they get
+// what they have on loan and their own reminders. Someone new becomes a
+// waiting account, as if lent by email from the start, keeping every loan
+// made to them by name. An address already on Stacks takes over this loan.
+export async function emailNameBorrower(
+  lenderId: User["id"],
+  book: Pick<Book, "id" | "title" | "borrowerId">,
+  email: string,
+): Promise<LendResult> {
+  const lender = await prisma.user.findUnique({
+    where: { id: lenderId },
+    select: { firstname: true, surname: true, demoGroup: true, emailVerifiedAt: true },
+  });
+  if (!lender) return { ok: false, error: "Something went wrong. Please try again." };
+  if (lender.demoGroup) return { ok: false, error: "The demo can't send email." };
+  if (!lender.emailVerifiedAt) {
+    return { ok: false, error: "Confirm your email first, so they know the email is really from you." };
+  }
+  if (!validateEmail(email.trim())) return { ok: false, error: "That email address doesn't look right." };
+  const borrower = book.borrowerId
+    ? await prisma.user.findUnique({
+        where: { id: book.borrowerId },
+        select: { id: true, nameOnly: true },
+      })
+    : null;
+  if (!borrower?.nameOnly) return { ok: false, error: "This book isn't lent by name." };
+
+  const address = normalizeEmail(email.trim());
+  const lenderName = `${lender.firstname} ${lender.surname}`.trim();
+  const shelf = await shelfIds(lenderId);
+  const existing = await prisma.user.findUnique({
+    where: { email: address },
+    select: { id: true, invitedAt: true },
+  });
+  if (existing && shelf.includes(existing.id)) {
+    return { ok: false, error: "That's someone on your own shelf." };
+  }
+  if (existing && !(await canInteract(lenderId, existing.id))) {
+    return { ok: false, error: "That address can't borrow from you." };
+  }
+  if (!existing || existing.invitedAt) {
+    const recentInvites = await prisma.lendingHistory.count({
+      where: {
+        book: { userId: { in: shelf } },
+        borrowedAt: { gte: new Date(Date.now() - DAY) },
+        borrower: { invitedAt: { not: null } },
+      },
+    });
+    if (recentInvites >= INVITES_PER_DAY) {
+      return {
+        ok: false,
+        error: `You can email ${INVITES_PER_DAY} people who aren't on Stacks each day. Try again tomorrow.`,
+      };
+    }
+  }
+
+  // Someone new: the name becomes their waiting account
+  if (!existing) {
+    await prisma.user.update({
+      where: { id: borrower.id },
+      data: {
+        email: address,
+        nameOnly: false,
+        listedById: null,
+        invitedAt: new Date(),
+        emailNotifications: true,
+        weeklyDigest: true,
+      },
+    });
+    await sendLoanInvite(borrower.id, { throttle: false });
+    return { ok: true, borrowerId: borrower.id, invited: true };
+  }
+
+  // Someone with an account: this loan is theirs now
+  await prisma.$transaction([
+    prisma.book.update({ where: { id: book.id }, data: { borrowerId: existing.id } }),
+    prisma.lendingHistory.updateMany({
+      where: { bookId: book.id, borrowerId: borrower.id, returnedAt: null },
+      data: { borrowerId: existing.id },
+    }),
+  ]);
+  if (existing.invitedAt) {
+    await sendLoanInvite(existing.id, { throttle: false });
+    return { ok: true, borrowerId: existing.id, invited: true };
+  }
+  await createBookApprovedNotification(lenderId, existing.id, lenderName, book.title, book.id);
+  if ((await getFriendStatus(lenderId, existing.id)) === "none") {
+    await createNotification(lenderId, existing.id, lenderName);
+  }
+  return { ok: true, borrowerId: existing.id, invited: false };
+}
+
 // Lending by name only, to someone with no email to give: a neighbor, a
 // child, a class. They're a name in the lender's records, not an account:
 // nothing is sent to them, and reminders come to the lender. Lending to

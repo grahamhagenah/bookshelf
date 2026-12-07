@@ -15,7 +15,7 @@ import {
 import { circleOf, inCircle } from "~/models/circle.server";
 import { canInteract, respondAsDemoPersona } from "~/models/demo.server";
 import { handOn, leaveHold, passStraightOn, placeHold } from "~/models/hold.server";
-import { lendByEmail, lendByName } from "~/models/loan-invite.server";
+import { emailNameBorrower, lendByEmail, lendByName } from "~/models/loan-invite.server";
 import { nameList } from "~/models/name-list.server";
 import {
   getUserById,
@@ -326,6 +326,16 @@ export async function lendingActions({
     }
     await respondAsDemoPersona(request.id);
     return data({ timeAsked: true });
+  }
+
+  // A book lent by name: send it to the borrower's email after all
+  if (intent === "emailBorrower") {
+    if (!managerIds.includes(book.userId)) {
+      throw new Response("Unauthorized", { status: 403 });
+    }
+    const result = await emailNameBorrower(userId, book, String(formData.get("email") ?? ""));
+    if (!result.ok) return data({ emailError: result.error }, { status: 400 });
+    return data({ borrowerEmailed: true });
   }
 
   if (intent === "extendLoan" || intent === "markReturned") {

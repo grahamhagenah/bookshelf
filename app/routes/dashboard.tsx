@@ -1590,6 +1590,13 @@ function Lending({ lending }: { lending: Lending }) {
       <h2 id="lending" className={sectionHeading}>
         Lending
       </h2>
+      {/* Borrowers who aren't on Stacks: names only, and invites waiting */}
+      <p className={`mt-1 text-sm ${mutedClass}`}>
+        {lending.overview.nameOnlyBorrowers.toLocaleString()} lent to by
+        name only ({lending.overview.nameOnlyOut} with a book now) ·{" "}
+        {lending.overview.waitingInvites.toLocaleString()} invited by email,
+        not signed up yet
+      </p>
       <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-10">
         <div>
           <h3 className={subheadingClass}>
