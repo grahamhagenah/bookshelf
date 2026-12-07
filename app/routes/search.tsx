@@ -378,14 +378,14 @@ function SearchResultItem({
 
   return (
     <li className="py-4">
-      {/* On a phone the buttons take a row of their own under the cover and
-          title, as three don't fit beside the cover; from sm, beside it */}
+      {/* The cover down the side; the title, details and buttons beside
+          it. The buttons' labels are short on a phone so all three fit */}
       <fetcher.Form
         method="post"
-        className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:grid-rows-[auto_1fr]"
+        className="grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr] gap-x-4"
       >
         {/* The cover and title open the book's own page; the buttons stay here */}
-        <WorkLink workKey={book.key} className="self-start sm:row-span-2">
+        <WorkLink workKey={book.key} className="row-span-2 self-start">
           <BookCover
             shape
             cover={
@@ -398,7 +398,7 @@ function SearchResultItem({
             author={author}
             sizes="96px"
             // About as tall as the title, details and buttons beside it
-            className="w-[72px] sm:w-24"
+            className="w-[84px] sm:w-24"
           />
         </WorkLink>
         <div className="min-w-0">
@@ -459,8 +459,8 @@ function SearchResultItem({
           <input type="hidden" name="openLibraryKey" value={book.key ?? ""} />
 
         </div>
-        <div className="col-span-2 sm:col-span-1 sm:col-start-2">
-          <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-2">
+        <div className="col-start-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="submit"
               disabled={isAdding || isAdded || alreadyInLibrary}
@@ -486,7 +486,7 @@ function SearchResultItem({
                   ? "On your shelf"
                   : isAdding
                     ? "Adding…"
-                    : "Add to my shelf"}
+                    : <Short phone="Add" full="Add to my shelf" />}
             </button>
             {/* Don't own it? Keep an eye out for it on friends' shelves */}
             {isAdded || alreadyInLibrary ? null : wanted ? (
@@ -494,7 +494,7 @@ function SearchResultItem({
                 className={`inline-flex items-center gap-1.5 border border-transparent px-1 py-1.5 text-sm text-stone-500 dark:text-stone-400 ${forWant ? "order-first" : ""}`}
               >
                 <BookmarkIcon size={14} />
-                On your Want to read list
+                <Short phone="On your list" full="On your Want to read list" />
               </span>
             ) : (
               <button
@@ -509,7 +509,7 @@ function SearchResultItem({
                 }`}
               >
                 <BookmarkIcon size={14} />
-                Want to read
+                <Short phone="Want" full="Want to read" />
               </button>
             )}
             {/* Read it but don't own it: a library book, a friend's
@@ -529,7 +529,7 @@ function SearchResultItem({
                 className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 px-3 py-1.5 text-sm text-stone-700 transition-colors hover:border-stone-400 dark:border-stone-700 dark:text-stone-200 dark:hover:border-stone-500"
               >
                 <ReadIcon size={14} />
-                I read it
+                <Short phone="Read" full="I read it" />
               </button>
             )}
           </div>
@@ -549,6 +549,18 @@ function SearchResultItem({
         </div>
       </fetcher.Form>
     </li>
+  );
+}
+
+// A button's label, cut short on a phone so the row fits beside the cover.
+// Each short one starts or sits inside the full one, so what's read out
+// still matches what's seen.
+function Short({ phone, full }: { phone: string; full: string }) {
+  return (
+    <>
+      <span className="sm:hidden">{phone}</span>
+      <span className="hidden sm:inline">{full}</span>
+    </>
   );
 }
 
