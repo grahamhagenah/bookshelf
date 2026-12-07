@@ -515,13 +515,7 @@ export function LoanCard({ data }: { data: BookData }) {
         {/* Someone lent to by name can't be reached here; their reminders
             come to the owner instead */}
         {borrower.nameOnly ? (
-          <div className="sm:pl-5">
-            <p className={label}>Lent by name</p>
-            <p className="mt-2 text-stone-500 dark:text-stone-400">
-              {name} isn&apos;t on Stacks, so reminders come to you when
-              it&apos;s nearly due and if it&apos;s late.
-            </p>
-          </div>
+          <EmailBorrower name={name} />
         ) : (
           <div className="sm:pl-5">
             <p className={label}>
@@ -889,5 +883,49 @@ export function AskForTime({ data }: { data: BookData }) {
         ))}
       </div>
     </ask.Form>
+  );
+}
+
+// For a book lent by name only: give the borrower's email, and the loan
+// goes to them, reminders and all
+function EmailBorrower({ name }: { name: string }) {
+  const send = useFetcher<{ borrowerEmailed?: boolean; emailError?: string }>();
+  const sending = send.state !== "idle";
+  const label = "text-sm text-stone-500 dark:text-stone-400";
+  return (
+    <div className="sm:pl-5">
+      <p className={label}>Lent by name</p>
+      <p className="mt-2 text-stone-500 dark:text-stone-400">
+        {name} isn&apos;t on Stacks, so reminders come to you. Add their
+        email and they&apos;ll get the loan and their own reminders.
+      </p>
+      <send.Form method="post" className="mt-2 flex gap-1.5">
+        <input type="hidden" name="intent" value="emailBorrower" />
+        <label htmlFor="borrower-email" className="sr-only">
+          {name}&apos;s email
+        </label>
+        <input
+          id="borrower-email"
+          name="email"
+          type="email"
+          required
+          autoComplete="off"
+          placeholder={`${name}'s email`}
+          className="min-w-0 flex-1 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
+        />
+        <button
+          type="submit"
+          disabled={sending}
+          className="flex-shrink-0 rounded-md border border-stone-200 dark:border-stone-700 px-3 py-1.5 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors disabled:opacity-60"
+        >
+          {sending ? "Sending…" : "Send"}
+        </button>
+      </send.Form>
+      {send.data?.emailError ? (
+        <p role="alert" className="mt-2 text-xs text-danger-700 dark:text-danger-400">
+          {send.data.emailError}
+        </p>
+      ) : null}
+    </div>
   );
 }

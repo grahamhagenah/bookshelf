@@ -123,3 +123,20 @@
     color: var(--color-stone-500);
   }
 }
+
+/* Dropdowns draw their own arrow: the browser's sits hard against the
+   right edge, and where depends on the browser. A stone chevron 0.75rem
+   in, with room kept for it so a long choice never runs under it. Outside
+   any layer, so it wins over a select's own px- padding; one that draws
+   its own arrow (appearance-none) is left alone */
+select:not([multiple], [size], .appearance-none) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 0.875rem;
+  padding-right: 2.25rem;
+}
+.dark select:not([multiple], [size], .appearance-none) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8a29e' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}

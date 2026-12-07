@@ -5,6 +5,7 @@ import { requestPasswordReset } from "../reset-password.server";
 
 import {
   claimInvite,
+  emailNameBorrower,
   getInvite,
   lendByEmail,
   lendByName,
@@ -176,4 +177,43 @@ test("lending by name only needs no email from anyone, and sends none", async ()
   expect(await nameList(priya.id)).toHaveLength(1);
 
   expect(await lendByName(walt.id, theirs, { name: "  ", weeks: 2 })).toMatchObject({ ok: false });
+});
+
+test("a book lent by name can be sent to the borrower's email: they become a waiting account, keeping their loans", async () => {
+  const jessy = await makeUser("Jessy");
+  const first = await makeBook(jessy.id, "Circe");
+  const second = await makeBook(jessy.id, "Piranesi");
+  const lent = await lendByName(jessy.id, first, { name: "Mama", weeks: 4 });
+  await lendByName(jessy.id, second, { name: "Mama", weeks: 4 });
+  if (!lent.ok) throw new Error("not lent");
+  const book = await prisma.book.findUniqueOrThrow({ where: { id: first.id } });
+
+  const email = address();
+  expect(await emailNameBorrower(jessy.id, book, email)).toMatchObject({ ok: true, invited: true });
+  const mama = await prisma.user.findUniqueOrThrow({ where: { id: lent.borrowerId } });
+  expect(mama).toMatchObject({ email, nameOnly: false, emailNotifications: true, listedById: null });
+  expect(mama.invitedAt).not.toBe(null);
+  // Both books are still hers, and she's off the shelf's list of names
+  expect(await prisma.book.count({ where: { borrowerId: mama.id } })).toBe(2);
+  expect((await nameList(jessy.id)).map((person) => person.id)).not.toContain(mama.id);
+
+  // Only for a book lent by name
+  const again = await prisma.book.findUniqueOrThrow({ where: { id: first.id } });
+  expect(await emailNameBorrower(jessy.id, again, address())).toMatchObject({ ok: false });
+});
+
+test("an email already on Stacks takes over just that loan", async () => {
+  const jessy = await makeUser("Jessy");
+  const sam = await makeUser("Sam");
+  const book = await makeBook(jessy.id, "Circe");
+  const lent = await lendByName(jessy.id, book, { name: "Sam", weeks: 4 });
+  if (!lent.ok) throw new Error("not lent");
+  const out = await prisma.book.findUniqueOrThrow({ where: { id: book.id } });
+
+  expect(await emailNameBorrower(jessy.id, out, sam.email)).toMatchObject({ ok: true, invited: false, borrowerId: sam.id });
+  expect((await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).borrowerId).toBe(sam.id);
+  const history = await prisma.lendingHistory.findFirstOrThrow({ where: { bookId: book.id } });
+  expect(history.borrowerId).toBe(sam.id);
+  // The name stays as it was
+  expect((await prisma.user.findUniqueOrThrow({ where: { id: lent.borrowerId } })).nameOnly).toBe(true);
 });

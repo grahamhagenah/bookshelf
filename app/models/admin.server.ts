@@ -250,6 +250,9 @@ export async function getBookOverview() {
     returnedMonth,
     recent,
     popular,
+    nameOnlyBorrowers,
+    nameOnlyOut,
+    waitingInvites,
   ] = await Promise.all([
     prisma.book.count({ where: onShelf }),
     prisma.book.count({ where: { ...onShelf, createdAt: { gte: daysAgo(7) } } }),
@@ -284,6 +287,16 @@ export async function getBookOverview() {
       orderBy: { _count: { openLibraryKey: "desc" } },
       take: 8,
     }),
+    // People lent to by name only, never asked to join: each one someone
+    // who could have been invited
+    prisma.user.count({
+      where: { nameOnly: true, demoGroup: null, lendingHistory: { some: { book: onShelf } } },
+    }),
+    prisma.book.count({ where: { ...onShelf, borrower: { nameOnly: true } } }),
+    // Lent to by email and sent the link, not yet signed up
+    prisma.user.count({
+      where: { invitedAt: { not: null }, nameOnly: false, demoGroup: null },
+    }),
   ]);
 
   // One copy of each popular title, for its cover and name
@@ -313,6 +326,9 @@ export async function getBookOverview() {
     coverShare: total ? withCover / total : 0,
     loansMonth,
     typicalLoanDays,
+    nameOnlyBorrowers,
+    nameOnlyOut,
+    waitingInvites,
     recent,
     popular: popular
       .map((row) => ({ copies: row._count._all, book: firstCopy.get(row.openLibraryKey!) }))
