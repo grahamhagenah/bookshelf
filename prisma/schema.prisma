@@ -308,6 +308,8 @@ model CatalogBook {
   // Looked over in the dashboard's catalog and left as it is: off the
   // list of books that need a look
   reviewedAt DateTime?
+  // The fix made on Open Library too, by hand with someone's own account
+  upstreamAt DateTime?
   updatedAt DateTime @updatedAt
 }
 
