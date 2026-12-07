@@ -17,7 +17,9 @@ export function GuidePage({
   children,
   cta = true,
 }: {
-  eyebrow: string;
+  // A small line above the title, for what's worth saying there (when
+  // the terms last changed), not a label repeating the title
+  eyebrow?: string;
   title: string;
   intro: React.ReactNode;
   children: React.ReactNode;
@@ -26,8 +28,10 @@ export function GuidePage({
 }) {
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10 md:px-8 md:py-14">
-      <p className="text-sm font-semibold text-stone-500 dark:text-stone-400">{eyebrow}</p>
-      <h1 className="mt-2 text-balance text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-50 sm:text-4xl">
+      {eyebrow ? (
+        <p className="mb-2 text-sm font-semibold text-stone-500 dark:text-stone-400">{eyebrow}</p>
+      ) : null}
+      <h1 className="text-balance text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-50 sm:text-4xl">
         {title}
       </h1>
       <p className="mt-4 text-pretty text-lg leading-relaxed text-stone-600 dark:text-stone-300">
