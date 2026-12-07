@@ -113,11 +113,17 @@ export async function getHealth() {
 }
 
 const person = {
-  select: { id: true, firstname: true, surname: true },
+  select: { id: true, firstname: true, surname: true, profileEmoji: true },
 } as const;
 // Someone lent to: a borrower can be a name only, someone not on Stacks
 const borrowerOf = {
-  select: { id: true, firstname: true, surname: true, nameOnly: true },
+  select: {
+    id: true,
+    firstname: true,
+    surname: true,
+    nameOnly: true,
+    profileEmoji: true,
+  },
 } as const;
 
 // The numbers beside the dashboard's tabs, for every admin page: people,
@@ -149,6 +155,8 @@ export async function getLending() {
       select: {
         id: true,
         title: true,
+        author: true,
+        cover: true,
         openLibraryKey: true,
         userId: true,
         borrowedAt: true,
@@ -175,6 +183,8 @@ export async function getLending() {
           select: {
             id: true,
             title: true,
+            author: true,
+            cover: true,
             openLibraryKey: true,
             userId: true,
             user: person,
@@ -187,13 +197,15 @@ export async function getLending() {
       select: {
         id: true,
         title: true,
+        author: true,
+        cover: true,
         lendCount: true,
         openLibraryKey: true,
         userId: true,
         user: person,
       },
       orderBy: { lendCount: "desc" },
-      take: 5,
+      take: 6,
     }),
     prisma.lendingHistory.findMany({
       where: { book: { user: real } },
@@ -201,11 +213,17 @@ export async function getLending() {
     }),
   ]);
 
-  const byLender = new Map<string, { name: string; loans: number }>();
+  const byLender = new Map<
+    string,
+    { name: string; firstname: string; surname: string; icon: string | null; loans: number }
+  >();
   for (const { book } of loans) {
-    const { id, firstname, surname } = book.user;
+    const { id, firstname, surname, profileEmoji } = book.user;
     const entry = byLender.get(id) ?? {
       name: `${firstname} ${surname}`,
+      firstname,
+      surname,
+      icon: profileEmoji,
       loans: 0,
     };
     entry.loans += 1;
@@ -217,6 +235,91 @@ export async function getLending() {
     .slice(0, 5);
 
   return { out, returned, mostLent, topLenders };
+}
+
+// The Books tab at a glance: how many, how fast they're coming in and
+// going out, the newest arrivals and the titles on the most shelves
+export async function getBookOverview() {
+  const onShelf = { user: real };
+  const [
+    total,
+    addedWeek,
+    addedMonth,
+    withCover,
+    loansMonth,
+    returnedMonth,
+    recent,
+    popular,
+  ] = await Promise.all([
+    prisma.book.count({ where: onShelf }),
+    prisma.book.count({ where: { ...onShelf, createdAt: { gte: daysAgo(7) } } }),
+    prisma.book.count({ where: { ...onShelf, createdAt: { gte: daysAgo(30) } } }),
+    prisma.book.count({ where: { ...onShelf, NOT: { cover: "" } } }),
+    prisma.lendingHistory.count({
+      where: { book: onShelf, borrowedAt: { gte: daysAgo(30) } },
+    }),
+    prisma.lendingHistory.findMany({
+      where: { book: onShelf, returnedAt: { gte: daysAgo(90) } },
+      select: { borrowedAt: true, returnedAt: true },
+    }),
+    prisma.book.findMany({
+      where: onShelf,
+      orderBy: { createdAt: "desc" },
+      take: 12,
+      select: {
+        id: true,
+        title: true,
+        author: true,
+        cover: true,
+        openLibraryKey: true,
+        userId: true,
+        createdAt: true,
+        user: person,
+      },
+    }),
+    prisma.book.groupBy({
+      by: ["openLibraryKey"],
+      where: { ...onShelf, openLibraryKey: { not: null } },
+      _count: { _all: true },
+      orderBy: { _count: { openLibraryKey: "desc" } },
+      take: 8,
+    }),
+  ]);
+
+  // One copy of each popular title, for its cover and name
+  const keys = popular.map((row) => row.openLibraryKey!);
+  const copies = await prisma.book.findMany({
+    where: { ...onShelf, openLibraryKey: { in: keys } },
+    orderBy: { cover: "desc" },
+    select: { openLibraryKey: true, title: true, author: true, cover: true, userId: true },
+  });
+  const firstCopy = new Map<string, (typeof copies)[number]>();
+  for (const copy of copies) {
+    if (!firstCopy.has(copy.openLibraryKey!)) firstCopy.set(copy.openLibraryKey!, copy);
+  }
+
+  // How long a loan lasts, over the loans back in the last 90 days
+  const days = returnedMonth
+    .filter((loan) => loan.returnedAt)
+    .map((loan) => (loan.returnedAt!.getTime() - loan.borrowedAt.getTime()) / DAY);
+  const typicalLoanDays = days.length
+    ? Math.round([...days].sort((a, b) => a - b)[Math.floor(days.length / 2)])
+    : null;
+
+  return {
+    total,
+    addedWeek,
+    addedMonth,
+    coverShare: total ? withCover / total : 0,
+    loansMonth,
+    typicalLoanDays,
+    recent,
+    popular: popular
+      .map((row) => ({ copies: row._count._all, book: firstCopy.get(row.openLibraryKey!) }))
+      .filter((row): row is { copies: number; book: NonNullable<typeof row.book> } =>
+        Boolean(row.book) && row.copies > 1,
+      ),
+  };
 }
 
 // Whether groups are catching on: how many there are, how many people

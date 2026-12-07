@@ -14,6 +14,8 @@ import type {
   MetaFunction,
 } from "react-router";
 
+import Avatar from "~/components/avatar";
+import BookCover from "~/components/book-cover";
 import { DashboardTabs, TABS, type Tab } from "~/components/dashboard-tabs";
 import {
   BookIcon,
@@ -28,8 +30,13 @@ import {
   UserIcon,
 } from "~/components/icons";
 import Layout from "~/components/layout";
-import { primaryButton, quietButton, sectionHeading } from "~/components/ui";
-import { useTimeZone } from "~/components/use-time-zone";
+import {
+  dueToneText,
+  primaryButton,
+  quietButton,
+  sectionHeading,
+} from "~/components/ui";
+import { useDates, useTimeZone } from "~/components/use-time-zone";
 import { formatDate, monthDay } from "~/dates";
 import { sendAnnouncementEmail } from "~/email.server";
 import {
@@ -38,6 +45,7 @@ import {
   getFunnel,
   getAdminGroups,
   getGroupStats,
+  getBookOverview,
   getHealth,
   getLending,
   getTabCounts,
@@ -128,7 +136,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     getNearLimit(),
     getFunnel(),
     getFeedback(),
-    getLending(),
+    Promise.all([getLending(), getBookOverview()]).then(
+      ([lending, overview]) => ({ ...lending, overview }),
+    ),
     getAdminUsers(),
     Promise.all([getDataQuality(), getCoverStatus()]).then(
       ([quality, covers]) => ({
@@ -1372,42 +1382,6 @@ function FeedbackItem({ item }: { item: Data["feedback"][number] }) {
   );
 }
 
-function RankedList({
-  title,
-  rows,
-  empty,
-}: {
-  title: string;
-  rows: { key: string; label: React.ReactNode; sub?: string; value: number }[];
-  empty: string;
-}) {
-  return (
-    <div>
-      <h3 className={subheadingClass}>{title}</h3>
-      {rows.length ? (
-        <ol className="mt-2 space-y-1.5 text-sm">
-          {rows.map((row) => (
-            <li
-              key={row.key}
-              className="flex items-baseline justify-between gap-3"
-            >
-              <span className="min-w-0 truncate text-stone-800 dark:text-stone-200">
-                {row.label}
-                {row.sub ? (
-                  <span className={mutedClass}> · {row.sub}</span>
-                ) : null}
-              </span>
-              <span className={`tabular-nums ${mutedClass}`}>{row.value}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className={`mt-2 text-sm ${mutedClass}`}>{empty}</p>
-      )}
-    </div>
-  );
-}
-
 // Who has a book: a name only is someone the owner lent to who isn't on Stacks
 function Borrower({
   person,
@@ -1423,131 +1397,333 @@ function Borrower({
   );
 }
 
-function Lending({ lending }: { lending: Data["lending"] }) {
+type Lending = Data["lending"];
+interface ShelfBook {
+  id: string;
+  title: string;
+  author: string | null;
+  cover: string;
+  openLibraryKey: string | null;
+  userId: string;
+}
+
+// A cover with its title and a line under it, for the strips of covers
+function CoverTile({
+  book,
+  note,
+  className = "",
+}: {
+  book: Omit<ShelfBook, "id"> & { id?: string };
+  note: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <li className={`min-w-0 ${className}`}>
+      <Link to={bookHref(book)} className="group block">
+        <BookCover
+          cover={book.cover || null}
+          title={book.title}
+          author={book.author}
+          className="aspect-[2/3] w-full rounded-sm shadow-sm transition-opacity group-hover:opacity-85"
+        />
+        <p className="mt-1.5 truncate text-xs font-medium text-stone-800 dark:text-stone-200">
+          {book.title}
+        </p>
+      </Link>
+      <p className={`truncate text-xs ${mutedClass}`}>{note}</p>
+    </li>
+  );
+}
+
+// One loan as a row: the cover, the book, whose it is and who has it
+function LoanRow({
+  book,
+  owner,
+  borrower,
+  when,
+  status,
+}: {
+  book: ShelfBook;
+  owner: { firstname: string; surname: string; profileEmoji: string | null };
+  borrower:
+    | { firstname: string; surname: string; nameOnly: boolean; profileEmoji: string | null }
+    | null;
+  when: string;
+  status: React.ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <Link to={bookHref(book)} className="shrink-0">
+        <BookCover
+          cover={book.cover || null}
+          title={book.title}
+          author={book.author}
+          compact
+          className="aspect-[2/3] w-9 rounded-sm"
+        />
+      </Link>
+      <div className="min-w-0 flex-1 text-sm">
+        <Link
+          to={bookHref(book)}
+          className={`block truncate font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
+        >
+          {book.title}
+        </Link>
+        <p className={`flex min-w-0 items-center gap-1.5 ${mutedClass}`}>
+          <Avatar
+            firstname={owner.firstname}
+            surname={owner.surname}
+            icon={owner.profileEmoji}
+            size="xs"
+          />
+          <span className="truncate">{owner.firstname}</span>
+          <span aria-label="lent to">→</span>
+          {borrower ? (
+            <Avatar
+              firstname={borrower.firstname}
+              surname={borrower.surname}
+              icon={borrower.nameOnly ? null : borrower.profileEmoji}
+              size="xs"
+            />
+          ) : null}
+          <span className="truncate">
+            <Borrower person={borrower} />
+          </span>
+          <span className="hidden whitespace-nowrap sm:inline">· {when}</span>
+        </p>
+      </div>
+      <div className="shrink-0 text-right text-sm tabular-nums">{status}</div>
+    </li>
+  );
+}
+
+// The Books tab's headline numbers and covers: what's coming in, what's
+// popular, then lending
+function BookOverview({
+  overview,
+  out,
+}: {
+  overview: Lending["overview"];
+  out: Lending["out"];
+}) {
   const timeZone = useTimeZone();
+  // Counted as the list below counts them: a day or more past due
+  const late = out.filter(
+    (loan) =>
+      loan.dueDate &&
+      Math.floor((Date.now() - new Date(loan.dueDate).getTime()) / DAY) >= 1,
+  ).length;
+  return (
+    <section aria-labelledby="books-overview">
+      <h2 id="books-overview" className={sectionHeading}>
+        Books
+      </h2>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat
+          label="On shelves"
+          value={overview.total}
+          note={`+${overview.addedWeek.toLocaleString()} this week`}
+          icon={BookIcon}
+          tone="forest"
+        />
+        <Stat label="Added in 30 days" value={overview.addedMonth} />
+        <Stat
+          label="Have a cover"
+          value={`${Math.round(overview.coverShare * 100)}%`}
+          note="of all books"
+        />
+        <Stat
+          label="Out on loan"
+          value={out.length}
+          note={late ? `${late} late` : "none late"}
+          noteClass={late ? warnText : mutedClass}
+          icon={LentIcon}
+        />
+        <Stat label="Loans in 30 days" value={overview.loansMonth} />
+        <Stat
+          label="Typical loan"
+          value={overview.typicalLoanDays === null ? "–" : `${overview.typicalLoanDays} days`}
+          note="last 90 days"
+        />
+      </dl>
+
+      {overview.recent.length ? (
+        <div className="mt-8">
+          <h3 className={subheadingClass}>Just added</h3>
+          <ul className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-12">
+            {overview.recent.map((book, index) => (
+              <CoverTile
+                key={book.id}
+                book={book}
+                // Two rows on a phone
+                className={index >= 8 ? "hidden sm:block" : ""}
+                note={`${book.user.firstname} · ${ago(book.createdAt, timeZone)}`}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {overview.popular.length ? (
+        <div className="mt-8">
+          <h3 className={subheadingClass}>On the most shelves</h3>
+          <ul className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-8">
+            {overview.popular.map(({ book, copies }) => (
+              <CoverTile
+                key={book.openLibraryKey}
+                book={book}
+                note={`${copies} shelves`}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function Lending({ lending }: { lending: Lending }) {
+  const timeZone = useTimeZone();
+  const { dueTone } = useDates();
   return (
     <section aria-labelledby="lending">
       <h2 id="lending" className={sectionHeading}>
         Lending
       </h2>
-      <div className="mt-4">
-        <h3 className={subheadingClass}>
-          Out on loan now{" "}
-          <span className="font-normal tabular-nums">
-            ({lending.out.length})
-          </span>
-        </h3>
-        {lending.out.length ? (
-          <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
-            {lending.out.map((loan) => {
-              const late = loan.dueDate
-                ? Math.floor(
-                    (Date.now() - new Date(loan.dueDate).getTime()) / DAY,
-                  )
-                : null;
-              return (
-                <li
+      <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-10">
+        <div>
+          <h3 className={subheadingClass}>
+            Out on loan now{" "}
+            <span className="font-normal tabular-nums">
+              ({lending.out.length})
+            </span>
+          </h3>
+          {lending.out.length ? (
+            <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
+              {lending.out.map((loan) => {
+                const late = loan.dueDate
+                  ? Math.floor(
+                      (Date.now() - new Date(loan.dueDate).getTime()) / DAY,
+                    )
+                  : null;
+                const tone = loan.dueDate ? dueTone(loan.dueDate) : null;
+                return (
+                  <LoanRow
+                    key={loan.id}
+                    book={loan}
+                    owner={loan.user}
+                    borrower={loan.borrower}
+                    when={
+                      loan.borrowedAt
+                        ? `since ${shortDate(loan.borrowedAt, timeZone)}`
+                        : ""
+                    }
+                    status={
+                      late !== null && late >= 1 ? (
+                        <span className={`font-medium ${dueToneText.late}`}>
+                          {late}d late
+                        </span>
+                      ) : loan.dueDate ? (
+                        <span
+                          className={
+                            tone === "soon" ? `font-medium ${dueToneText.soon}` : mutedClass
+                          }
+                        >
+                          due {shortDate(loan.dueDate, timeZone)}
+                        </span>
+                      ) : null
+                    }
+                  />
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={`mt-2 text-sm ${mutedClass}`}>Nothing out on loan.</p>
+          )}
+        </div>
+        <div>
+          <h3 className={subheadingClass}>Recently returned</h3>
+          {lending.returned.length ? (
+            <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
+              {lending.returned.map((loan) => (
+                <LoanRow
                   key={loan.id}
-                  className="flex items-baseline justify-between gap-3 py-2"
-                >
-                  <span className="min-w-0">
-                    <Link
-                      to={bookHref(loan)}
-                      className={`font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
-                    >
-                      {loan.title}
-                    </Link>
-                    <span className={mutedClass}>
-                      {" "}
-                      · {loan.user.firstname} {loan.user.surname} →{" "}
-                      <Borrower person={loan.borrower} />
-                      {loan.borrowedAt
-                        ? ` · since ${shortDate(loan.borrowedAt, timeZone)}`
-                        : ""}
-                    </span>
-                  </span>
-                  {late !== null && late >= 1 ? (
-                    <span
-                      className={`whitespace-nowrap font-medium tabular-nums ${warnText}`}
-                    >
-                      {late}d late
-                    </span>
-                  ) : loan.dueDate ? (
-                    <span
-                      className={`whitespace-nowrap tabular-nums ${mutedClass}`}
-                    >
-                      due {shortDate(loan.dueDate, timeZone)}
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className={`mt-2 text-sm ${mutedClass}`}>Nothing out on loan.</p>
-        )}
+                  book={loan.book}
+                  owner={loan.book.user}
+                  borrower={loan.borrower}
+                  when={`lent ${shortDate(loan.borrowedAt, timeZone)}`}
+                  status={
+                    loan.returnedAt ? (
+                      <span className={mutedClass}>
+                        back {shortDate(loan.returnedAt, timeZone)}
+                        <span className="block text-xs">
+                          kept{" "}
+                          {Math.max(
+                            1,
+                            Math.round(
+                              (new Date(loan.returnedAt).getTime() -
+                                new Date(loan.borrowedAt).getTime()) /
+                                DAY,
+                            ),
+                          )}
+                          d
+                        </span>
+                      </span>
+                    ) : null
+                  }
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className={`mt-2 text-sm ${mutedClass}`}>Nothing returned yet.</p>
+          )}
+        </div>
       </div>
-      <div className="mt-8">
-        <h3 className={subheadingClass}>Recently returned</h3>
-        {lending.returned.length ? (
-          <ul className="mt-2 divide-y divide-stone-100 text-sm dark:divide-stone-800">
-            {lending.returned.map((loan) => (
-              <li
-                key={loan.id}
-                className="flex items-baseline justify-between gap-3 py-2"
-              >
-                <span className="min-w-0">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-10">
+        <div>
+          <h3 className={subheadingClass}>Most lent</h3>
+          {lending.mostLent.length ? (
+            <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
+              {lending.mostLent.map((book) => (
+                <CoverTile
+                  key={book.id}
+                  book={book}
+                  note={`${book.user.firstname} · lent ${book.lendCount}×`}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className={`mt-2 text-sm ${mutedClass}`}>No loans yet.</p>
+          )}
+        </div>
+        <div>
+          <h3 className={subheadingClass}>Top lenders</h3>
+          {lending.topLenders.length ? (
+            <ol className="mt-3 space-y-2 text-sm">
+              {lending.topLenders.map((lender) => (
+                <li key={lender.id} className="flex items-center gap-2.5">
+                  <Avatar
+                    firstname={lender.firstname}
+                    surname={lender.surname}
+                    icon={lender.icon}
+                    size="sm"
+                  />
                   <Link
-                    to={bookHref(loan.book)}
-                    className={`font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
+                    to={`/dashboard/users/${lender.id}`}
+                    className={`min-w-0 flex-1 truncate text-stone-800 dark:text-stone-200 ${bookLink}`}
                   >
-                    {loan.book.title}
+                    {lender.name}
                   </Link>
-                  <span className={mutedClass}>
-                    {" "}
-                    · {loan.book.user.firstname} {loan.book.user.surname} →{" "}
-                    <Borrower person={loan.borrower} /> ·{" "}
-                    {shortDate(loan.borrowedAt, timeZone)}
+                  <span className={`tabular-nums ${mutedClass}`}>
+                    {lender.loans} {lender.loans === 1 ? "loan" : "loans"}
                   </span>
-                </span>
-                {loan.returnedAt ? (
-                  <span
-                    className={`whitespace-nowrap tabular-nums ${mutedClass}`}
-                  >
-                    back {shortDate(loan.returnedAt, timeZone)}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={`mt-2 text-sm ${mutedClass}`}>Nothing returned yet.</p>
-        )}
-      </div>
-      <div className="mt-8 grid gap-8 sm:grid-cols-2 sm:gap-10">
-        <RankedList
-          title="Most lent books"
-          empty="No loans yet."
-          rows={lending.mostLent.map((book) => ({
-            key: book.id,
-            label: (
-              <Link to={bookHref(book)} className={bookLink}>
-                {book.title}
-              </Link>
-            ),
-            sub: book.user.firstname,
-            value: book.lendCount,
-          }))}
-        />
-        <RankedList
-          title="Top lenders"
-          empty="No loans yet."
-          rows={lending.topLenders.map((lender) => ({
-            key: lender.id,
-            label: lender.name,
-            value: lender.loans,
-          }))}
-        />
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className={`mt-2 text-sm ${mutedClass}`}>No loans yet.</p>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -2121,6 +2297,7 @@ export default function Dashboard() {
         <People users={users} userId={userId} />
       ) : tab === "books" ? (
         <>
+          <BookOverview overview={lending.overview} out={lending.out} />
           <Lending lending={lending} />
           <DataQuality quality={quality} />
         </>
