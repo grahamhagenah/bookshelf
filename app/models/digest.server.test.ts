@@ -40,7 +40,8 @@ test("the digest gathers friends' additions, due dates and want-to-read matches"
   expect(digest.wanted).toEqual([{ title: "The Overstory", friend: "Maya Reader", bookId: null }]);
 
   const { subject, html, text } = renderDigest({ toName: "Me", digest });
-  expect(subject).toContain("Stacks");
+  // From Stacks already, so the subject says what the week holds instead
+  expect(subject).toBe("1 book due back this week");
   expect(html).toContain("The Overstory");
   expect(html).toContain("2 days late");
   expect(text).toContain("Piranesi");

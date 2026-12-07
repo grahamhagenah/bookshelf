@@ -695,8 +695,8 @@ export function renderDigest({
 
   const subject =
     lines.due.length > 0
-      ? `Stacks: ${plural(lines.due.length, "book")} due back this week`
-      : `Stacks: your week with ${plural(lines.activity.length + lines.wanted.length, "update")}`;
+      ? `${plural(lines.due.length, "book")} due back this week`
+      : `Your week with ${plural(lines.activity.length + lines.wanted.length, "update")}`;
   return { subject, html, text };
 }
 
@@ -763,7 +763,8 @@ export function renderAnnouncement({
     .map((part) => part.trim())
     .filter(Boolean);
   const html = layout({
-    preheader: (title ? `${title}. ` : "") + message.slice(0, 120),
+    // The subject is the headline, so the preview starts on the message
+    preheader: message.slice(0, 140),
     masthead: scene(),
     content: `
         ${title ? `<h1 style="margin: 0 0 14px; font-size: 24px; line-height: 1.25; font-weight: 600; color: ${ink};">${esc(title)}</h1>` : ""}
@@ -785,7 +786,8 @@ ${link}
 
 ${optOutText(toUserId, "requests", "Stop email notifications")}`;
   return {
-    subject: title ? `Stacks: ${title}` : "News from Stacks",
+    // From Stacks already, so the subject doesn't say it again
+    subject: title || "News from Stacks",
     html,
     text,
   };

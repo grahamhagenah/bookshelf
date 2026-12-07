@@ -39,7 +39,7 @@ test("an announcement carries the message, escaped, with its opt-out", () => {
     headline: "Big updates",
     message: "A public page for your shelf.\n\nQuestions & notes welcome.",
   });
-  expect(subject).toBe("Stacks: Big updates");
+  expect(subject).toBe("Big updates");
   expect(html).toContain("<h1");
   expect(html).toContain("Big updates</h1>");
   expect(html).toContain("Hi Maya");
