@@ -2,13 +2,10 @@ import { randomInt } from "node:crypto";
 
 import { prisma } from "~/db.server";
 import { BATCH_MAX, PLACE_MAX } from "~/found-copy";
+import type { PickedBook } from "~/found-copy";
 import type { User } from "~/generated/prisma/client";
 import { createBook, deleteBook } from "~/models/book.server";
-import {
-  fillInBookOnce,
-  lookupIsbn,
-  lookupWork,
-} from "~/models/openlibrary.server";
+import { fillInBookOnce } from "~/models/openlibrary.server";
 
 // Used books left out in the world with a QR sticker inside. Whoever finds
 // one scans it, sees where that copy has been, and takes it onto their
@@ -35,20 +32,6 @@ export function tidyPlace(place: unknown) {
     : null;
 }
 
-// One line of the admin's list: an ISBN, or "Title by Author" (or
-// "Title — Author", or a title alone)
-type Line = { isbn: string } | { title: string; author: string };
-
-export function readLine(line: string): Line | null {
-  const text = line.trim();
-  if (!text) return null;
-  const digits = text.replace(/[\s-]/g, "");
-  if (/^(97[89])?\d{9}[\dX]$/i.test(digits))
-    return { isbn: digits.toUpperCase() };
-  const [title, author = ""] = text.split(/\s+(?:by|—|–|-)\s+/i);
-  return { title: (title ?? "").trim(), author: author.trim() };
-}
-
 async function unusedCode() {
   for (;;) {
     const code = newCode();
@@ -62,32 +45,21 @@ async function unusedCode() {
   }
 }
 
-// One copy per line, its details looked up on Open Library; a line it
-// can't find is kept as typed, so a sticker can still be printed for it
-export async function createFoundCopies(lines: string[], place: string | null) {
-  const wanted = lines
-    .map(readLine)
-    .filter((line): line is Line => line !== null)
-    .slice(0, BATCH_MAX);
+// A copy, and so a sticker, for each book picked
+export async function createFoundCopies(
+  books: PickedBook[],
+  place: string | null,
+) {
   const codes: string[] = [];
-  for (const line of wanted) {
-    const found =
-      "isbn" in line
-        ? await lookupIsbn(line.isbn).catch(() => null)
-        : await lookupWork({ title: line.title, author: line.author }).catch(
-            () => null,
-          );
-    const title =
-      found?.title || ("title" in line ? line.title : "") || "A book";
+  for (const book of books.slice(0, BATCH_MAX)) {
     const code = await unusedCode();
     await prisma.foundCopy.create({
       data: {
         code,
-        title,
-        author: found?.author || ("author" in line ? line.author : ""),
-        cover: found?.cover ?? "",
-        openLibraryKey: found?.key ?? null,
-        isbn: found?.isbn ?? ("isbn" in line ? line.isbn : null),
+        title: book.title,
+        author: book.author,
+        cover: book.cover,
+        openLibraryKey: book.key,
         events: place ? { create: { kind: "left", place } } : undefined,
       },
     });
