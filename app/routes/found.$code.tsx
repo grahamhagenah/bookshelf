@@ -423,7 +423,7 @@ export default function Found() {
               className={`mt-1 ${textField}`}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3">
             <div>
               <label htmlFor="name" className={labelClass}>
                 First name{" "}
@@ -446,7 +446,7 @@ export default function Found() {
                 id="place"
                 name="place"
                 maxLength={PLACE_MAX}
-                placeholder="A bench"
+                placeholder="A bench in the park"
                 className={`mt-1 ${textField}`}
               />
             </div>
