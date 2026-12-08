@@ -350,10 +350,14 @@ function ago(date: string | Date, timeZone: string) {
   if (days < 1) return "today";
   if (days < 14) return `${days}d ago`;
   if (days < 90) return `${Math.floor(days / 7)}w ago`;
-  return formatDate(date, {
-    month: "short",
-    year: "numeric",
-  }, timeZone);
+  return formatDate(
+    date,
+    {
+      month: "short",
+      year: "numeric",
+    },
+    timeZone,
+  );
 }
 
 // The stat's icon tile and its chart: the accent for the page's headline
@@ -1136,7 +1140,9 @@ function Announce({ people }: { people: number }) {
           </span>
           <span role="status" className="text-sm">
             {error ? (
-              <span className="text-danger-700 dark:text-danger-400">{error}</span>
+              <span className="text-danger-700 dark:text-danger-400">
+                {error}
+              </span>
             ) : tested ? (
               <span className={mutedClass}>Test sent to {tested}.</span>
             ) : sent !== undefined ? (
@@ -1333,7 +1339,8 @@ function FeedbackItem({ item }: { item: Data["feedback"][number] }) {
               </a>
             </>
           ) : null}
-          {item.page ? <> · from {item.page}</> : null} · {ago(item.createdAt, timeZone)}
+          {item.page ? <> · from {item.page}</> : null} ·{" "}
+          {ago(item.createdAt, timeZone)}
         </p>
       </div>
       <div className="flex flex-shrink-0 items-start gap-2">
@@ -1374,7 +1381,10 @@ function FeedbackItem({ item }: { item: Data["feedback"][number] }) {
         )}
       </div>
       {fetcher.state === "idle" && fetcher.data?.error ? (
-        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+        <p
+          role="alert"
+          className="text-sm text-danger-700 dark:text-danger-400"
+        >
           {fetcher.data.error}
         </p>
       ) : null}
@@ -1445,15 +1455,21 @@ function LoanRow({
 }: {
   book: ShelfBook;
   owner: { firstname: string; surname: string; profileEmoji: string | null };
-  borrower:
-    | { firstname: string; surname: string; nameOnly: boolean; profileEmoji: string | null }
-    | null;
+  borrower: {
+    firstname: string;
+    surname: string;
+    nameOnly: boolean;
+    profileEmoji: string | null;
+  } | null;
   when: string;
   status: React.ReactNode;
 }) {
   return (
-    <li className="flex items-center gap-3 py-2.5">
-      <Link to={bookHref(book)} className="shrink-0">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <Link
+        to={bookHref(book)}
+        className="row-span-2 shrink-0 self-start sm:row-span-1 sm:self-center"
+      >
         <BookCover
           cover={book.cover || null}
           title={book.title}
@@ -1462,37 +1478,46 @@ function LoanRow({
           className="aspect-[2/3] w-9 rounded-sm"
         />
       </Link>
-      <div className="min-w-0 flex-1 text-sm">
+      <div className="min-w-0 text-sm">
         <Link
           to={bookHref(book)}
           className={`block truncate font-medium text-stone-900 dark:text-stone-100 ${bookLink}`}
         >
           {book.title}
         </Link>
-        <p className={`flex min-w-0 items-center gap-1.5 ${mutedClass}`}>
-          <Avatar
-            firstname={owner.firstname}
-            surname={owner.surname}
-            icon={owner.profileEmoji}
-            size="xs"
-          />
-          <span className="truncate">{owner.firstname}</span>
-          <span aria-label="lent to">→</span>
-          {borrower ? (
+        {/* Wraps onto a second line on a phone instead of cutting both names short */}
+        <p
+          className={`mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 ${mutedClass}`}
+        >
+          <span className="inline-flex min-w-0 items-center gap-1.5">
             <Avatar
-              firstname={borrower.firstname}
-              surname={borrower.surname}
-              icon={borrower.nameOnly ? null : borrower.profileEmoji}
+              firstname={owner.firstname}
+              surname={owner.surname}
+              icon={owner.profileEmoji}
               size="xs"
             />
-          ) : null}
-          <span className="truncate">
-            <Borrower person={borrower} />
+            <span className="truncate">{owner.firstname}</span>
+          </span>
+          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+            <span aria-label="lent to">→</span>
+            {borrower ? (
+              <Avatar
+                firstname={borrower.firstname}
+                surname={borrower.surname}
+                icon={borrower.nameOnly ? null : borrower.profileEmoji}
+                size="xs"
+              />
+            ) : null}
+            <span className="truncate">
+              <Borrower person={borrower} />
+            </span>
           </span>
           <span className="hidden whitespace-nowrap sm:inline">· {when}</span>
         </p>
       </div>
-      <div className="shrink-0 text-right text-sm tabular-nums">{status}</div>
+      <div className="col-start-2 text-sm tabular-nums sm:col-start-3 sm:row-start-1 sm:text-right">
+        {status}
+      </div>
     </li>
   );
 }
@@ -1542,7 +1567,11 @@ function BookOverview({
         <Stat label="Loans in 30 days" value={overview.loansMonth} />
         <Stat
           label="Typical loan"
-          value={overview.typicalLoanDays === null ? "–" : `${overview.typicalLoanDays} days`}
+          value={
+            overview.typicalLoanDays === null
+              ? "–"
+              : `${overview.typicalLoanDays} days`
+          }
           note="last 90 days"
         />
       </dl>
@@ -1592,10 +1621,10 @@ function Lending({ lending }: { lending: Lending }) {
       </h2>
       {/* Borrowers who aren't on Stacks: names only, and invites waiting */}
       <p className={`mt-1 text-sm ${mutedClass}`}>
-        {lending.overview.nameOnlyBorrowers.toLocaleString()} lent to by
-        name only ({lending.overview.nameOnlyOut} with a book now) ·{" "}
-        {lending.overview.waitingInvites.toLocaleString()} invited by email,
-        not signed up yet
+        {lending.overview.nameOnlyBorrowers.toLocaleString()} lent to by name
+        only ({lending.overview.nameOnlyOut} with a book now) ·{" "}
+        {lending.overview.waitingInvites.toLocaleString()} invited by email, not
+        signed up yet
       </p>
       <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-10">
         <div>
@@ -1633,7 +1662,9 @@ function Lending({ lending }: { lending: Lending }) {
                       ) : loan.dueDate ? (
                         <span
                           className={
-                            tone === "soon" ? `font-medium ${dueToneText.soon}` : mutedClass
+                            tone === "soon"
+                              ? `font-medium ${dueToneText.soon}`
+                              : mutedClass
                           }
                         >
                           due {shortDate(loan.dueDate, timeZone)}
@@ -1663,8 +1694,8 @@ function Lending({ lending }: { lending: Lending }) {
                     loan.returnedAt ? (
                       <span className={mutedClass}>
                         back {shortDate(loan.returnedAt, timeZone)}
-                        <span className="block text-xs">
-                          kept{" "}
+                        <span className="text-xs sm:block">
+                          <span className="sm:hidden"> · </span>kept{" "}
                           {Math.max(
                             1,
                             Math.round(
@@ -1682,7 +1713,9 @@ function Lending({ lending }: { lending: Lending }) {
               ))}
             </ul>
           ) : (
-            <p className={`mt-2 text-sm ${mutedClass}`}>Nothing returned yet.</p>
+            <p className={`mt-2 text-sm ${mutedClass}`}>
+              Nothing returned yet.
+            </p>
           )}
         </div>
       </div>
