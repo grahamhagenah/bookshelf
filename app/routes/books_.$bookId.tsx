@@ -13,7 +13,6 @@ import invariant from "tiny-invariant";
 
 import type { BookAction } from "~/book-page/context";
 import {
-  AskForTime,
   WaitInLine,
   NotLendingNotice,
   NotLendingSetting,
@@ -335,9 +334,6 @@ export default function BookDetailsPage() {
   // The book's main action, which the bar on phones stands in for once
   // it's scrolled away
   const actionRef = useRef<HTMLDivElement>(null);
-  const returnLabel = data.book.user
-    ? `Return book to ${data.book.user.firstname}`
-    : "Return book";
 
   // A book seen for the first time finishes its look-up on Open Library
   // after the page is up; the page reloads its data when that's done. A
@@ -418,7 +414,8 @@ export default function BookDetailsPage() {
     !data.isBorrower &&
     data.isFriend &&
     !notLending;
-  const needsFriendship = !data.isOwner && !data.isFriend;
+  // The borrower's card offers the friendship instead, with the loan
+  const needsFriendship = !data.isOwner && !data.isBorrower && !data.isFriend;
   // A friend's book someone else has right now: you can wait for it
   const canWaitInLine =
     !data.isOwner &&
@@ -693,45 +690,23 @@ export default function BookDetailsPage() {
               </p>
             </div>
           ) : null}
-          {/* What the lender said when they agreed: where, when */}
-          {data.isBorrower && data.loanReply?.message ? (
-            <figure className="rounded-md border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-sm">
-              <blockquote className="italic text-stone-700 dark:text-stone-200">
-                “{data.loanReply.message}”
-              </blockquote>
-              <figcaption className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                {data.loanReply.senderName.split(" ")[0]}, when they said yes
-              </figcaption>
-            </figure>
-          ) : null}
-          {/* Whose it is and when it's due are in the lending history */}
-          {data.isBorrower ? (
-            <div ref={actionRef}>
-              <Form method="post">
-                <input type="hidden" name="intent" value="return" />
-                <button type="submit" className={`w-full ${quietButton("lg")}`}>
-                  {returnLabel}
-                </button>
-              </Form>
-            </div>
-          ) : null}
-          {data.isBorrower ? <AskForTime data={data} /> : null}
-          {/* Someone's waiting: hand it straight on, as a book club does */}
-          {data.isBorrower &&
-          data.waiting.length > 0 &&
-          !isNotLending(data.book.notLendingUntil) ? (
-            <Form method="post">
-              <input type="hidden" name="intent" value="passOn" />
-              <button type="submit" className={`w-full ${quietButton("lg")}`}>
-                Pass it to {data.waiting[0].firstname}
-              </button>
-              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-                {data.waiting[0].firstname} is next in line. Hand it over and
-                it&apos;s theirs for {data.loanChoices.defaultWeeks} weeks;
-                {data.book.user ? ` ${data.book.user.firstname}` : " its owner"}{" "}
-                hears where it went.
-              </p>
-            </Form>
+          {/* Borrowing it: whose it is and when it's due, taking you down
+              to the loan's card, where returning it and asking for longer
+              have room */}
+          {data.isBorrower && !isEditing ? (
+            <a
+              href="#lending"
+              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-stone-200 dark:border-stone-700 px-4 py-2 text-sm text-stone-600 dark:text-stone-300 hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
+            >
+              <LentIcon
+                size={14}
+                className="text-stone-400 dark:text-stone-500"
+              />
+              {data.book.user
+                ? `Borrowed from ${data.book.user.firstname}`
+                : "Borrowed"}
+              {data.book.dueDate ? ` · due ${monthDay(data.book.dueDate)}` : ""}
+            </a>
           ) : null}
           {!isEditing ? <BookFacts data={data} /> : null}
         </section>
@@ -1095,12 +1070,6 @@ export default function BookDetailsPage() {
           className={primaryButton("lg")}
           // Sends it, like the button it stands in for
           form="request-form"
-        />
-      ) : data.isBorrower && !isEditing ? (
-        <ActionBar
-          target={actionRef}
-          label={returnLabel}
-          className={quietButton("lg")}
         />
       ) : null}
     </>
