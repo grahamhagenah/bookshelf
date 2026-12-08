@@ -31,7 +31,6 @@ export const PUBLIC_PAGES = [
   "/privacy",
   "/lend-books-to-friends",
   "/goodreads-alternative",
-  "/plumerie-alternative",
   "/for-storygraph-readers",
   "/classroom-library",
 ];
