@@ -115,6 +115,7 @@ model User {
   followedBy User[]        @relation("UserFollows")
   following  User[]        @relation("UserFollows")
   pins       Pin[]
+  foundCopyEvents FoundCopyEvent[]
   // Friends you've kept out of your feed, and people who've kept you out
   // of theirs
   feedMutes  FeedMute[]    @relation("feedMutes")
@@ -496,4 +497,44 @@ model FeedMute {
   createdAt DateTime @default(now())
 
   @@id([userId, mutedId])
+}
+
+// A used book left out in the world with a QR sticker inside: whoever
+// finds it scans the code, sees where the copy has been, and takes it
+// onto their shelf until they leave it somewhere for the next person
+model FoundCopy {
+  id             String   @id @default(cuid())
+  // On the sticker: bookstacks.app/found/<code>
+  code           String   @unique
+  title          String
+  author         String
+  cover          String   @default("")
+  openLibraryKey String?
+  isbn           String?
+  // Times the page was opened by someone other than an admin or a bot
+  scans          Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  events FoundCopyEvent[]
+}
+
+// One step on a copy's trail: "left" (where an admin first put it out),
+// "picked" (someone took it home) or "passed" (they left it for the next)
+model FoundCopyEvent {
+  id        String   @id @default(cuid())
+  kind      String
+  // Where, in the person's own words ("a café in Leeds")
+  place     String?
+  createdAt DateTime @default(now())
+
+  copy   FoundCopy @relation(fields: [copyId], references: [id], onDelete: Cascade)
+  copyId String
+  user   User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId String?
+  // The copy on their shelf while they have it
+  bookId String?
+  // They had no account until this pick-up
+  joined Boolean   @default(false)
+
+  @@index([copyId, createdAt])
 }

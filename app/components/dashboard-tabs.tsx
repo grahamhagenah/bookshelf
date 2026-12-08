@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 import { useCurrentTabInView } from "./use-current-tab-in-view";
 
-// The admin dashboard's tabs. Catalog and Trends are pages of their own; the rest are
+// The admin dashboard's tabs. Catalog, Trends and Found are pages of their own; the rest are
 // sections of /dashboard.
 export const TABS = [
   ["overview", "Overview"],
@@ -12,6 +12,7 @@ export const TABS = [
   ["catalog", "Catalog"],
   ["plus", "Plus"],
   ["trends", "Trends"],
+  ["found", "Found"],
   ["messages", "Messages"],
 ] as const;
 export type Tab = (typeof TABS)[number][0];
@@ -54,7 +55,7 @@ export function DashboardTabs({
             <Link
               key={value}
               to={
-                value === "catalog" || value === "trends"
+                value === "catalog" || value === "trends" || value === "found"
                   ? `/dashboard/${value}`
                   : value === "overview"
                     ? "/dashboard"
