@@ -384,14 +384,17 @@ export function WaitingLine({ data }: { data: BookData }) {
 // The loan that's out right now, as the top entry of your copy's lending
 // history: who, until when, and what you can do about it, each choice
 // under a line saying what it's for
-export function LoanCard({ data }: { data: BookData }) {
-  const { daysUntil, dueTone, monthDay } = useDates();
-  const reminder = useFetcher<{ reminderSent?: boolean }>();
-  const extend = useFetcher<{ loanExtended?: boolean }>();
-  const returned = useFetcher();
-  const borrower = data.book.borrower;
-  if (!borrower) return null;
+// The parts both sides of a loan's card share: its quiet labels, the week
+// buttons, and the lines between its rows
+const cardLabel = "text-sm text-stone-500 dark:text-stone-400";
+const weekButton =
+  "rounded-md border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors";
+const divider = "border-t border-stone-100 dark:border-stone-800";
 
+// When the copy that's out is due, as a chip: "Due in 6 weeks", in the
+// warn or danger color once it's close or late
+function useLoanStatus(data: BookData) {
+  const { daysUntil, dueTone } = useDates();
   const due = data.book.dueDate ? new Date(data.book.dueDate) : null;
   // By calendar day, as everywhere else that says when a loan is due
   const daysLeft = due ? daysUntil(due) : null;
@@ -409,14 +412,6 @@ export function LoanCard({ data }: { data: BookData }) {
             : daysLeft < 14
               ? `Due in ${daysLeft} days`
               : `Due in ${Math.round(daysLeft / 7)} weeks`;
-  const reminderSent = reminder.data?.reminderSent === true;
-  const sendingReminder = reminder.state !== "idle";
-  // The answer comes back too fast to show "Extending…" without a flicker;
-  // the new due date, said once it's in, is the better sign. It stays put
-  // through later clicks, in a line that holds its room from the start.
-  const extended = extend.data?.loanExtended === true;
-  const name = borrower.firstname;
-  const label = "text-sm text-stone-500 dark:text-stone-400";
   const chip = `flex-shrink-0 rounded-full px-2.5 py-0.5 text-xs ${
     tone === "late"
       ? `bg-danger-50 font-semibold dark:bg-danger-950 ${dueToneText.late}`
@@ -424,9 +419,64 @@ export function LoanCard({ data }: { data: BookData }) {
         ? `bg-warn-50 font-medium dark:bg-warn-950 ${dueToneText.soon}`
         : "bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400"
   }`;
-  const button =
-    "rounded-md border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors";
-  const divider = "border-t border-stone-100 dark:border-stone-800";
+  return { due, overdue, status, chip };
+}
+
+// A loan card's top: who, since when, due when, and the chip
+function LoanCardHead({
+  data,
+  avatar,
+  who,
+}: {
+  data: BookData;
+  avatar: React.ReactNode;
+  who: React.ReactNode;
+}) {
+  const { monthDay } = useDates();
+  const { due, status, chip } = useLoanStatus(data);
+  return (
+    <div className="flex items-start gap-3 p-4 sm:items-center">
+      {avatar}
+      <div className="min-w-0 flex-1">
+        <p className="text-base text-stone-900 dark:text-stone-100">{who}</p>
+        <p className="text-stone-500 dark:text-stone-400">
+          {[
+            data.book.borrowedAt
+              ? `Since ${monthDay(data.book.borrowedAt)}`
+              : null,
+            due ? `due ${monthDay(due)}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {/* On phones the status goes under the dates, leaving the name room */}
+        {status ? (
+          <span className={`mt-2 inline-flex sm:hidden ${chip}`}>{status}</span>
+        ) : null}
+      </div>
+      {status ? (
+        <span className={`hidden sm:inline-flex ${chip}`}>{status}</span>
+      ) : null}
+    </div>
+  );
+}
+
+export function LoanCard({ data }: { data: BookData }) {
+  const { monthDay } = useDates();
+  const { due, overdue } = useLoanStatus(data);
+  const reminder = useFetcher<{ reminderSent?: boolean }>();
+  const extend = useFetcher<{ loanExtended?: boolean }>();
+  const returned = useFetcher();
+  const borrower = data.book.borrower;
+  if (!borrower) return null;
+
+  const reminderSent = reminder.data?.reminderSent === true;
+  const sendingReminder = reminder.state !== "idle";
+  // The answer comes back too fast to show "Extending…" without a flicker;
+  // the new due date, said once it's in, is the better sign. It stays put
+  // through later clicks, in a line that holds its room from the start.
+  const extended = extend.data?.loanExtended === true;
+  const name = borrower.firstname;
 
   return (
     <div
@@ -434,14 +484,17 @@ export function LoanCard({ data }: { data: BookData }) {
         returned.state !== "idle" ? "opacity-50" : ""
       }`}
     >
-      <div className="flex items-start gap-3 p-4 sm:items-center">
-        <Avatar
-          firstname={borrower.firstname}
-          surname={borrower.surname}
-          icon={borrower.profileEmoji}
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-base text-stone-900 dark:text-stone-100">
+      <LoanCardHead
+        data={data}
+        avatar={
+          <Avatar
+            firstname={borrower.firstname}
+            surname={borrower.surname}
+            icon={borrower.profileEmoji}
+          />
+        }
+        who={
+          <>
             <span className="font-semibold">
               <PersonLink
                 id={borrower.id}
@@ -450,35 +503,16 @@ export function LoanCard({ data }: { data: BookData }) {
               />
             </span>{" "}
             has your copy
-          </p>
-          <p className="text-stone-500 dark:text-stone-400">
-            {[
-              data.book.borrowedAt
-                ? `Since ${monthDay(data.book.borrowedAt)}`
-                : null,
-              due ? `due ${monthDay(due)}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {/* On phones the status goes under the dates, leaving the name room */}
-          {status ? (
-            <span className={`mt-2 inline-flex sm:hidden ${chip}`}>
-              {status}
-            </span>
-          ) : null}
-        </div>
-        {status ? (
-          <span className={`hidden sm:inline-flex ${chip}`}>{status}</span>
-        ) : null}
-      </div>
+          </>
+        }
+      />
 
       {/* Two unrelated choices side by side, so a line between them */}
       <div
         className={`grid gap-5 p-4 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-stone-100 sm:dark:divide-stone-800 ${divider}`}
       >
         <div className="sm:pr-5">
-          <p className={label}>
+          <p className={cardLabel}>
             {data.extensionAsked && !extended
               ? `${name} asked for ${data.extensionAsked.weeks} more ${data.extensionAsked.weeks === 1 ? "week" : "weeks"}`
               : `Give ${name} more time`}
@@ -497,7 +531,7 @@ export function LoanCard({ data }: { data: BookData }) {
                 name="weeks"
                 value={weeks}
                 disabled={extend.state !== "idle"}
-                className={`flex-1 whitespace-nowrap ${button} disabled:opacity-60`}
+                className={`flex-1 whitespace-nowrap ${weekButton} disabled:opacity-60`}
               >
                 +{weeks} {weeks === 1 ? "week" : "weeks"}
               </button>
@@ -518,7 +552,7 @@ export function LoanCard({ data }: { data: BookData }) {
           <EmailBorrower name={name} />
         ) : (
           <div className="sm:pl-5">
-            <p className={label}>
+            <p className={cardLabel}>
               {overdue
                 ? `Ask ${name} to bring it back`
                 : `Remind ${name} it's due`}
@@ -564,6 +598,144 @@ export function LoanCard({ data }: { data: BookData }) {
           </button>
         </returned.Form>
       </div>
+    </div>
+  );
+}
+
+// The borrower's side of the same card: whose copy, when it's due, and
+// what they can do about it: ask for longer, give it back, or hand it to
+// whoever's next
+export function BorrowerLoanCard({ data }: { data: BookData }) {
+  const navigation = useNavigation();
+  const friendship = useFetcher<{ friendRequestSent?: boolean }>();
+  const owner = data.book.user;
+  if (!owner) return null;
+  const name = owner.firstname;
+  const fullName = `${owner.firstname} ${owner.surname}`;
+  const returning =
+    navigation.state !== "idle" &&
+    navigation.formData?.get("intent") === "return";
+  const passingOn =
+    navigation.state !== "idle" &&
+    navigation.formData?.get("intent") === "passOn";
+  const next =
+    data.waiting.length > 0 && !isNotLending(data.book.notLendingUntil)
+      ? data.waiting[0]
+      : null;
+  const requestSent = friendship.data?.friendRequestSent === true;
+
+  return (
+    <div
+      className={`rounded-xl border border-stone-200 dark:border-stone-800 text-sm transition-opacity ${
+        returning || passingOn ? "opacity-50" : ""
+      }`}
+    >
+      <LoanCardHead
+        data={data}
+        avatar={<Avatar firstname={owner.firstname} surname={owner.surname} />}
+        who={
+          <>
+            You have{" "}
+            <span className="font-semibold">
+              {data.isFriend ? (
+                <Link
+                  to={`/friend/${owner.id}`}
+                  className="underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:underline"
+                >
+                  {fullName}
+                </Link>
+              ) : (
+                fullName
+              )}
+              &rsquo;s
+            </span>{" "}
+            copy
+          </>
+        }
+      />
+
+      {/* What the lender said when they agreed: where, when */}
+      {data.loanReply?.message ? (
+        <figure className={`px-4 py-3 ${divider}`}>
+          <blockquote className="italic text-stone-700 dark:text-stone-200">
+            “{data.loanReply.message}”
+          </blockquote>
+          <figcaption className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+            {data.loanReply.senderName.split(" ")[0]}, when they said yes
+          </figcaption>
+        </figure>
+      ) : null}
+
+      <div
+        className={`grid gap-5 p-4 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-stone-100 sm:dark:divide-stone-800 ${divider}`}
+      >
+        <div className="sm:pr-5">
+          <AskForTime data={data} />
+        </div>
+        <div className="sm:pl-5">
+          <p className={cardLabel}>Done with it?</p>
+          <Form method="post" className="mt-2">
+            <input type="hidden" name="intent" value="return" />
+            <button
+              type="submit"
+              disabled={returning}
+              className={`w-full ${primaryButton("lg")} py-1.5 disabled:opacity-60`}
+            >
+              {returning ? "Returning…" : `Return to ${name}`}
+            </button>
+          </Form>
+          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+            Once it&apos;s back in {name}&apos;s hands.
+          </p>
+        </div>
+      </div>
+
+      {/* Someone's waiting: hand it straight on, as a book club does */}
+      {next ? (
+        <Form
+          method="post"
+          className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 ${divider}`}
+        >
+          <input type="hidden" name="intent" value="passOn" />
+          <p className="min-w-0 flex-1 text-stone-500 dark:text-stone-400">
+            {next.firstname} is next in line. Hand it over and it&apos;s
+            theirs for {data.loanChoices.defaultWeeks} weeks; {name} hears
+            where it went.
+          </p>
+          <button
+            type="submit"
+            disabled={passingOn}
+            className="text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:decoration-stone-500"
+          >
+            Pass it to {next.firstname}
+          </button>
+        </Form>
+      ) : null}
+
+      {/* Lent by email to someone who isn't their friend here yet */}
+      {!data.isFriend ? (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 ${divider}`}
+        >
+          <p className="text-stone-500 dark:text-stone-400">
+            {requestSent
+              ? `${name} will see your friend request.`
+              : `Not friends with ${name} on Stacks yet.`}
+          </p>
+          {requestSent ? null : (
+            <friendship.Form method="post">
+              <input type="hidden" name="intent" value="friendRequest" />
+              <button
+                type="submit"
+                disabled={friendship.state !== "idle"}
+                className="text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:decoration-stone-500"
+              >
+                {friendship.state !== "idle" ? "Sending…" : `Add ${name} as a friend`}
+              </button>
+            </friendship.Form>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -733,6 +905,17 @@ export function LendingHistory({ data }: { data: BookData }) {
               </li>
             );
           }
+          if (
+            !entry.returnedAt &&
+            data.isBorrower &&
+            book.borrower?.id === entry.borrower.id
+          ) {
+            return (
+              <li key={entry.id}>
+                <BorrowerLoanCard data={data} />
+              </li>
+            );
+          }
           const person =
             entry.isCurrentUser && currentUser ? currentUser : entry.borrower;
           const name = `${entry.borrower.firstname} ${entry.borrower.surname}`;
@@ -838,7 +1021,7 @@ export function AskForTime({ data }: { data: BookData }) {
   // Asked, and already answered yes by the time the page came back
   if (!asked && ask.data?.timeAsked && data.book.dueDate) {
     return (
-      <p role="status" className="text-xs text-stone-500 dark:text-stone-400">
+      <p role="status" className={cardLabel}>
         {owner} gave you more time. It&apos;s now due back{" "}
         {monthDay(data.book.dueDate)}.
       </p>
@@ -846,7 +1029,7 @@ export function AskForTime({ data }: { data: BookData }) {
   }
   if (asked) {
     return (
-      <p role="status" className="text-xs text-stone-500 dark:text-stone-400">
+      <p role="status" className={cardLabel}>
         You asked {owner} for {asked} more {asked === 1 ? "week" : "weeks"}.
         You&apos;ll hear when they answer.
       </p>
@@ -855,8 +1038,8 @@ export function AskForTime({ data }: { data: BookData }) {
   return (
     <ask.Form method="post">
       <input type="hidden" name="intent" value="askForTime" />
-      <p className="text-xs text-stone-500 dark:text-stone-400">
-        Need longer? Ask {owner} for more time.
+      <p className={cardLabel}>
+        Need longer? Ask {owner}.
       </p>
       <label htmlFor="time-note" className="sr-only">
         A note to {owner}
@@ -867,7 +1050,7 @@ export function AskForTime({ data }: { data: BookData }) {
         type="text"
         maxLength={REQUEST_NOTE_MAX}
         placeholder={`A note to ${owner} (optional)`}
-        className="mt-1.5 block w-full rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
+        className="mt-2 block w-full rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
       />
       <div className="mt-1.5 flex gap-1.5">
         {data.extendWeeks.map((weeks) => (
@@ -876,7 +1059,7 @@ export function AskForTime({ data }: { data: BookData }) {
             type="submit"
             name="weeks"
             value={weeks}
-            className="flex-1 whitespace-nowrap rounded-md border border-stone-200 dark:border-stone-700 px-2 py-1.5 text-sm text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500 transition-colors"
+            className={`flex-1 whitespace-nowrap ${weekButton}`}
           >
             +{weeks} {weeks === 1 ? "week" : "weeks"}
           </button>
@@ -891,10 +1074,9 @@ export function AskForTime({ data }: { data: BookData }) {
 function EmailBorrower({ name }: { name: string }) {
   const send = useFetcher<{ borrowerEmailed?: boolean; emailError?: string }>();
   const sending = send.state !== "idle";
-  const label = "text-sm text-stone-500 dark:text-stone-400";
   return (
     <div className="sm:pl-5">
-      <p className={label}>Lent by name</p>
+      <p className={cardLabel}>Lent by name</p>
       <p className="mt-2 text-stone-500 dark:text-stone-400">
         {name} isn&apos;t on Stacks, so reminders come to you. Add their
         email and they&apos;ll get the loan and their own reminders.
