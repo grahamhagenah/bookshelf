@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import {
   data,
   Form,
   Link,
   redirect,
   useActionData,
+  useFetcher,
   useLoaderData,
   useNavigation,
 } from "react-router";
@@ -23,7 +25,8 @@ import {
   textField,
 } from "~/components/ui";
 import { formatDate } from "~/dates";
-import { BATCH_MAX, PLACE_MAX } from "~/found-copy";
+import { BATCH_MAX, PLACE_MAX, readPicked } from "~/found-copy";
+import type { PickedBook } from "~/found-copy";
 import { getTabCounts } from "~/models/admin.server";
 import {
   createFoundCopies,
@@ -33,6 +36,7 @@ import {
   tidyPlace,
 } from "~/models/found-copy.server";
 import { isUserAdmin } from "~/models/user.server";
+import type { SuggestResponse } from "~/routes/api.search-suggest";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 import { timeZoneFromRequest } from "~/time-zone";
@@ -77,16 +81,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const intent = formData.get("intent");
   if (intent === "create") {
-    const lines = String(formData.get("books") ?? "").split("\n");
     const codes = await createFoundCopies(
-      lines,
+      readPicked(formData.get("books")),
       tidyPlace(formData.get("place")),
     );
     if (!codes.length)
-      return data(
-        { error: "Add at least one book: a title, or an ISBN." },
-        { status: 400 },
-      );
+      return data({ error: "Pick at least one book." }, { status: 400 });
     return redirect(
       `/dashboard/found/print?${codes.map((code) => `code=${code}`).join("&")}`,
     );
@@ -111,11 +111,169 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
+const cover = (id: number | null, size: "M" | "L") =>
+  id ? `https://covers.openlibrary.org/b/id/${id}-${size}.jpg` : "";
+
+// Find books as you type, as the search box does, and gather the ones
+// to make stickers for; the same book twice is two copies, two stickers
+function BookPicker({
+  picked,
+  setPicked,
+}: {
+  picked: PickedBook[];
+  setPicked: (books: PickedBook[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const suggest = useFetcher<SuggestResponse>();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    const timer = setTimeout(
+      () =>
+        suggest.load(
+          `/api/search-suggest?q=${encodeURIComponent(q)}&source=openLibrary`,
+        ),
+      250,
+    );
+    return () => clearTimeout(timer);
+    // suggest.load is stable enough; depending on the fetcher would loop
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+  const typed = query.trim();
+  // Only the answer for what's typed now, not a slower earlier one
+  const results =
+    typed.length >= 2 && suggest.data?.query === typed
+      ? suggest.data.openLibrary
+      : [];
+  const add = (book: SuggestResponse["openLibrary"][number]) => {
+    if (picked.length >= BATCH_MAX) return;
+    setPicked([
+      ...picked,
+      {
+        title: book.title,
+        author: book.author ?? "",
+        key: book.key,
+        cover: cover(book.coverId, "L"),
+      },
+    ]);
+    setQuery("");
+    input.current?.focus();
+  };
+
+  return (
+    <div>
+      <label
+        htmlFor="book-search"
+        className="block text-sm font-medium text-stone-700 dark:text-stone-300"
+      >
+        Books to leave out
+      </label>
+      <input
+        ref={input}
+        id="book-search"
+        type="search"
+        autoComplete="off"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          // Enter takes the top match rather than sending the form
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          if (results[0]) add(results[0]);
+        }}
+        placeholder="Search by title, author or ISBN"
+        className={`mt-1 ${textField}`}
+      />
+      {results.length ? (
+        <ul className="mt-1 divide-y divide-stone-100 rounded-md border border-stone-200 dark:divide-stone-800 dark:border-stone-700">
+          {results.map((book) => (
+            <li key={book.key ?? book.title}>
+              <button
+                type="button"
+                onClick={() => add(book)}
+                className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-900"
+              >
+                <BookCover
+                  cover={cover(book.coverId, "M") || null}
+                  title={book.title}
+                  author={book.author ?? ""}
+                  compact
+                  className="aspect-[2/3] w-8 shrink-0 rounded-sm"
+                />
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="block truncate font-medium text-stone-900 dark:text-stone-100">
+                    {book.title}
+                  </span>
+                  <span className={`block truncate ${muted}`}>
+                    {[book.author, book.year].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="shrink-0 text-sm text-stone-600 dark:text-stone-300">
+                  Add
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : typed.length >= 2 ? (
+        <p className={`mt-2 text-sm ${muted}`}>
+          {suggest.state !== "idle" || suggest.data?.query !== typed
+            ? "Looking…"
+            : "Nothing found. Try the author's name too."}
+        </p>
+      ) : null}
+
+      <input type="hidden" name="books" value={JSON.stringify(picked)} />
+      {picked.length ? (
+        <ul
+          aria-label="Picked books"
+          className="mt-3 divide-y divide-stone-100 dark:divide-stone-800"
+        >
+          {picked.map((book, index) => (
+            <li key={index} className="flex items-center gap-3 py-2">
+              <BookCover
+                cover={book.cover || null}
+                title={book.title}
+                author={book.author}
+                compact
+                className="aspect-[2/3] w-8 shrink-0 rounded-sm"
+              />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block truncate font-medium text-stone-900 dark:text-stone-100">
+                  {book.title}
+                </span>
+                <span className={`block truncate ${muted}`}>{book.author}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setPicked(picked.filter((_, other) => other !== index))
+                }
+                aria-label={`Remove ${book.title}`}
+                className={quietButton("sm")}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={`mt-1 text-xs ${muted}`}>
+          Pick each book you&rsquo;ll leave out; the same book twice makes two
+          stickers. Up to {BATCH_MAX} at a time.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function FoundCopies() {
   const { copies, tabCounts } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const creating = navigation.formData?.get("intent") === "create";
+  const [picked, setPicked] = useState<PickedBook[]>([]);
   const sum = (pick: (copy: (typeof copies)[number]) => number) =>
     copies.reduce((total, copy) => total + pick(copy), 0);
 
@@ -147,28 +305,7 @@ export default function FoundCopies() {
           Make stickers
         </h2>
         <Form method="post" className="mt-3 max-w-xl space-y-3">
-          <div>
-            <label
-              htmlFor="books"
-              className="block text-sm font-medium text-stone-700 dark:text-stone-300"
-            >
-              Books, one per line
-            </label>
-            <textarea
-              id="books"
-              name="books"
-              rows={5}
-              required
-              placeholder={"Dracula by Bram Stoker\n9780141439518"}
-              aria-describedby="books-hint"
-              className={`mt-1 ${textField}`}
-            />
-            <p id="books-hint" className={`mt-1 text-xs ${muted}`}>
-              A title and author (&ldquo;Title by Author&rdquo;) or an ISBN. Up
-              to {BATCH_MAX} at a time; covers and details are looked up for
-              you.
-            </p>
-          </div>
+          <BookPicker picked={picked} setPicked={setPicked} />
           <div>
             <label
               htmlFor="place"
@@ -197,10 +334,14 @@ export default function FoundCopies() {
             type="submit"
             name="intent"
             value="create"
-            disabled={creating}
+            disabled={creating || !picked.length}
             className={primaryButton("lg")}
           >
-            {creating ? "Looking them up…" : "Make stickers"}
+            {creating
+              ? "Making them…"
+              : picked.length > 1
+                ? `Make ${picked.length} stickers`
+                : "Make a sticker"}
           </button>
         </Form>
       </section>
