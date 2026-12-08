@@ -1,15 +1,67 @@
 import { randomInt } from "node:crypto";
 
 import { prisma } from "~/db.server";
+import { sendFoundAgainEmail, sendFoundWelcomeEmail } from "~/email.server";
 import { BATCH_MAX, PLACE_MAX } from "~/found-copy";
 import type { PickedBook } from "~/found-copy";
 import type { User } from "~/generated/prisma/client";
+import { makeInviteToken, splitName } from "~/loan-invite";
 import { createBook, deleteBook } from "~/models/book.server";
 import { fillInBookOnce } from "~/models/openlibrary.server";
+import { readToken, signToken } from "~/signed-token";
+import { normalizeEmail, validateEmail } from "~/utils";
 
 // Used books left out in the world with a QR sticker inside. Whoever finds
 // one scans it, sees where that copy has been, and takes it onto their
 // shelf until they leave it somewhere for the next person.
+
+const secret = () => process.env.SESSION_SECRET as string;
+const APP_URL = process.env.APP_URL || "http://localhost:3000";
+const HOUR = 60 * 60 * 1000;
+// A found book can take a long time to read and leave somewhere
+const PASS_LINK_DAYS = 365;
+// Pick-ups by email address in an hour, across every copy, so the form
+// can't be used to send email to a list of strangers
+export const EMAIL_PICKUPS_PER_HOUR = 30;
+
+// The link in the welcome email that passes the book on, for someone with
+// no password to sign in with: it carries who they are and which copy
+export function makePassToken(
+  userId: string,
+  copyId: string,
+  key: string,
+  now = Date.now(),
+) {
+  const expires = now + PASS_LINK_DAYS * 24 * HOUR;
+  return signToken(["pass", userId, copyId, expires], key);
+}
+
+export function readPassToken(token: string, key: string, now = Date.now()) {
+  const parts = readToken(token, key);
+  if (!parts || parts.length !== 4) return null;
+  const [kind, userId, copyId, expires] = parts;
+  if (
+    kind !== "pass" ||
+    typeof userId !== "string" ||
+    typeof copyId !== "string"
+  )
+    return null;
+  if (typeof expires !== "number" || expires <= now) return null;
+  return { userId, copyId };
+}
+
+const passLink = (code: string, userId: string, copyId: string) =>
+  `${APP_URL}/found/${code}?pass=${encodeURIComponent(makePassToken(userId, copyId, secret()))}`;
+
+// For someone whose account is still waiting: the link that sets it up
+const claimLink = (person: {
+  id: string;
+  email: string;
+  invitedAt: Date | null;
+}) =>
+  person.invitedAt
+    ? `${APP_URL}/lent/${encodeURIComponent(makeInviteToken(person.id, person.email, secret()))}`
+    : null;
 
 // No 0/O, 1/I/L: the code is printed under the QR for typing by hand
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -145,10 +197,158 @@ export async function pickUp(
       userId: user.id,
       bookId: book.id,
       // Signed up within the last hour, most likely to take this one
-      joined: now.getTime() - user.createdAt.getTime() < 60 * 60 * 1000,
+      joined: now.getTime() - user.createdAt.getTime() < HOUR,
     },
   });
+  void tellEarlierReaders(copy.id, user.id, place).catch((error) =>
+    console.error("Couldn't email a found book's earlier readers:", error),
+  );
   return copy;
+}
+
+// Everyone who had this copy before: someone else has it now, and where
+export async function tellEarlierReaders(
+  copyId: string,
+  finderId: string,
+  place: string | null,
+) {
+  const copy = await prisma.foundCopy.findUnique({
+    where: { id: copyId },
+    include: { events: TRAIL },
+  });
+  if (!copy) return;
+  const earlier = new Set(
+    copy.events
+      .filter(
+        (event) =>
+          event.kind === "picked" && event.userId && event.userId !== finderId,
+      )
+      .map((event) => event.userId as string),
+  );
+  if (!earlier.size) return;
+  const people = await prisma.user.findMany({
+    where: { id: { in: [...earlier] }, foundEmails: true, demoGroup: null },
+    select: { id: true, email: true, firstname: true, invitedAt: true },
+  });
+  const readers = readersOf(copy.events);
+  for (const person of people) {
+    await sendFoundAgainEmail({
+      toEmail: person.email,
+      toUserId: person.id,
+      toName: person.firstname || "there",
+      title: copy.title,
+      cover: copy.cover,
+      place,
+      readers,
+      link: `${APP_URL}/found/${copy.code}`,
+      claimLink: claimLink(person),
+    });
+  }
+}
+
+type EmailPickUp =
+  | { ok: true; email: string }
+  | { ok: false; error: string }
+  | { ok: false; signIn: true };
+
+// Taken with just an email address: an account that waits for them, as
+// for a book lent by email, with the book on its shelf, and an email with
+// the link that passes it on and the one that sets the account up. An
+// address that's already a full account signs in instead.
+export async function pickUpByEmail(
+  code: string,
+  { email, name, place }: { email: string; name: string; place: string | null },
+  now = new Date(),
+): Promise<EmailPickUp> {
+  if (!validateEmail(email.trim())) {
+    return { ok: false, error: "That email address doesn't look right." };
+  }
+  const address = normalizeEmail(email.trim());
+  const copy = await getFoundCopy(code);
+  if (!copy) return { ok: false, error: "We couldn't find that book." };
+  const existing = await prisma.user.findUnique({
+    where: { email: address },
+    select: {
+      id: true,
+      email: true,
+      createdAt: true,
+      invitedAt: true,
+      demoGroup: true,
+    },
+  });
+  if (existing && !existing.invitedAt) {
+    return existing.demoGroup
+      ? { ok: false, error: "That email address doesn't look right." }
+      : { ok: false, signIn: true };
+  }
+  const recent = await prisma.foundCopyEvent.count({
+    where: {
+      kind: "picked",
+      createdAt: { gte: new Date(now.getTime() - HOUR) },
+      user: { invitedAt: { not: null } },
+    },
+  });
+  if (recent >= EMAIL_PICKUPS_PER_HOUR) {
+    return {
+      ok: false,
+      error:
+        "Lots of books are being found right now. Try again in a little while.",
+    };
+  }
+  const person =
+    existing ??
+    (await prisma.user.create({
+      data: {
+        email: address,
+        ...splitName(name.slice(0, 60)),
+        invitedAt: now,
+        discoverable: false,
+        theme: "system",
+      },
+      select: {
+        id: true,
+        email: true,
+        createdAt: true,
+        invitedAt: true,
+        demoGroup: true,
+      },
+    }));
+  if (holderOf(copy.events)?.userId === person.id)
+    return { ok: true, email: address };
+  await pickUp(code, person, place, now);
+  await sendFoundWelcome(person.id, copy.id);
+  return { ok: true, email: address };
+}
+
+// The welcome email for the found book they have now: right after they
+// take it, and again if they ask for their account's link
+export async function sendFoundWelcome(userId: string, copyId?: string) {
+  const person = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, firstname: true, invitedAt: true },
+  });
+  if (!person) return { sent: false };
+  const picks = await prisma.foundCopyEvent.findMany({
+    where: { userId, kind: "picked", ...(copyId ? { copyId } : {}) },
+    orderBy: { createdAt: "desc" },
+    select: { copy: { include: { events: TRAIL } } },
+  });
+  // The newest copy that's still theirs
+  const copy = picks
+    .map((pick) => pick.copy)
+    .find((candidate) => holderOf(candidate.events)?.userId === userId);
+  if (!copy) return { sent: false };
+  const result = await sendFoundWelcomeEmail({
+    toEmail: person.email,
+    toUserId: person.id,
+    toName: person.firstname || "there",
+    title: copy.title,
+    author: copy.author,
+    cover: copy.cover,
+    passLink: passLink(copy.code, person.id, copy.id),
+    claimLink: claimLink(person),
+  });
+  return { sent: result.success };
 }
 
 // Left somewhere for the next person: off their shelf, unless it's lent
@@ -194,7 +394,7 @@ export async function listFoundCopies() {
       readers: readersOf(events),
       passes: events.filter((event) => event.kind === "passed").length,
       joined: _count.events,
-      holder: holder ? (holder.user?.firstname ?? "someone") : null,
+      holder: holder ? holder.user?.firstname || "someone" : null,
     };
   });
 }
