@@ -315,7 +315,7 @@ function Welcome({
     },
     {
       title: "Who you lend to",
-      text: "Find friends by their email addresses. Neighbors without an account? Type their name when you lend a book. Lending to a class? The check-out desk makes it quick.",
+      text: "Find friends by their email addresses. Neighbors without an account? Type their name when you lend a book.",
       // Asking counts: accepting is up to them. So does a name to lend to.
       done: friendCount + requestsSent + nameCount > 0,
       doneText: friendCount
@@ -325,14 +325,9 @@ function Welcome({
           : `${nameCount} ${nameCount === 1 ? "name" : "names"} to lend to`,
       progress: null,
       action: (
-        <span className="flex flex-wrap items-center gap-2">
-          <Link to="/friends/add#by-email" className={actionClass}>
-            Find friends
-          </Link>
-          <Link to="/checkout" className={actionClass}>
-            Check-out desk
-          </Link>
-        </span>
+        <Link to="/friends/add#by-email" className={actionClass}>
+          Find friends
+        </Link>
       ),
     },
     {
