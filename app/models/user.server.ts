@@ -653,12 +653,17 @@ export async function setAppearance(
 }
 
 // The two kinds of email, each with its own switch
-export type EmailKind = "requests" | "weekly";
+export type EmailKind = "requests" | "weekly" | "found";
 
 export async function setEmailSetting(userId: string, kind: EmailKind, on: boolean) {
   await prisma.user.update({
     where: { id: userId },
-    data: kind === "requests" ? { emailNotifications: on } : { weeklyDigest: on },
+    data:
+      kind === "requests"
+        ? { emailNotifications: on }
+        : kind === "found"
+          ? { foundEmails: on }
+          : { weeklyDigest: on },
   });
 }
 

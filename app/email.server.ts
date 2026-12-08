@@ -417,7 +417,11 @@ export function renderLoanLate({
         ${paragraph(`Hi ${esc(toName)}, <strong style="color: ${ink};">${esc(borrowerName)}</strong> has had ${bookBold(title)}${esc(since)}, and it was due back on ${esc(longDay(dueDate, timeZone))}.`)}
         ${paragraph(`You lent it by name, so this reminder comes to you. Time to ask for it, or give ${esc(borrowerName)} more time.`)}
         ${button(link, "See the loan")}`,
-    footer: optOutFooter(toUserId, "requests", "Stop emails about loans and requests"),
+    footer: optOutFooter(
+      toUserId,
+      "requests",
+      "Stop emails about loans and requests",
+    ),
   });
   const text = `Hi ${toName},
 
@@ -476,7 +480,9 @@ export function renderLoanInvite({
   const lender = loan.lenderName;
   const link = `${APP_URL}/lent/${encodeURIComponent(token)}`;
   const subject = `${lender} lent you ${loan.title}`;
-  const due = loan.dueDate ? ` It's due back on ${longDay(loan.dueDate, timeZone)}.` : "";
+  const due = loan.dueDate
+    ? ` It's due back on ${longDay(loan.dueDate, timeZone)}.`
+    : "";
   const html = layout({
     preheader: `${lender} keeps track of their books on Stacks.${due}`,
     content: `
@@ -518,6 +524,155 @@ export async function sendLoanInviteEmail({
       `${APP_URL}/lent/${encodeURIComponent(details.token)}`,
     );
   return send({ to: toEmail, ...renderLoanInvite(details) });
+}
+
+// ---- Found books: a used book left out with a QR sticker inside ----
+
+// Right after someone takes a found book with just their email: it's
+// theirs for now, the link that passes it on when they're done, and the
+// link that sets up their account whenever they like
+export function renderFoundWelcome({
+  toUserId,
+  toName,
+  title,
+  author,
+  cover: coverUrl,
+  passLink,
+  claimLink,
+}: {
+  toUserId: string;
+  toName: string;
+  title: string;
+  author: string;
+  cover: string;
+  passLink: string;
+  // Only for someone without an account yet
+  claimLink: string | null;
+}) {
+  const subject = `${title} is yours for now`;
+  const html = layout({
+    preheader: "When you've read it, leave it somewhere for the next person.",
+    content: `
+        ${paragraph(`Hi ${esc(toName)}, you picked up a found book. Enjoy it.`)}
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 8px 0 16px; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 0 16px 0 0; vertical-align: top;">${cover(coverUrl, 64)}</td>
+            <td style="vertical-align: middle;">
+              <p style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: ${ink};">${esc(title)}</p>
+              <p style="margin: 4px 0 0; font-size: 15px; color: ${muted};">${esc(author)}</p>
+            </td>
+          </tr>
+        </table>
+        ${paragraph("When you've finished, leave it somewhere someone will find it: a bench, a caf&eacute; shelf, a Little Free Library. Then tap below to say roughly where, so the next reader knows where it's been.")}
+        ${paragraph("We'll email you whenever someone finds it after you.")}
+        ${button(passLink, "I passed it on")}
+        ${claimLink ? `<p style="margin: 24px 0 0; font-size: 15px; line-height: 1.55; color: ${body};">Stacks keeps track of the books you own and lend to friends. <a href="${claimLink}" style="color: ${green};">Set up your free account</a> whenever you like.</p>` : ""}`,
+    footer: `You're getting this because you picked up a found book and left this address. ${optOutFooter(toUserId, "found", "Stop emails about found books")}`,
+  });
+  const text = `Hi ${toName},
+
+You picked up ${title}${author ? ` by ${author}` : ""}. Enjoy it.
+
+When you've finished, leave it somewhere someone will find it: a bench, a café shelf, a Little Free Library. Then say roughly where, so the next reader knows where it's been:
+
+${passLink}
+
+We'll email you whenever someone finds it after you.
+${
+  claimLink
+    ? `
+Stacks keeps track of the books you own and lend to friends. Set up your free account whenever you like:
+${claimLink}
+`
+    : ""
+}
+You're getting this because you picked up a found book and left this address.
+${optOutText(toUserId, "found", "Stop emails about found books")}`;
+  return { subject, html, text };
+}
+
+export async function sendFoundWelcomeEmail({
+  toEmail,
+  ...details
+}: Parameters<typeof renderFoundWelcome>[0] & { toEmail: string }) {
+  if (isDemoEmail(toEmail)) return { success: false, error: "Demo account" };
+  if (!resend)
+    console.log(
+      "Found book pass-on link (email not configured):",
+      details.passLink,
+    );
+  return send({
+    to: toEmail,
+    ...renderFoundWelcome(details),
+    headers: optOutHeaders(details.toUserId, "found"),
+  });
+}
+
+// Someone else picked up a found book this person once had: where, and
+// how far it's gone
+export function renderFoundAgain({
+  toUserId,
+  toName,
+  title,
+  cover: coverUrl,
+  place,
+  readers,
+  link,
+  claimLink,
+}: {
+  toUserId: string;
+  toName: string;
+  title: string;
+  cover: string;
+  place: string | null;
+  readers: number;
+  link: string;
+  // Only for someone without an account yet
+  claimLink: string | null;
+}) {
+  const where = place ? ` at ${place}` : "";
+  const subject = `Your copy of ${title} was found again`;
+  const html = layout({
+    preheader: `It's been read by ${readers} ${readers === 1 ? "person" : "people"} now.`,
+    content: `
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 16px; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 0 16px 0 0; vertical-align: top;">${cover(coverUrl, 56)}</td>
+            <td style="vertical-align: middle;">
+              ${paragraph(`Hi ${esc(toName)}, someone just picked up ${bookBold(title)}${esc(where)}. It's been read by ${readers} ${readers === 1 ? "person" : "people"} now.`)}
+            </td>
+          </tr>
+        </table>
+        ${button(link, "See where it's been")}
+        ${claimLink ? `<p style="margin: 24px 0 0; font-size: 15px; line-height: 1.55; color: ${body};">Got books of your own? Stacks keeps track of the ones you lend to friends, so they come back. <a href="${claimLink}" style="color: ${green};">Set up your free account</a>.</p>` : ""}`,
+    footer: optOutFooter(toUserId, "found", "Stop emails about found books"),
+  });
+  const text = `Hi ${toName},
+
+Someone just picked up ${title}${where}. It's been read by ${readers} ${readers === 1 ? "person" : "people"} now.
+
+See where it's been: ${link}
+${
+  claimLink
+    ? `
+Got books of your own? Stacks keeps track of the ones you lend to friends, so they come back. Set up your free account: ${claimLink}
+`
+    : ""
+}
+${optOutText(toUserId, "found", "Stop emails about found books")}`;
+  return { subject, html, text };
+}
+
+export async function sendFoundAgainEmail({
+  toEmail,
+  ...details
+}: Parameters<typeof renderFoundAgain>[0] & { toEmail: string }) {
+  if (isDemoEmail(toEmail)) return { success: false, error: "Demo account" };
+  return send({
+    to: toEmail,
+    ...renderFoundAgain(details),
+    headers: optOutHeaders(details.toUserId, "found"),
+  });
 }
 
 // ---- A link to choose a new password ----
@@ -922,7 +1077,10 @@ ${optOutText(toUserId, "requests", "Stop email notifications")}`;
 export async function sendShelfNudgeEmail({
   toEmail,
   ...details
-}: Parameters<typeof renderShelfNudge>[0] & { toEmail: string; toUserId: string }) {
+}: Parameters<typeof renderShelfNudge>[0] & {
+  toEmail: string;
+  toUserId: string;
+}) {
   if (isDemoEmail(toEmail)) return { success: false, error: "Demo account" };
   return send({
     to: toEmail,

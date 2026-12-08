@@ -36,6 +36,8 @@ model User {
   // Two email switches: borrow requests, and the weekly roundup
   emailNotifications   Boolean    @default(true)
   weeklyDigest         Boolean    @default(true)
+  // Emails when a found book they once picked up is picked up again
+  foundEmails          Boolean    @default(true)
   // Their own time zone ("America/Chicago") as their browser last said,
   // so the days in their emails fall on their calendar; null until then
   timeZone             String?

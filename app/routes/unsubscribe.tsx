@@ -19,14 +19,16 @@ export const meta: MetaFunction = () => seo({ title: "Email settings", noindex: 
 const NAMES: Record<EmailKind, string> = {
   requests: "borrow request emails",
   weekly: "the weekly roundup",
+  found: "emails about found books",
 };
 
 async function isOn(userId: string, kind: EmailKind) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { emailNotifications: true, weeklyDigest: true },
+    select: { emailNotifications: true, weeklyDigest: true, foundEmails: true },
   });
   if (!user) return null;
+  if (kind === "found") return user.foundEmails;
   return kind === "requests" ? user.emailNotifications : user.weeklyDigest;
 }
 

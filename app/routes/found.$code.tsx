@@ -26,13 +26,17 @@ import {
   holderOf,
   passOn,
   pickUp,
+  pickUpByEmail,
   readersOf,
+  readPassToken,
   tidyPlace,
 } from "~/models/found-copy.server";
 import { isUserAdmin } from "~/models/user.server";
+import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
 import { getUser } from "~/session.server";
 import { timeZoneFromRequest } from "~/time-zone";
+import { HONEYPOT_FIELD, looksLikeBot } from "~/utils";
 
 // Where the QR sticker inside a found book leads: what the book is, where
 // this copy has been, and a tap to take it home (onto your shelf) and,
@@ -62,10 +66,14 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
         mine: false,
         signedIn: false,
         held: false,
+        passToken: null,
+        renderedAt: 0,
       },
       { status: 404 },
     );
-  if (copy.code !== params.code) return redirect(`/found/${copy.code}`);
+  const url = pageUrl(request);
+  if (copy.code !== params.code)
+    return redirect(`/found/${copy.code}${url.search}`);
   const user = await getUser(request);
   if (
     !isbot(request.headers.get("user-agent")) &&
@@ -75,6 +83,13 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   }
   const timeZone = timeZoneFromRequest(request);
   const holder = holderOf(copy.events);
+  // From the welcome email: whoever has it, with no password to sign in with
+  const pass = passerFrom(url.searchParams.get("pass"), copy.id);
+  const passToken =
+    pass && holder?.userId === pass.userId
+      ? url.searchParams.get("pass")
+      : null;
+  const me = user?.id ?? (passToken ? pass?.userId : null);
   return data({
     copy: {
       code: copy.code,
@@ -87,9 +102,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       kind: event.kind,
       place: event.place,
       who:
-        event.userId === user?.id
-          ? "You"
-          : (event.user?.firstname ?? "Someone"),
+        me && event.userId === me ? "You" : event.user?.firstname || "Someone",
       when: formatDate(
         event.createdAt,
         { month: "short", day: "numeric", year: "numeric" },
@@ -97,20 +110,36 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       ),
     })),
     readers: readersOf(copy.events),
-    mine: Boolean(user && holder?.userId === user.id),
+    mine: Boolean(me && holder?.userId === me),
     held: Boolean(holder),
     signedIn: Boolean(user),
+    passToken,
+    renderedAt: Date.now(),
   });
 };
+
+// Who a pass-on link is for, if it's real and for this copy
+function passerFrom(token: string | null, copyId: string) {
+  const pass = token
+    ? readPassToken(token, process.env.SESSION_SECRET as string)
+    : null;
+  return pass?.copyId === copyId ? pass : null;
+}
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
   invariant(params.code, "code not found");
   const user = await getUser(request);
   const back = `/found/${params.code}`;
-  if (!user) return redirect(`/join?redirectTo=${encodeURIComponent(back)}`);
   const formData = await request.formData();
   const place = tidyPlace(formData.get("place"));
+
   if (formData.get("intent") === "pass") {
+    const copy = await getFoundCopy(params.code);
+    const passer = copy
+      ? passerFrom(String(formData.get("pass") ?? ""), copy.id)
+      : null;
+    const who = user?.id ?? passer?.userId;
+    if (!who) return redirect(`/login?redirectTo=${encodeURIComponent(back)}`);
     if (!place)
       return data(
         {
@@ -119,11 +148,29 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
         },
         { status: 400 },
       );
-    await passOn(params.code, user.id, place);
+    await passOn(params.code, who, place);
     return redirect(`${back}?passed=1`);
   }
-  await pickUp(params.code, user, place);
-  return redirect(`${back}?picked=1`);
+
+  if (user) {
+    await pickUp(params.code, user, place);
+    return redirect(`${back}?picked=1`);
+  }
+  // No account: just an email address
+  if (isbot(request.headers.get("user-agent")) || looksLikeBot(formData)) {
+    return data(
+      { error: "Something went wrong. Please try again." },
+      { status: 400 },
+    );
+  }
+  const result = await pickUpByEmail(params.code, {
+    email: String(formData.get("email") ?? ""),
+    name: String(formData.get("name") ?? ""),
+    place,
+  });
+  if (result.ok) return data({ pickedBy: result.email });
+  if ("signIn" in result) return data({ signIn: true as const });
+  return data({ error: result.error }, { status: 400 });
 };
 
 const muted = "text-stone-600 dark:text-stone-300";
@@ -137,7 +184,7 @@ function step(kind: string, who: string) {
 }
 
 export default function Found() {
-  const { copy, trail, readers, mine, held, signedIn } =
+  const { copy, trail, readers, mine, held, signedIn, passToken, renderedAt } =
     useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
@@ -147,6 +194,11 @@ export default function Found() {
     : params.has("picked") && mine
       ? "It's on your shelf. When you've read it, come back here to pass it on."
       : null;
+  const error = actionData && "error" in actionData ? actionData.error : null;
+  const pickedBy =
+    actionData && "pickedBy" in actionData ? actionData.pickedBy : null;
+  const signIn = Boolean(actionData && "signIn" in actionData);
+  const back = `/found/${copy?.code ?? ""}`;
 
   if (!copy) {
     return (
@@ -180,7 +232,9 @@ export default function Found() {
         </div>
         <div className="min-w-0">
           <p className="text-sm text-stone-500 dark:text-stone-400">
-            {mine ? "It's on your shelf" : "Someone left this for you"}
+            {mine || pickedBy
+              ? "It's yours for now"
+              : "Someone left this for you"}
           </p>
           <h1 className="text-balance text-2xl font-semibold text-stone-900 dark:text-stone-50">
             {copy.title}
@@ -245,6 +299,9 @@ export default function Found() {
           method="post"
           className="mt-8 space-y-3 rounded-xl bg-stone-50 p-4 dark:bg-stone-900"
         >
+          {passToken ? (
+            <input type="hidden" name="pass" value={passToken} />
+          ) : null}
           <h2 className="font-semibold text-stone-900 dark:text-stone-100">
             Finished it?
           </h2>
@@ -266,13 +323,13 @@ export default function Found() {
               className={`mt-1 ${textField}`}
             />
           </div>
-          {actionData && "error" in actionData ? (
+          {error ? (
             <p
               id="found-error"
               role="alert"
               className="text-sm text-stone-900 dark:text-stone-100"
             >
-              {actionData.error}
+              {error}
             </p>
           ) : null}
           <button
@@ -285,22 +342,139 @@ export default function Found() {
             I passed it on
           </button>
         </Form>
-      ) : (
+      ) : pickedBy ? (
+        <div
+          role="status"
+          className="mt-8 space-y-2 rounded-xl bg-stone-50 p-4 dark:bg-stone-900"
+        >
+          <h2 className="font-semibold text-stone-900 dark:text-stone-100">
+            It&apos;s yours. Enjoy it.
+          </h2>
+          <p className={`text-sm ${muted}`}>
+            We&apos;ve emailed {pickedBy} a link for when you&apos;re done:
+            leave the book somewhere, tap the link, and say roughly where.
+            We&apos;ll email you whenever someone finds it after you.
+          </p>
+        </div>
+      ) : signIn ? (
+        <div className="mt-8 space-y-3 rounded-xl bg-stone-50 p-4 dark:bg-stone-900">
+          <p className={`text-sm ${muted}`}>
+            That address already has a Stacks account. Sign in to take the book
+            onto your shelf.
+          </p>
+          <Link
+            to={`/login?redirectTo=${encodeURIComponent(back)}`}
+            className={`${primaryButton("lg")} inline-block`}
+          >
+            Sign in
+          </Link>
+        </div>
+      ) : signedIn ? (
         <Form method="post" className="mt-8 space-y-3">
-          {signedIn ? (
+          <div>
+            <label htmlFor="place" className={labelClass}>
+              Where did you find it?{" "}
+              <span className="font-normal text-stone-500">(optional)</span>
+            </label>
+            <input
+              id="place"
+              name="place"
+              maxLength={PLACE_MAX}
+              placeholder="A bench in Hyde Park"
+              className={`mt-1 ${textField}`}
+            />
+          </div>
+          <button
+            type="submit"
+            name="intent"
+            value="pick"
+            disabled={busy}
+            className={`${primaryButton("lg")} w-full`}
+          >
+            {held ? "I've got it now" : "I picked this up"}
+          </button>
+          <p className="text-center text-sm text-stone-500 dark:text-stone-400">
+            It goes on your Stacks shelf until you pass it on.
+          </p>
+        </Form>
+      ) : (
+        <Form
+          method="post"
+          className="mt-8 space-y-3 rounded-xl border border-stone-200 p-4 dark:border-stone-800"
+        >
+          <h2 className="font-semibold text-stone-900 dark:text-stone-100">
+            Taking it?
+          </h2>
+          <p className={`text-sm ${muted}`}>
+            Leave your email and we&apos;ll tell you when the next person finds
+            it.
+          </p>
+          <div>
+            <label htmlFor="email" className={labelClass}>
+              Email
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              aria-describedby="found-error"
+              className={`mt-1 ${textField}`}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="name" className={labelClass}>
+                First name{" "}
+                <span className="font-normal text-stone-500">(optional)</span>
+              </label>
+              <input
+                id="name"
+                name="name"
+                autoComplete="given-name"
+                maxLength={60}
+                className={`mt-1 ${textField}`}
+              />
+            </div>
             <div>
               <label htmlFor="place" className={labelClass}>
-                Where did you find it?{" "}
+                Found it where?{" "}
                 <span className="font-normal text-stone-500">(optional)</span>
               </label>
               <input
                 id="place"
                 name="place"
                 maxLength={PLACE_MAX}
-                placeholder="A bench in Hyde Park"
+                placeholder="A bench"
                 className={`mt-1 ${textField}`}
               />
             </div>
+          </div>
+          {/* Hidden from people and screen readers; bots fill it in */}
+          <div
+            aria-hidden="true"
+            className="absolute -left-[9999px] h-px w-px overflow-hidden"
+          >
+            <label htmlFor={HONEYPOT_FIELD}>Website</label>
+            <input
+              id={HONEYPOT_FIELD}
+              name={HONEYPOT_FIELD}
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              defaultValue=""
+            />
+          </div>
+          <input type="hidden" name="renderedAt" value={renderedAt} />
+          {error ? (
+            <p
+              id="found-error"
+              role="alert"
+              className="text-sm text-stone-900 dark:text-stone-100"
+            >
+              {error}
+            </p>
           ) : null}
           <button
             type="submit"
@@ -312,9 +486,14 @@ export default function Found() {
             {held ? "I've got it now" : "I picked this up"}
           </button>
           <p className="text-center text-sm text-stone-500 dark:text-stone-400">
-            {signedIn
-              ? "It goes on your Stacks shelf until you pass it on."
-              : "Make a free Stacks account to add it to your shelf and see where it goes next."}
+            Already on Stacks?{" "}
+            <Link
+              to={`/login?redirectTo=${encodeURIComponent(back)}`}
+              className="underline underline-offset-2"
+            >
+              Sign in
+            </Link>{" "}
+            instead.
           </p>
         </Form>
       )}

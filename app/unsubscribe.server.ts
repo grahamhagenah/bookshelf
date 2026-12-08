@@ -7,7 +7,8 @@ import type { EmailKind } from "~/models/user.server";
 
 const APP_URL = process.env.APP_URL || "http://localhost:3000";
 
-const isKind = (kind: unknown): kind is EmailKind => kind === "requests" || kind === "weekly";
+const isKind = (kind: unknown): kind is EmailKind =>
+  kind === "requests" || kind === "weekly" || kind === "found";
 
 function signature(userId: string, kind: EmailKind) {
   return createHmac("sha256", process.env.SESSION_SECRET ?? "")

@@ -3,12 +3,18 @@ import { hash } from "bcryptjs";
 import { prisma } from "~/db.server";
 import { sendLoanInviteEmail } from "~/email.server";
 import type { Book, User } from "~/generated/prisma/client";
-import { INVITES_PER_DAY, makeInviteToken, readInviteToken, splitName } from "~/loan-invite";
+import {
+  INVITES_PER_DAY,
+  makeInviteToken,
+  readInviteToken,
+  splitName,
+} from "~/loan-invite";
 import { normalizeEmail, validateEmail } from "~/utils";
 import { canResend } from "~/verify-email";
 
 import { lendToFriend } from "./book.server";
 import { canInteract } from "./demo.server";
+import { sendFoundWelcome } from "./found-copy.server";
 import { shelfIds } from "./household.server";
 import { findOrAddName } from "./name-list.server";
 import {
@@ -38,17 +44,32 @@ export async function lendByEmail(
 ): Promise<LendResult> {
   const lender = await prisma.user.findUnique({
     where: { id: lenderId },
-    select: { firstname: true, surname: true, demoGroup: true, emailVerifiedAt: true },
+    select: {
+      firstname: true,
+      surname: true,
+      demoGroup: true,
+      emailVerifiedAt: true,
+    },
   });
-  if (!lender) return { ok: false, error: "Something went wrong. Please try again." };
+  if (!lender)
+    return { ok: false, error: "Something went wrong. Please try again." };
   if (lender.demoGroup) {
-    return { ok: false, error: "The demo can't send email. Lend to one of the demo friends instead." };
+    return {
+      ok: false,
+      error:
+        "The demo can't send email. Lend to one of the demo friends instead.",
+    };
   }
   if (!lender.emailVerifiedAt) {
-    return { ok: false, error: "Confirm your email first, so they know the email is really from you." };
+    return {
+      ok: false,
+      error:
+        "Confirm your email first, so they know the email is really from you.",
+    };
   }
   if (!name.trim()) return { ok: false, error: "Add their name." };
-  if (!validateEmail(email.trim())) return { ok: false, error: "That email address doesn't look right." };
+  if (!validateEmail(email.trim()))
+    return { ok: false, error: "That email address doesn't look right." };
 
   const address = normalizeEmail(email.trim());
   const lenderName = `${lender.firstname} ${lender.surname}`.trim();
@@ -67,7 +88,13 @@ export async function lendByEmail(
       return { ok: false, error: "That address can't borrow from you." };
     }
     await lendToFriend(book.id, lenderId, existing.id, weeks);
-    await createBookApprovedNotification(lenderId, existing.id, lenderName, book.title, book.id);
+    await createBookApprovedNotification(
+      lenderId,
+      existing.id,
+      lenderName,
+      book.title,
+      book.id,
+    );
     if ((await getFriendStatus(lenderId, existing.id)) === "none") {
       await createNotification(lenderId, existing.id, lenderName);
     }
@@ -103,7 +130,13 @@ export async function lendByEmail(
       select: { id: true, invitedAt: true },
     }));
   await lendToFriend(book.id, lenderId, person.id, weeks);
-  await createBookApprovedNotification(lenderId, person.id, lenderName, book.title, book.id);
+  await createBookApprovedNotification(
+    lenderId,
+    person.id,
+    lenderName,
+    book.title,
+    book.id,
+  );
   await sendLoanInvite(person.id, { throttle: false });
   return { ok: true, borrowerId: person.id, invited: true };
 }
@@ -119,21 +152,34 @@ export async function emailNameBorrower(
 ): Promise<LendResult> {
   const lender = await prisma.user.findUnique({
     where: { id: lenderId },
-    select: { firstname: true, surname: true, demoGroup: true, emailVerifiedAt: true },
+    select: {
+      firstname: true,
+      surname: true,
+      demoGroup: true,
+      emailVerifiedAt: true,
+    },
   });
-  if (!lender) return { ok: false, error: "Something went wrong. Please try again." };
-  if (lender.demoGroup) return { ok: false, error: "The demo can't send email." };
+  if (!lender)
+    return { ok: false, error: "Something went wrong. Please try again." };
+  if (lender.demoGroup)
+    return { ok: false, error: "The demo can't send email." };
   if (!lender.emailVerifiedAt) {
-    return { ok: false, error: "Confirm your email first, so they know the email is really from you." };
+    return {
+      ok: false,
+      error:
+        "Confirm your email first, so they know the email is really from you.",
+    };
   }
-  if (!validateEmail(email.trim())) return { ok: false, error: "That email address doesn't look right." };
+  if (!validateEmail(email.trim()))
+    return { ok: false, error: "That email address doesn't look right." };
   const borrower = book.borrowerId
     ? await prisma.user.findUnique({
         where: { id: book.borrowerId },
         select: { id: true, nameOnly: true },
       })
     : null;
-  if (!borrower?.nameOnly) return { ok: false, error: "This book isn't lent by name." };
+  if (!borrower?.nameOnly)
+    return { ok: false, error: "This book isn't lent by name." };
 
   const address = normalizeEmail(email.trim());
   const lenderName = `${lender.firstname} ${lender.surname}`.trim();
@@ -183,7 +229,10 @@ export async function emailNameBorrower(
 
   // Someone with an account: this loan is theirs now
   await prisma.$transaction([
-    prisma.book.update({ where: { id: book.id }, data: { borrowerId: existing.id } }),
+    prisma.book.update({
+      where: { id: book.id },
+      data: { borrowerId: existing.id },
+    }),
     prisma.lendingHistory.updateMany({
       where: { bookId: book.id, borrowerId: borrower.id, returnedAt: null },
       data: { borrowerId: existing.id },
@@ -193,7 +242,13 @@ export async function emailNameBorrower(
     await sendLoanInvite(existing.id, { throttle: false });
     return { ok: true, borrowerId: existing.id, invited: true };
   }
-  await createBookApprovedNotification(lenderId, existing.id, lenderName, book.title, book.id);
+  await createBookApprovedNotification(
+    lenderId,
+    existing.id,
+    lenderName,
+    book.title,
+    book.id,
+  );
   if ((await getFriendStatus(lenderId, existing.id)) === "none") {
     await createNotification(lenderId, existing.id, lenderName);
   }
@@ -221,7 +276,10 @@ export async function lendByName(
 // Emails the link that claims a waiting account, with what they have on
 // loan. Asked for again from sign-up or a password reset, it waits a
 // moment between sends.
-export async function sendLoanInvite(userId: User["id"], { throttle = true } = {}) {
+export async function sendLoanInvite(
+  userId: User["id"],
+  { throttle = true } = {},
+) {
   const person = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -242,9 +300,14 @@ export async function sendLoanInvite(userId: User["id"], { throttle = true } = {
       },
     },
   });
-  if (!person?.invitedAt || person.borrowedBooks.length === 0) return { sent: false };
+  if (!person?.invitedAt) return { sent: false };
   if (throttle && !canResend(person.verificationSentAt)) return { sent: false };
-  await prisma.user.update({ where: { id: person.id }, data: { verificationSentAt: new Date() } });
+  await prisma.user.update({
+    where: { id: person.id },
+    data: { verificationSentAt: new Date() },
+  });
+  // Took a found book rather than being lent one: its email carries the link
+  if (person.borrowedBooks.length === 0) return sendFoundWelcome(person.id);
   const result = await sendLoanInviteEmail({
     toEmail: person.email,
     toName: person.firstname || "there",
@@ -283,7 +346,9 @@ export async function getInvite(token: string) {
           author: true,
           cover: true,
           dueDate: true,
-          user: { select: { firstname: true, surname: true, profileEmoji: true } },
+          user: {
+            select: { firstname: true, surname: true, profileEmoji: true },
+          },
         },
       },
     },
@@ -298,7 +363,11 @@ export async function getInvite(token: string) {
 // becomes a friend
 export async function claimInvite(
   token: string,
-  { firstname, surname, password }: { firstname: string; surname: string; password: string },
+  {
+    firstname,
+    surname,
+    password,
+  }: { firstname: string; surname: string; password: string },
 ) {
   const invite = await getInvite(token);
   if (!invite || invite === "claimed") return null;
@@ -341,6 +410,8 @@ export async function claimInvite(
     email: invite.email,
     bookId: first?.id ?? null,
     // Who brought them in, for the admins' sign-up email
-    lenderName: first ? `${first.user.firstname} ${first.user.surname}`.trim() : null,
+    lenderName: first
+      ? `${first.user.firstname} ${first.user.surname}`.trim()
+      : null,
   };
 }
