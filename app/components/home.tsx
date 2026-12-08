@@ -315,7 +315,7 @@ function Welcome({
     },
     {
       title: "Who you lend to",
-      text: "Find friends by their email addresses. Lending to neighbors or a class? Lend to them by name.",
+      text: "Find friends by their email addresses. Neighbors without an account? Type their name when you lend a book. Lending to a class? The check-out desk makes it quick.",
       // Asking counts: accepting is up to them. So does a name to lend to.
       done: friendCount + requestsSent + nameCount > 0,
       doneText: friendCount
@@ -330,7 +330,7 @@ function Welcome({
             Find friends
           </Link>
           <Link to="/checkout" className={actionClass}>
-            Lend by name
+            Check-out desk
           </Link>
         </span>
       ),
