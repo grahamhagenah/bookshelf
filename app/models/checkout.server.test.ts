@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { makeBook, makeUser, prisma } from "../../test/db";
 
-import { checkIn, checkOut, findOnShelf, loansOut } from "./checkout.server";
+import { checkIn, checkOut, checkOutByEmail, deskFriends, findOnShelf, loansOut } from "./checkout.server";
 import { placeHold } from "./hold.server";
 import { addNames, nameList } from "./name-list.server";
+import { createFriendship } from "./user.server";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -101,4 +102,38 @@ test("only your own books, and only names on your list", async () => {
   expect(await checkOut(dana.id, { bookIds: [mine.id], personId: mo.id, weeks: 2 })).toBeNull();
   await checkOut(priya.id, { bookIds: [theirs.id], personId: mo.id, weeks: 2 });
   expect(await checkIn(dana.id, theirs.id)).toBeNull();
+});
+
+test("a friend on Stacks can be lent to from the desk, and is told", async () => {
+  const dana = await makeUser("Dana");
+  const priya = await makeUser("Priya");
+  const stranger = await makeUser("Stranger");
+  await createFriendship(dana.id, priya.id);
+  const book = await makeBook(dana.id, "Wonder");
+
+  expect((await deskFriends(dana.id)).map((friend) => friend.id)).toEqual([priya.id]);
+  // Not someone who isn't a friend or on the list
+  expect(await checkOut(dana.id, { bookIds: [book.id], personId: stranger.id, weeks: 2 })).toBe(null);
+  expect(await checkOut(dana.id, { bookIds: [book.id], personId: priya.id, weeks: 2 })).toMatchObject({
+    title: "Wonder",
+    told: true,
+  });
+  expect((await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).borrowerId).toBe(priya.id);
+  expect(await prisma.notification.count({ where: { receiverId: priya.id } })).toBeGreaterThan(0);
+});
+
+test("someone new with an email address is lent to by email", async () => {
+  const dana = await makeUser("Dana");
+  const book = await makeBook(dana.id, "Holes");
+  const email = `sam.${crypto.randomUUID()}@example.test`;
+  const lent = await checkOutByEmail(dana.id, { bookIds: [book.id], name: "Sam Rivera", email, weeks: 2 });
+  expect(lent).toMatchObject({ ok: true, title: "Holes", person: { firstname: "Sam", surname: "Rivera" } });
+  const sam = await prisma.user.findUniqueOrThrow({ where: { email } });
+  expect(sam.invitedAt).not.toBe(null);
+  expect((await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).borrowerId).toBe(sam.id);
+  // A bad address is said, and nothing's lent
+  const other = await makeBook(dana.id, "Wonder");
+  expect(await checkOutByEmail(dana.id, { bookIds: [other.id], name: "Sam", email: "nope", weeks: 2 })).toMatchObject({
+    ok: false,
+  });
 });
