@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { data, Form, Link, redirect, useActionData, useFetcher, useLoaderData, useLocation, useNavigate, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useActionData, useFetcher, useLoaderData, useLocation, useNavigation } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { CameraView, useBarcodeCamera } from "~/components/barcode-camera";
@@ -186,92 +186,186 @@ function TakeBack({ copy }: { copy: Copy }) {
       <input type="hidden" name="intent" value="return" />
       <input type="hidden" name="bookId" value={copy.id} />
       <button type="submit" className={`${quietButton("md")} whitespace-nowrap`}>
-        Take it back
+        Check in
       </button>
     </Form>
   );
 }
 
-// Past this many names, a box to narrow them down
-const FILTER_FROM = 8;
+// The desk's two steps, each in a card: which book, then who's taking it.
+// The step that's waiting says what it's waiting for.
+function Step({
+  number,
+  title,
+  active,
+  children,
+}: {
+  number: number;
+  title: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`rounded-xl border p-4 sm:p-5 ${
+        active
+          ? "border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-950"
+          : "border-stone-200 dark:border-stone-800"
+      }`}
+    >
+      <h3 className="flex items-center gap-2.5 font-semibold text-stone-900 dark:text-stone-100">
+        <span
+          className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs ${
+            active
+              ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+              : "bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400"
+          }`}
+        >
+          {number}
+        </span>
+        <span className={active ? "" : muted}>{title}</span>
+      </h3>
+      <div className="mt-3">{children}</div>
+    </div>
+  );
+}
 
-// A book found by the scan: who to lend it to, or who has it
-function Found({
+// Where a book is: on the shelf, or with whom
+function whereItIs(copies: Copy[]) {
+  const here = copies.filter((copy) => !copy.borrower).length;
+  if (copies.length > 1) return `${here} of ${copies.length} copies here`;
+  const [only] = copies;
+  return only.borrower ? `Out with ${fullName(only.borrower)}` : "On the shelf";
+}
+
+function BookLine({ copies, size = "md" }: { copies: Copy[]; size?: "sm" | "md" }) {
+  const [first] = copies;
+  const here = copies.some((copy) => !copy.borrower);
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      <BookCover
+        cover={first.cover}
+        title={first.title}
+        className={`${size === "sm" ? "h-12 w-8" : "h-15 w-10"} flex-shrink-0`}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-stone-900 dark:text-stone-100">{first.title}</span>
+        <span className={`block truncate text-sm ${muted}`}>{first.author}</span>
+      </span>
+      <span className={`flex-shrink-0 text-xs ${here ? muted : "font-medium text-stone-700 dark:text-stone-300"}`}>
+        {whereItIs(copies)}
+      </span>
+    </span>
+  );
+}
+
+// How many names show before typing narrows them down
+const NAMES_SHOWN = 12;
+
+// Step two: a name, typed or tapped. Someone new goes on the list of
+// borrowers as they're lent to.
+function WhoIsTaking({
   copies,
   names,
   weeks,
+  setWeeks,
+  weekChoices,
   outCounts,
 }: {
   copies: Copy[];
   names: Person[];
   weeks: number;
-  // How many books each name has out now, so a class's one-book rule is
-  // easy to keep
+  setWeeks: (weeks: number) => void;
+  weekChoices: readonly number[];
   outCounts: Map<string, number>;
 }) {
-  const [first] = copies;
-  const [filter, setFilter] = useState("");
-  // While a loan is saving, the names can't be tapped again: on slow Wi-Fi
-  // a second tap would lend a class set's next copy too
+  const [who, setWho] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  // While a loan is saving, nothing can be tapped again: on slow Wi-Fi a
+  // second tap would lend a class set's next copy too
   const lending = useNavigation().formData?.get("intent") === "lend";
-  const typed = filter.trim().toLowerCase();
-  const shown = typed ? names.filter((person) => fullName(person).toLowerCase().includes(typed)) : names;
   const here = copies.filter((copy) => !copy.borrower);
   const out = copies.filter((copy) => copy.borrower);
-  return (
-    <li className="flex gap-4 py-5">
-      <BookCover cover={first.cover} title={first.title} className="w-14 h-21 flex-shrink-0" />
-      <div className="min-w-0 flex-1">
-        <h3 className="font-semibold text-stone-900 dark:text-stone-100">
-          <Link to={`/books/${first.id}`} className="hover:underline underline-offset-2">
-            {first.title}
-          </Link>
-        </h3>
-        <p className={`text-sm ${muted}`}>
-          {first.author}
-          {copies.length > 1 ? ` · ${here.length} of ${copies.length} copies here` : ""}
-        </p>
+  const typed = who.trim().toLowerCase();
+  const exact = names.find((person) => fullName(person).toLowerCase() === typed);
+  const matches = typed
+    ? names
+        .filter((person) => fullName(person).toLowerCase().includes(typed))
+        // Whoever's typed exactly has the button of their own
+        .filter((person) => person !== exact)
+    : names;
+  const shown = matches.slice(0, NAMES_SHOWN);
 
-        {/* Who has the copies that are out, first: scanning a book that's
-            come back is half the desk's work, and on a phone the names
-            below can run long */}
-        {out.length ? (
-          <ul className="mt-3 space-y-2">
-            {out.map((copy) => (
-              <li key={copy.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <p className="text-sm text-stone-700 dark:text-stone-300">
-                  With <strong className="font-semibold">{copy.borrower ? fullName(copy.borrower) : ""}</strong>,{" "}
-                  <Late dueDate={copy.dueDate} />
-                </p>
-                <TakeBack copy={copy} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {here.length ? (
-          <div className="mt-3">
-            <p className="text-sm font-medium text-stone-700 dark:text-stone-300">
-              Who&apos;s taking it?{" "}
-              <span className={`font-normal ${muted}`}>For {plural(weeks, "week")}</span>
-            </p>
-            {names.length > FILTER_FROM ? (
-              <input
-                type="search"
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-                aria-label="Find a name"
-                placeholder="Find a name"
-                autoComplete="off"
-                className={`${textField} mt-2 max-w-56 py-1.5 text-sm`}
-              />
-            ) : null}
-            {names.length ? (
-              <Form method="post" action="/checkout" preventScrollReset className="mt-2 flex flex-wrap gap-2">
-                <input type="hidden" name="intent" value="lend" />
-                <input type="hidden" name="weeks" value={weeks} />
-                {here.map((copy) => (
-                  <input key={copy.id} type="hidden" name="bookId" value={copy.id} />
-                ))}
+  const stepRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
+    // On a phone, this step starts below the screen: brought up to it
+    else stepRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
+  return (
+    <div ref={stepRef} className="scroll-mt-40">
+      {/* The copies that are out, and a way to check each back in */}
+      {out.length ? (
+        <ul className="mb-4 space-y-2">
+          {out.map((copy) => (
+            <li key={copy.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <p className="text-sm text-stone-700 dark:text-stone-300">
+                {copies.length > 1 ? "A copy is with " : "With "}
+                <strong className="font-semibold">{copy.borrower ? fullName(copy.borrower) : ""}</strong>,{" "}
+                <Late dueDate={copy.dueDate} />
+              </p>
+              <TakeBack copy={copy} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {here.length ? (
+        <Form method="post" action="/checkout" preventScrollReset>
+          <input type="hidden" name="intent" value="lend" />
+          <input type="hidden" name="weeks" value={weeks} />
+          {here.map((copy) => (
+            <input key={copy.id} type="hidden" name="bookId" value={copy.id} />
+          ))}
+          <label htmlFor="who" className="block text-sm font-medium text-stone-700 dark:text-stone-300">
+            Their name
+          </label>
+          <input
+            ref={inputRef}
+            id="who"
+            name="name"
+            value={who}
+            onChange={(event) => setWho(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter with nothing typed would lend to whoever's first
+              if (event.key === "Enter" && !typed) event.preventDefault();
+            }}
+            placeholder={names.length ? "Type a name, or tap one below" : "A first name is enough"}
+            autoComplete="off"
+            className={`${textField} mt-1 max-w-sm`}
+          />
+
+          {/* The name as typed: someone on the list, or someone new, who's
+              kept for next time. First in the form, so Enter lends to them. */}
+          {typed ? (
+            <button
+              type="submit"
+              name={exact ? "personId" : undefined}
+              value={exact?.id}
+              disabled={lending}
+              className={`mt-3 ${primaryButton("lg")} disabled:cursor-wait disabled:opacity-60`}
+            >
+              {lending ? "Lending…" : `Lend to ${exact ? fullName(exact) : who.trim()}`}
+            </button>
+          ) : null}
+
+          {shown.length ? (
+            <div className="mt-3">
+              <p className={`text-xs ${muted}`}>
+                {typed ? "Or did you mean" : "People you've lent to"}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
                 {shown.map((person) => {
                   const has = outCounts.get(person.id) ?? 0;
                   return (
@@ -284,152 +378,23 @@ function Found({
                       className={`${chip} disabled:cursor-wait disabled:opacity-60`}
                     >
                       {fullName(person)}
-                      {has ? (
-                        <span className={`ml-1.5 text-xs ${muted}`}>
-                          {has} out
-                        </span>
-                      ) : null}
+                      {has ? <span className={`ml-1.5 text-xs ${muted}`}>{has} out</span> : null}
                     </button>
                   );
                 })}
-                {shown.length === 0 ? (
-                  <p className={`py-1 text-sm ${muted}`}>No name like that. Type it below to add it.</p>
-                ) : null}
-              </Form>
-            ) : null}
-            <Form method="post" action="/checkout" preventScrollReset className="mt-3 flex max-w-sm gap-2">
-              <input type="hidden" name="intent" value="lend" />
-              <input type="hidden" name="weeks" value={weeks} />
-              {here.map((copy) => (
-                <input key={copy.id} type="hidden" name="bookId" value={copy.id} />
-              ))}
-              <input
-                name="name"
-                required
-                aria-label="Their name"
-                placeholder={names.length ? "Someone else" : "Their name"}
-                className={`${textField} py-1.5 text-sm`}
-              />
-              <button
-                type="submit"
-                disabled={lending}
-                className={`${primaryButton("md")} whitespace-nowrap disabled:cursor-wait disabled:opacity-60`}
-              >
-                {lending ? "Lending…" : "Lend it"}
-              </button>
-            </Form>
-          </div>
-        ) : null}
-
-      </div>
-    </li>
-  );
-}
-
-export default function Checkout() {
-  const { query, names, out, found, bookCount, weekChoices, askClassroom } = useLoaderData<typeof loader>();
-  const result = useActionData<typeof action>();
-  const navigation = useNavigation();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const namesRef = useRef<HTMLFormElement>(null);
-  const [camera, setCamera] = useState(false);
-  const [weeks, setWeeks] = useState(DESK_WEEKS);
-  const busy = navigation.state !== "idle";
-
-  // Ready for the next book: a barcode reader plugged into a computer types
-  // into whatever has focus, so the box has it, with what's in it selected
-  // for the next scan to replace. Not on a phone, where focus brings up the
-  // keyboard over the camera.
-  useEffect(() => {
-    if (!camera && window.matchMedia("(pointer: fine)").matches) inputRef.current?.select();
-  }, [location.key, camera]);
-
-  // Names that went on the list leave the box, so they aren't added twice;
-  // after an error they stay, to fix
-  const namesAdded = result && "about" in result && "done" in result;
-  useEffect(() => {
-    if (namesAdded) namesRef.current?.reset();
-  }, [location.key, namesAdded]);
-
-  const groups = found ? byBook(found) : [];
-  const outByPerson = new Map<string, number>();
-  for (const copy of out) {
-    if (copy.borrower) outByPerson.set(copy.borrower.id, (outByPerson.get(copy.borrower.id) ?? 0) + 1);
-  }
-
-  return (
-    <Layout title="Check-out desk">
-      <section>
-        <h2 className={sectionHeading}>Check-out desk</h2>
-        <p className={`mt-1 max-w-xl text-pretty ${muted}`}>
-          A quick way to lend books from your shelf, one after another, made for classrooms and
-          little libraries. Scan a book and tap a name to lend it; scan it again when it comes
-          back. Names need no email and get nothing from Stacks; reminders come to you.
-        </p>
-        {askClassroom ? <ClassroomAsk /> : null}
-
-        {bookCount === 0 ? (
-          // Nothing to scan yet: books first
-          <EmptyList
-            icon={<CheckoutIcon size={28} />}
-            title="Nothing on your shelf to lend yet"
-            action={{ to: "/search", label: "Add books", plus: true }}
-            className="mt-2"
-          >
-            Add your books first, or{" "}
-            <Link to="/import" className="underline underline-offset-2">
-              import a spreadsheet
-            </Link>{" "}
-            with Title and Author columns. Then scan one here to lend it.
-          </EmptyList>
-        ) : (
-          <>
-          {/* On a phone the camera is the way in, so it leads */}
-          {camera ? null : (
-            <button
-              type="button"
-              onClick={() => setCamera(true)}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-md bg-stone-900 px-4 py-3 font-medium text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white transition-colors sm:hidden"
-            >
-              <CameraIcon size={20} />
-              Scan with the camera
-            </button>
-          )}
-          {camera ? (
-            <div className="mt-4 max-w-md rounded-lg bg-stone-950 p-3">
-              <Camera onIsbn={(isbn) => navigate(`/checkout?q=${isbn}`, { replace: true, preventScrollReset: true })} />
+              </div>
+              {matches.length > shown.length ? (
+                <p className={`mt-2 text-xs ${muted}`}>
+                  And {matches.length - shown.length} more. Type to find them.
+                </p>
+              ) : null}
             </div>
           ) : null}
 
-          <Form method="get" action="/checkout" className="mt-4 flex max-w-xl flex-wrap gap-2">
-            <input
-              ref={inputRef}
-              key={query}
-              name="q"
-              defaultValue={query}
-              aria-label="ISBN or title"
-              placeholder="Scan or type an ISBN or title"
-              autoComplete="off"
-              className={`${textField} min-w-0 flex-1 basis-56`}
-            />
-            <button type="submit" className={primaryButton("lg")}>
-              Find
-            </button>
-            <button
-              type="button"
-              onClick={() => setCamera(!camera)}
-              aria-pressed={camera}
-              // On phones the big button above turns it on
-              className={`${quietButton("lg")} ${camera ? "" : "hidden sm:inline-flex sm:items-center"}`}
-            >
-              {camera ? "Camera off" : "Use the camera"}
-            </button>
-          </Form>
-          <label className={`mt-3 flex items-center gap-2 text-sm ${muted}`}>
-            Lend for
+          <p className={`mt-4 flex flex-wrap items-center gap-2 text-sm ${muted}`}>
+            <label htmlFor="weeks">Due back in</label>
             <select
+              id="weeks"
               value={weeks}
               onChange={(event) => setWeeks(Number(event.target.value))}
               className="rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2 py-1 text-sm text-stone-800 dark:text-stone-100"
@@ -440,55 +405,270 @@ export default function Checkout() {
                 </option>
               ))}
             </select>
-          </label>
+          </p>
+          <p className={`mt-2 text-xs ${muted}`}>
+            They don&apos;t need an account or an email. If it&apos;s late, you&apos;ll hear about it.
+          </p>
+        </Form>
+      ) : null}
+    </div>
+  );
+}
 
-          {result && "done" in result && result.done && !query && !("about" in result) ? (
-            <p role="status" className="mt-4 rounded-lg bg-forest-600/[0.08] dark:bg-forest-400/10 px-4 py-3 text-sm font-medium text-forest-700 dark:text-forest-400">
-              {result.done}
-            </p>
-          ) : null}
-          {result && "error" in result && !("about" in result) ? (
-            <p role="alert" className="mt-4 text-sm text-danger-700 dark:text-danger-400">
-              {result.error}
-            </p>
-          ) : null}
+const copyKey = (copy: Copy) => copy.openLibraryKey ?? copy.isbn ?? copy.id;
 
-          {query ? (
-            groups.length ? (
-              <ul className={`mt-2 divide-y divide-stone-100 dark:divide-stone-800 ${busy ? "opacity-60" : ""}`}>
-                {groups.map((copies) => (
-                  <Found key={copies[0].id} copies={copies} names={names} weeks={weeks} outCounts={outByPerson} />
-                ))}
-              </ul>
-            ) : isbnForms(query).length ? (
-              // A scanned book that isn't on the shelf: added here, without
-              // leaving the desk, and then it's ready to lend
-              <Form
-                method="post"
-                action={`/checkout?q=${encodeURIComponent(query)}`}
-                preventScrollReset
-                className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2"
-              >
-                <input type="hidden" name="intent" value="add" />
-                <input type="hidden" name="isbn" value={query} />
-                <p className={`text-sm ${muted}`}>That book isn&apos;t on your shelf yet.</p>
-                <button type="submit" disabled={busy} className={`${quietButton("md")} disabled:cursor-wait disabled:opacity-60`}>
-                  {busy ? "Adding…" : "Add it to my shelf"}
-                </button>
-              </Form>
-            ) : (
-              <p className={`mt-4 text-sm ${muted}`}>
-                Nothing on your shelf matches &ldquo;{query}&rdquo;.{" "}
-                <Link
-                  to={`/search?q=${encodeURIComponent(query)}`}
-                  className="font-medium text-forest-700 dark:text-forest-400 underline underline-offset-2"
-                >
-                  Find it to add
-                </Link>
-              </p>
-            )
-          ) : null}
-          </>
+export default function Checkout() {
+  const { query, names, out, found, bookCount, weekChoices, askClassroom } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const location = useLocation();
+  const search = useFetcher<typeof loader>();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const namesRef = useRef<HTMLFormElement>(null);
+  const [text, setText] = useState(query);
+  const [camera, setCamera] = useState(false);
+  const [weeks, setWeeks] = useState(DESK_WEEKS);
+  // The book picked in step one, as its copies
+  const [pickedKey, setPickedKey] = useState<string | null>(() => {
+    const groups = found ? byBook(found) : [];
+    return groups.length === 1 ? copyKey(groups[0][0]) : null;
+  });
+  // A scan, or Enter: a single match is picked straight away
+  const [pickOne, setPickOne] = useState(false);
+  const busy = navigation.state !== "idle";
+
+  const typed = text.trim();
+  const searchFor = (value: string) => search.load(`/checkout?q=${encodeURIComponent(value)}`);
+  // As you type, a moment after the last key
+  useEffect(() => {
+    if (!typed) return;
+    const timer = setTimeout(() => searchFor(typed), 200);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed]);
+
+  // What's been found for what's typed: the fetcher's answer, or the
+  // page's own when it came with a search
+  const results =
+    search.data?.query === typed ? search.data.found : query === typed ? found : null;
+  const groups = typed && results ? byBook(results) : [];
+  const searching = Boolean(typed) && !results;
+
+  useEffect(() => {
+    if (pickOne && results && groups.length === 1) {
+      setPickedKey(copyKey(groups[0][0]));
+      setPickOne(false);
+    } else if (pickOne && results) setPickOne(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, pickOne]);
+
+  // Lent or taken back: on to the next book. A book just added to the
+  // shelf from a scan comes back picked.
+  useEffect(() => {
+    if (result && "done" in result && !("about" in result)) {
+      setPickedKey(null);
+      setText("");
+    } else if (query && found) {
+      const added = byBook(found);
+      setText(query);
+      if (added.length === 1) setPickedKey(copyKey(added[0][0]));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
+  // The picked book's copies as they are now, from what's out and what
+  // was found
+  const known = new Map<string, Copy>();
+  for (const copy of [...(found ?? []), ...(search.data?.found ?? []), ...out]) known.set(copy.id, copy);
+  const picked = pickedKey ? byBook([...known.values()]).find((copies) => copyKey(copies[0]) === pickedKey) ?? null : null;
+
+  // Ready for the next book: a barcode reader plugged into a computer types
+  // into whatever has focus. Not on a phone, where focus brings up the
+  // keyboard over the camera.
+  useEffect(() => {
+    if (!picked && !camera && window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
+  }, [picked, camera]);
+
+  // Names that went on the list leave the box, so they aren't added twice;
+  // after an error they stay, to fix
+  const namesAdded = result && "about" in result && "done" in result;
+  useEffect(() => {
+    if (namesAdded) namesRef.current?.reset();
+  }, [location.key, namesAdded]);
+
+  const outByPerson = new Map<string, number>();
+  for (const copy of out) {
+    if (copy.borrower) outByPerson.set(copy.borrower.id, (outByPerson.get(copy.borrower.id) ?? 0) + 1);
+  }
+  const pickedHere = picked?.some((copy) => !copy.borrower);
+
+  return (
+    <Layout title="Check-out desk">
+      <section>
+        <h2 className={sectionHeading}>Check-out desk</h2>
+        <p className={`mt-1 max-w-xl text-pretty ${muted}`}>
+          Lend books from your shelf to anyone, one after another: pick the book, then say who&apos;s
+          taking it. Made for classrooms, little libraries and lending shelves.
+        </p>
+        {askClassroom ? <ClassroomAsk /> : null}
+
+        {result && "done" in result && result.done && !("about" in result) ? (
+          <p role="status" className="mt-4 flex max-w-2xl items-center gap-2 rounded-lg bg-forest-600/[0.08] dark:bg-forest-400/10 px-4 py-3 text-sm font-medium text-forest-700 dark:text-forest-400">
+            <span aria-hidden="true">✓</span>
+            {result.done}
+          </p>
+        ) : null}
+        {result && "error" in result && !("about" in result) ? (
+          <p role="alert" className="mt-4 text-sm text-danger-700 dark:text-danger-400">
+            {result.error}
+          </p>
+        ) : null}
+
+        {bookCount === 0 ? (
+          // Nothing to lend yet: books first
+          <EmptyList
+            icon={<CheckoutIcon size={28} />}
+            title="Nothing on your shelf to lend yet"
+            action={{ to: "/search", label: "Add books", plus: true }}
+            className="mt-2"
+          >
+            Add your books first, or{" "}
+            <Link to="/import" className="underline underline-offset-2">
+              import a spreadsheet
+            </Link>{" "}
+            with Title and Author columns. Then come back here to lend them.
+          </EmptyList>
+        ) : (
+          <div className={`mt-5 max-w-2xl space-y-3 ${busy ? "opacity-70" : ""}`}>
+            <Step number={1} title={picked ? "The book" : "Which book?"} active={!picked}>
+              {picked ? (
+                <div className="flex items-center gap-3">
+                  <BookLine copies={picked} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickedKey(null);
+                      setText("");
+                    }}
+                    className={`${quietButton("md")} flex-shrink-0`}
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* On a phone the camera is the quickest way in */}
+                  {camera ? (
+                    <div className="mb-3 max-w-md rounded-lg bg-stone-950 p-3">
+                      <Camera
+                        onIsbn={(isbn) => {
+                          setCamera(false);
+                          setText(isbn);
+                          setPickOne(true);
+                          searchFor(isbn);
+                        }}
+                      />
+                    </div>
+                  ) : null}
+                  <form
+                    role="search"
+                    onSubmit={(event) => {
+                      // A barcode reader types the number and presses Enter
+                      event.preventDefault();
+                      if (!typed) return;
+                      setPickOne(true);
+                      searchFor(typed);
+                    }}
+                    className="flex flex-wrap gap-2"
+                  >
+                    <input
+                      ref={inputRef}
+                      type="search"
+                      value={text}
+                      onChange={(event) => setText(event.target.value)}
+                      aria-label="Title, author or ISBN"
+                      placeholder="Title, author or ISBN"
+                      autoComplete="off"
+                      className={`${textField} min-w-0 flex-1 basis-56`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCamera(!camera)}
+                      aria-pressed={camera}
+                      className={`${quietButton("lg")} inline-flex items-center gap-2`}
+                    >
+                      <CameraIcon size={18} />
+                      {camera ? "Stop scanning" : "Scan"}
+                    </button>
+                  </form>
+
+                  {groups.length ? (
+                    <ul className="mt-3 divide-y divide-stone-100 rounded-lg border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
+                      {groups.map((copies) => (
+                        <li key={copies[0].id}>
+                          <button
+                            type="button"
+                            onClick={() => setPickedKey(copyKey(copies[0]))}
+                            className="flex w-full items-center gap-3 px-3 py-2.5 hover:bg-stone-50 dark:hover:bg-stone-900 transition-colors"
+                          >
+                            <BookLine copies={copies} size="sm" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : typed && searching ? (
+                    <p className={`mt-3 text-sm ${muted}`}>Looking…</p>
+                  ) : typed && isbnForms(typed).length ? (
+                    // A scanned book that isn't on the shelf: added here,
+                    // without leaving the desk, and then it's ready to lend
+                    <Form
+                      method="post"
+                      action={`/checkout?q=${encodeURIComponent(typed)}`}
+                      preventScrollReset
+                      className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2"
+                    >
+                      <input type="hidden" name="intent" value="add" />
+                      <input type="hidden" name="isbn" value={typed} />
+                      <p className={`text-sm ${muted}`}>That book isn&apos;t on your shelf yet.</p>
+                      <button type="submit" disabled={busy} className={`${quietButton("md")} disabled:cursor-wait disabled:opacity-60`}>
+                        {busy ? "Adding…" : "Add it to my shelf"}
+                      </button>
+                    </Form>
+                  ) : typed && typed.length > 1 ? (
+                    <p className={`mt-3 text-sm ${muted}`}>
+                      Nothing on your shelf matches &ldquo;{typed}&rdquo;.{" "}
+                      <Link
+                        to={`/search?q=${encodeURIComponent(typed)}`}
+                        className="font-medium text-stone-800 dark:text-stone-200 underline underline-offset-2"
+                      >
+                        Add it to your shelf
+                      </Link>
+                    </p>
+                  ) : null}
+                </>
+              )}
+            </Step>
+
+            <Step
+              number={2}
+              title={picked && !pickedHere ? "Checking it back in?" : "Who's borrowing it?"}
+              active={Boolean(picked)}
+            >
+              {picked ? (
+                <WhoIsTaking
+                  key={pickedKey}
+                  copies={picked}
+                  names={names}
+                  weeks={weeks}
+                  setWeeks={setWeeks}
+                  weekChoices={weekChoices}
+                  outCounts={outByPerson}
+                />
+              ) : (
+                <p className={`text-sm ${muted}`}>Pick a book first.</p>
+              )}
+            </Step>
+          </div>
         )}
       </section>
 
@@ -525,12 +705,11 @@ export default function Checkout() {
 
       <section>
         <h2 className={sectionHeading}>
-          Names <span className={`font-normal ${muted}`}>{names.length || ""}</span>
+          Borrowers <span className={`font-normal ${muted}`}>{names.length || ""}</span>
         </h2>
         <p className={`mt-1 max-w-xl text-pretty text-sm ${muted}`}>
-          {names.length
-            ? "Tap one to lend them a book you've scanned. Removing a name deletes it and its loans from your history."
-            : "Put your class on the list, and each one is a tap away when you scan a book. Anyone you lend to by name goes on it too."}
+          Everyone you&apos;ve lent to here. They&apos;re suggested when you type a name, so regulars
+          are one tap away.
         </p>
         {result && "about" in result ? (
           <p
@@ -577,24 +756,28 @@ export default function Checkout() {
             ))}
           </ul>
         ) : null}
-        <Form ref={namesRef} method="post" action="/checkout" preventScrollReset className="mt-4 max-w-md">
-          <input type="hidden" name="intent" value="addNames" />
-          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300" htmlFor="names">
-            Add names
-          </label>
-          <textarea
-            id="names"
-            name="names"
-            rows={names.length ? 2 : 5}
-            placeholder={
-              names.length ? "One a line, or separated by commas" : "One a line, or separated by commas\nSam Rivera\nAva Chen"
-            }
-            className={`mt-1 ${textField} text-sm`}
-          />
-          <button type="submit" className={`mt-2 ${quietButton("md")}`}>
-            Add to the list
-          </button>
-        </Form>
+        {/* For a class or a club: everyone ready before the first loan */}
+        <details className="mt-4 max-w-md" open={result && "about" in result && "error" in result ? true : undefined}>
+          <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100">
+            Add a class or a club at once
+          </summary>
+          <Form ref={namesRef} method="post" action="/checkout" preventScrollReset className="mt-2">
+            <input type="hidden" name="intent" value="addNames" />
+            <label className="sr-only" htmlFor="names">
+              Names, one a line
+            </label>
+            <textarea
+              id="names"
+              name="names"
+              rows={4}
+              placeholder={"One a line, or separated by commas\nSam Rivera\nAva Chen"}
+              className={`${textField} text-sm`}
+            />
+            <button type="submit" className={`mt-2 ${quietButton("md")}`}>
+              Add them
+            </button>
+          </Form>
+        </details>
       </section>
     </Layout>
   );

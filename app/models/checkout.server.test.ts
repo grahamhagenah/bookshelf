@@ -44,6 +44,19 @@ test("typed words find titles and authors on the shelf", async () => {
   expect(await findOnShelf(dana.id, "z")).toEqual([]);
 });
 
+test("each typed word can match the title or the author, whatever the apostrophe", async () => {
+  const dana = await makeUser("Dana");
+  const word = `Zq${crypto.randomUUID().slice(0, 6)}`;
+  const book = await prisma.book.update({
+    where: { id: (await makeBook(dana.id, `The ${word}’s Stone`)).id },
+    data: { author: "J. K. Rowling" },
+  });
+  const ids = async (query: string) => (await findOnShelf(dana.id, query)).map((found) => found.id);
+  expect(await ids(`${word} rowling`)).toEqual([book.id]);
+  expect(await ids(`${word.toLowerCase()}'s stone`)).toEqual([book.id]);
+  expect(await ids(`${word} tolkien`)).toEqual([]);
+});
+
 test("of a class set, a copy on the shelf goes to a name on the list; back, it's asked for by whoever's waiting", async () => {
   const dana = await makeUser("Dana");
   const copies = [
