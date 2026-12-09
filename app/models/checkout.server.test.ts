@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { makeBook, makeUser, prisma } from "../../test/db";
 
-import { checkIn, checkOut, checkOutByEmail, deskFriends, findOnShelf, loansOut } from "./checkout.server";
+import { checkIn, checkOut, checkOutByEmail, deskFriends, findOnShelf, loansOut, pastBorrowers } from "./checkout.server";
 import { placeHold } from "./hold.server";
 import { addNames, nameList } from "./name-list.server";
 import { createFriendship } from "./user.server";
@@ -73,7 +73,7 @@ test("of a class set, a copy on the shelf goes to a name on the list; back, it's
   const second = await checkOut(dana.id, { bookIds, personId: ava.id, weeks: 2 });
   expect(second).toMatchObject({ person: { firstname: "Ava" } });
   // None left to lend
-  expect(await checkOut(dana.id, { bookIds, personId: ava.id, weeks: 2 })).toBeNull();
+  expect(await checkOut(dana.id, { bookIds, personId: ava.id, weeks: 2 })).toMatchObject({ ok: false });
   expect((await loansOut(dana.id)).map((book) => book.borrower?.firstname).sort()).toEqual(["Ava", "Theo"]);
 
   // A friend waiting for it hears when it's back
@@ -98,8 +98,8 @@ test("only your own books, and only names on your list", async () => {
   const [theo] = await nameList(dana.id);
   const [mo] = await nameList(priya.id);
 
-  expect(await checkOut(dana.id, { bookIds: [theirs.id], personId: theo.id, weeks: 2 })).toBeNull();
-  expect(await checkOut(dana.id, { bookIds: [mine.id], personId: mo.id, weeks: 2 })).toBeNull();
+  expect(await checkOut(dana.id, { bookIds: [theirs.id], personId: theo.id, weeks: 2 })).toMatchObject({ ok: false });
+  expect(await checkOut(dana.id, { bookIds: [mine.id], personId: mo.id, weeks: 2 })).toMatchObject({ ok: false });
   await checkOut(priya.id, { bookIds: [theirs.id], personId: mo.id, weeks: 2 });
   expect(await checkIn(dana.id, theirs.id)).toBeNull();
 });
@@ -113,8 +113,9 @@ test("a friend on Stacks can be lent to from the desk, and is told", async () =>
 
   expect((await deskFriends(dana.id)).map((friend) => friend.id)).toEqual([priya.id]);
   // Not someone who isn't a friend or on the list
-  expect(await checkOut(dana.id, { bookIds: [book.id], personId: stranger.id, weeks: 2 })).toBe(null);
+  expect(await checkOut(dana.id, { bookIds: [book.id], personId: stranger.id, weeks: 2 })).toMatchObject({ ok: false });
   expect(await checkOut(dana.id, { bookIds: [book.id], personId: priya.id, weeks: 2 })).toMatchObject({
+    ok: true,
     title: "Wonder",
     told: true,
   });
@@ -136,4 +137,24 @@ test("someone new with an email address is lent to by email", async () => {
   expect(await checkOutByEmail(dana.id, { bookIds: [other.id], name: "Sam", email: "nope", weeks: 2 })).toMatchObject({
     ok: false,
   });
+});
+
+test("someone lent to by email before is suggested, and lent to again by a tap", async () => {
+  const dana = await makeUser("Dana");
+  const first = await makeBook(dana.id, "Holes");
+  const email = `sam.${crypto.randomUUID()}@example.test`;
+  await checkOutByEmail(dana.id, { bookIds: [first.id], name: "Sam Rivera", email, weeks: 2 });
+  await checkIn(dana.id, first.id);
+
+  const [sam] = await pastBorrowers(dana.id);
+  expect(sam).toMatchObject({ firstname: "Sam", surname: "Rivera", waiting: true });
+  // The address isn't sent to the page
+  expect(sam).not.toHaveProperty("email");
+
+  const second = await makeBook(dana.id, "Wonder");
+  expect(await checkOut(dana.id, { bookIds: [second.id], personId: sam.id, weeks: 2 })).toMatchObject({
+    ok: true,
+    told: true,
+  });
+  expect((await prisma.book.findUniqueOrThrow({ where: { id: second.id } })).borrowerId).toBe(sam.id);
 });

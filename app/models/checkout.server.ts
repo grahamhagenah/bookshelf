@@ -113,33 +113,73 @@ async function copyToLend(userId: User["id"], bookIds: string[]) {
   });
 }
 
-// One of these copies, to someone on your list of names or a friend, who's
-// told it's theirs for now
+// People lent to from this shelf by email before, who aren't friends: on
+// Stacks or still waiting to join. Suggested at the desk too, so their
+// address needn't be typed again; it stays on the server.
+export async function pastBorrowers(userId: User["id"]) {
+  const shelf = await shelfIds(userId);
+  const friends = new Set((await deskFriends(userId)).map((friend) => friend.id));
+  const people = await prisma.user.findMany({
+    where: {
+      nameOnly: false,
+      id: { notIn: shelf },
+      lendingHistory: { some: { book: { userId: { in: shelf } } } },
+    },
+    select: { id: true, firstname: true, surname: true, invitedAt: true },
+    orderBy: [{ firstname: "asc" }, { surname: "asc" }],
+  });
+  return people
+    .filter((person) => !friends.has(person.id))
+    .map(({ invitedAt, ...person }) => ({ ...person, waiting: Boolean(invitedAt) }));
+}
+
+type CheckOut =
+  | { ok: true; title: string; person: { firstname: string; surname: string }; dueDate: Date | null; told: boolean }
+  | { ok: false; error: string };
+
+const NOT_HERE = "That book isn't on your shelf to lend now.";
+
+// One of these copies, to someone on your list of names, a friend, or
+// someone lent to by email before; all but the names are told
 export async function checkOut(
   userId: User["id"],
   { bookIds, personId, weeks }: { bookIds: string[]; personId: string; weeks: number },
-) {
+): Promise<CheckOut> {
   const [book, names] = await Promise.all([copyToLend(userId, bookIds), nameList(userId)]);
-  if (!book) return null;
+  if (!book) return { ok: false, error: NOT_HERE };
   const listed = names.find((name) => name.id === personId);
   if (listed) {
     const lent = await lendToFriend(book.id, userId, listed.id, weeks);
-    return { title: book.title, person: listed, dueDate: lent.dueDate, told: false };
+    return { ok: true, title: book.title, person: listed, dueDate: lent.dueDate, told: false };
   }
   const friend = (await deskFriends(userId)).find((person) => person.id === personId);
-  if (!friend || !(await canInteract(userId, friend.id))) {
-    return null;
+  if (friend && (await canInteract(userId, friend.id))) {
+    const lender = await prisma.user.findUnique({ where: { id: userId }, select: { firstname: true, surname: true } });
+    const lent = await lendToFriend(book.id, userId, friend.id, weeks);
+    await createBookApprovedNotification(
+      userId,
+      friend.id,
+      `${lender?.firstname ?? ""} ${lender?.surname ?? ""}`.trim(),
+      book.title,
+      book.id,
+    );
+    return { ok: true, title: book.title, person: friend, dueDate: lent.dueDate, told: true };
   }
-  const lender = await prisma.user.findUnique({ where: { id: userId }, select: { firstname: true, surname: true } });
-  const lent = await lendToFriend(book.id, userId, friend.id, weeks);
-  await createBookApprovedNotification(
-    userId,
-    friend.id,
-    `${lender?.firstname ?? ""} ${lender?.surname ?? ""}`.trim(),
-    book.title,
-    book.id,
-  );
-  return { title: book.title, person: friend, dueDate: lent.dueDate, told: true };
+  // Lent to by email before: by email again, with the same rules
+  if ((await pastBorrowers(userId)).some((person) => person.id === personId)) {
+    const person = await prisma.user.findUniqueOrThrow({
+      where: { id: personId },
+      select: { firstname: true, surname: true, email: true },
+    });
+    const lent = await checkOutByEmail(userId, {
+      bookIds: [book.id],
+      name: `${person.firstname} ${person.surname}`.trim(),
+      email: person.email,
+      weeks,
+    });
+    return lent.ok ? { ...lent, told: true } : lent;
+  }
+  return { ok: false, error: "Pick someone from the list, or type a name." };
 }
 
 // To someone with an email address: they're told, and get their own
@@ -149,7 +189,7 @@ export async function checkOutByEmail(
   { bookIds, name, email, weeks }: { bookIds: string[]; name: string; email: string; weeks: number },
 ) {
   const book = await copyToLend(userId, bookIds);
-  if (!book) return { ok: false as const, error: "That book isn't on your shelf to lend now." };
+  if (!book) return { ok: false as const, error: NOT_HERE };
   const result = await lendByEmail(userId, book, { name, email, weeks });
   if (!result.ok) return result;
   const [person, lent] = await Promise.all([

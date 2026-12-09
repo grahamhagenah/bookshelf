@@ -12,7 +12,7 @@ import { useDates } from "~/components/use-time-zone";
 import { dueText } from "~/due";
 import { isbnForms } from "~/isbn";
 import { LOAN_WEEKS, loanWeeks } from "~/models/book.server";
-import { checkIn, checkOut, checkOutByEmail, deskFriends, findOnShelf, loansOut, shelfBookCount } from "~/models/checkout.server";
+import { checkIn, checkOut, checkOutByEmail, deskFriends, findOnShelf, loansOut, pastBorrowers, shelfBookCount } from "~/models/checkout.server";
 import { addNames, findOrAddName, NAME_LIST_MAX, nameList, readNames, removeName } from "~/models/name-list.server";
 import { addBookByIsbn } from "~/models/scan.server";
 import { getUserById } from "~/models/user.server";
@@ -40,9 +40,10 @@ const DESK_WEEKS = 2;
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
   const query = pageUrl(request).searchParams.get("q")?.trim() ?? "";
-  const [names, friends, out, found, bookCount, me] = await Promise.all([
+  const [names, friends, emailed, out, found, bookCount, me] = await Promise.all([
     nameList(userId),
     deskFriends(userId),
+    pastBorrowers(userId),
     loansOut(userId),
     query ? findOnShelf(userId, query) : null,
     shelfBookCount(userId),
@@ -52,6 +53,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     query,
     names,
     friends,
+    emailed,
     out,
     found,
     bookCount,
@@ -102,7 +104,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const personId = text("personId") || (await findOrAddName(userId, text("name")))?.id;
     if (!personId) return data({ error: "Add their name." }, { status: 400 });
     const lent = await checkOut(userId, { bookIds, personId, weeks });
-    if (!lent) return data({ error: "That book isn't on your shelf to lend now." }, { status: 400 });
+    if (!lent.ok) return data({ error: lent.error }, { status: 400 });
     return data({
       done: `${lent.title} is out to ${fullName(lent.person)}, ${due(lent.dueDate)}.${lent.told ? " They've been told." : ""}`,
       weeks,
@@ -287,6 +289,7 @@ function WhoIsTaking({
   copies,
   names,
   friends,
+  emailed,
   byEmail,
   weeks,
   setWeeks,
@@ -296,6 +299,8 @@ function WhoIsTaking({
   copies: Copy[];
   names: Person[];
   friends: Person[];
+  // Lent to by email before; waiting if they haven't joined Stacks
+  emailed: (Person & { waiting: boolean })[];
   byEmail: "ok" | "confirm" | "off";
   weeks: number;
   setWeeks: (weeks: number) => void;
@@ -311,9 +316,12 @@ function WhoIsTaking({
   const out = copies.filter((copy) => copy.borrower);
   const [email, setEmail] = useState("");
   const typed = who.trim().toLowerCase();
-  // Friends first: someone on Stacks gets the loan in their own account
-  const friendIds = new Set(friends.map((friend) => friend.id));
-  const people = [...friends, ...names];
+  // Friends first: someone on Stacks gets the loan in their own account.
+  // Then whoever was lent to by email, who's emailed again; then names.
+  const tags = new Map<string, string>();
+  for (const friend of friends) tags.set(friend.id, "on Stacks");
+  for (const person of emailed) tags.set(person.id, person.waiting ? "by email" : "on Stacks");
+  const people = [...friends, ...emailed, ...names];
   const exact = people.find((person) => fullName(person).toLowerCase() === typed);
   const matches = typed
     ? people
@@ -324,6 +332,15 @@ function WhoIsTaking({
   const shown = matches.slice(0, NAMES_SHOWN);
 
   const stepRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const lendRef = useRef<HTMLButtonElement>(null);
+  // Enter lends to the name as typed (the suggestions come first in the
+  // form, but they're for tapping), and does nothing with no name
+  const enterLends = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (typed && lendRef.current && !lending) formRef.current?.requestSubmit(lendRef.current);
+  };
   useEffect(() => {
     if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
     // On a phone, this step starts below the screen: brought up to it
@@ -331,7 +348,7 @@ function WhoIsTaking({
   }, []);
 
   return (
-    <div ref={stepRef} className="scroll-mt-40">
+    <div ref={stepRef} className="scroll-mt-40 motion-safe:animate-rise-in">
       {/* The copies that are out, and a way to check each back in */}
       {out.length ? (
         <ul className="mb-4 space-y-2">
@@ -349,7 +366,7 @@ function WhoIsTaking({
       ) : null}
 
       {here.length ? (
-        <Form method="post" action="/checkout" preventScrollReset>
+        <Form ref={formRef} method="post" action="/checkout" preventScrollReset>
           <input type="hidden" name="intent" value="lend" />
           <input type="hidden" name="weeks" value={weeks} />
           {here.map((copy) => (
@@ -364,19 +381,50 @@ function WhoIsTaking({
             name="name"
             value={who}
             onChange={(event) => setWho(event.target.value)}
-            onKeyDown={(event) => {
-              // Enter with nothing typed would lend to whoever's first
-              if (event.key === "Enter" && !typed) event.preventDefault();
-            }}
+            onKeyDown={enterLends}
             placeholder={names.length ? "Type a name, or tap one below" : "A first name is enough"}
             autoComplete="off"
             className={`${textField} mt-1 max-w-sm`}
           />
 
+          {shown.length ? (
+            <div className="mt-3">
+              <p className={`text-xs ${muted}`}>
+                {typed ? "Did you mean" : "Your friends and people you've lent to"}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {shown.map((person) => {
+                  const has = outCounts.get(person.id) ?? 0;
+                  return (
+                    <button
+                      key={person.id}
+                      type="submit"
+                      name="personId"
+                      value={person.id}
+                      disabled={lending}
+                      className={`${chip} disabled:cursor-wait disabled:opacity-60`}
+                    >
+                      {fullName(person)}
+                      {tags.has(person.id) ? (
+                        <span className={`ml-1.5 text-xs ${muted}`}>{tags.get(person.id)}</span>
+                      ) : null}
+                      {has ? <span className={`ml-1.5 text-xs ${muted}`}>{has} out</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+              {matches.length > shown.length ? (
+                <p className={`mt-2 text-xs ${muted}`}>
+                  And {matches.length - shown.length} more. Type to find them.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* Someone new: an email address, if they'd like to know when
               it's due */}
           {typed && !exact && byEmail !== "off" ? (
-            <div className="mt-3 max-w-sm">
+            <div className="mt-3 max-w-sm motion-safe:animate-rise-in">
               <label htmlFor="who-email" className="block text-sm font-medium text-stone-700 dark:text-stone-300">
                 Their email <span className={`font-normal ${muted}`}>(optional)</span>
               </label>
@@ -388,6 +436,7 @@ function WhoIsTaking({
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
+                    onKeyDown={enterLends}
                     autoComplete="off"
                     placeholder="So they get reminders"
                     className={`${textField} mt-1`}
@@ -409,10 +458,10 @@ function WhoIsTaking({
           ) : null}
 
           {/* The name as typed: a friend, someone on the list, or someone
-              new, who's kept for next time. First of the buttons, so Enter
-              lends to them. */}
+              new, who's kept for next time. Enter lends to them. */}
           {typed ? (
             <button
+              ref={lendRef}
               type="submit"
               name={exact ? "personId" : undefined}
               value={exact?.id}
@@ -420,44 +469,10 @@ function WhoIsTaking({
               className={`mt-3 ${primaryButton("lg")} disabled:cursor-wait disabled:opacity-60`}
             >
               {lending ? "Lending…" : `Lend to ${exact ? fullName(exact) : who.trim()}`}
-              {exact && friendIds.has(exact.id) ? (
-                <span className="ml-1.5 text-xs font-normal opacity-80">on Stacks</span>
+              {exact && tags.has(exact.id) ? (
+                <span className="ml-1.5 text-xs font-normal opacity-80">{tags.get(exact.id)}</span>
               ) : null}
             </button>
-          ) : null}
-
-          {shown.length ? (
-            <div className="mt-3">
-              <p className={`text-xs ${muted}`}>
-                {typed ? "Or did you mean" : "Your friends and people you've lent to"}
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {shown.map((person) => {
-                  const has = outCounts.get(person.id) ?? 0;
-                  return (
-                    <button
-                      key={person.id}
-                      type="submit"
-                      name="personId"
-                      value={person.id}
-                      disabled={lending}
-                      className={`${chip} disabled:cursor-wait disabled:opacity-60`}
-                    >
-                      {fullName(person)}
-                      {friendIds.has(person.id) ? (
-                        <span className={`ml-1.5 text-xs ${muted}`}>on Stacks</span>
-                      ) : null}
-                      {has ? <span className={`ml-1.5 text-xs ${muted}`}>{has} out</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-              {matches.length > shown.length ? (
-                <p className={`mt-2 text-xs ${muted}`}>
-                  And {matches.length - shown.length} more. Type to find them.
-                </p>
-              ) : null}
-            </div>
           ) : null}
 
           <p className={`mt-4 flex flex-wrap items-center gap-2 text-sm ${muted}`}>
@@ -476,8 +491,10 @@ function WhoIsTaking({
             </select>
           </p>
           <p className={`mt-2 text-xs ${muted}`}>
-            {exact && friendIds.has(exact.id)
+            {exact && tags.get(exact.id) === "on Stacks"
               ? "They'll see it in their Stacks account, with reminders before it's due."
+              : exact && tags.get(exact.id) === "by email"
+                ? "We'll email them about it, with reminders before it's due."
               : email.trim()
                 ? "They'll get an email now, and reminders before it's due."
                 : "Without an email, they get nothing from Stacks. If it's late, you'll hear about it."}
@@ -491,7 +508,7 @@ function WhoIsTaking({
 const copyKey = (copy: Copy) => copy.openLibraryKey ?? copy.isbn ?? copy.id;
 
 export default function Checkout() {
-  const { query, names, friends, byEmail, out, found, bookCount, weekChoices, askClassroom } =
+  const { query, names, friends, emailed, byEmail, out, found, bookCount, weekChoices, askClassroom } =
     useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -525,7 +542,12 @@ export default function Checkout() {
   // page's own when it came with a search
   const results =
     search.data?.query === typed ? search.data.found : query === typed ? found : null;
-  const groups = typed && results ? byBook(results) : [];
+  // While the next answer comes, the last one stays up, dimmed, rather
+  // than the list emptying and filling again with each key
+  const [lastResults, setLastResults] = useState(results);
+  if (results && results !== lastResults) setLastResults(results);
+  const shownResults = typed ? (results ?? lastResults) : null;
+  const groups = shownResults ? byBook(shownResults) : [];
   const searching = Boolean(typed) && !results;
 
   useEffect(() => {
@@ -587,7 +609,10 @@ export default function Checkout() {
         {askClassroom ? <ClassroomAsk /> : null}
 
         {result && "done" in result && result.done && !("about" in result) ? (
-          <p role="status" className="mt-4 flex max-w-2xl items-center gap-2 rounded-lg bg-forest-600/[0.08] dark:bg-forest-400/10 px-4 py-3 text-sm font-medium text-forest-700 dark:text-forest-400">
+          <p
+            key={location.key}
+            role="status"
+            className="mt-4 flex max-w-2xl motion-safe:animate-rise-in items-center gap-2 rounded-lg bg-forest-600/[0.08] dark:bg-forest-400/10 px-4 py-3 text-sm font-medium text-forest-700 dark:text-forest-400">
             <span aria-hidden="true">✓</span>
             {result.done}
           </p>
@@ -616,7 +641,7 @@ export default function Checkout() {
           <div className={`mt-5 max-w-2xl space-y-3 ${busy ? "opacity-70" : ""}`}>
             <Step number={1} title={picked ? "The book" : "Which book?"} active={!picked}>
               {picked ? (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 motion-safe:animate-rise-in">
                   <BookLine copies={picked} />
                   <button
                     type="button"
@@ -677,9 +702,13 @@ export default function Checkout() {
                   </form>
 
                   {groups.length ? (
-                    <ul className="mt-3 divide-y divide-stone-100 rounded-lg border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
+                    <ul
+                      className={`mt-3 divide-y divide-stone-100 rounded-lg border border-stone-200 transition-opacity duration-150 dark:divide-stone-800 dark:border-stone-800 ${
+                        searching ? "opacity-60" : ""
+                      }`}
+                    >
                       {groups.map((copies) => (
-                        <li key={copies[0].id}>
+                        <li key={copies[0].id} className="motion-safe:animate-rise-in">
                           <button
                             type="button"
                             onClick={() => setPickedKey(copyKey(copies[0]))}
@@ -690,8 +719,12 @@ export default function Checkout() {
                         </li>
                       ))}
                     </ul>
-                  ) : typed && searching ? (
-                    <p className={`mt-3 text-sm ${muted}`}>Looking…</p>
+                  ) : typed && searching && !lastResults ? (
+                    // Only for a slow answer (a barcode looked up on Open
+                    // Library): a quick one never shows it
+                    <p className={`mt-3 text-sm ${muted} animate-fade-in [animation-delay:400ms] [animation-fill-mode:both]`}>
+                      Looking…
+                    </p>
                   ) : typed && isbnForms(typed).length ? (
                     // A scanned book that isn't on the shelf: added here,
                     // without leaving the desk, and then it's ready to lend
@@ -699,7 +732,7 @@ export default function Checkout() {
                       method="post"
                       action={`/checkout?q=${encodeURIComponent(typed)}`}
                       preventScrollReset
-                      className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2"
+                      className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 motion-safe:animate-fade-in"
                     >
                       <input type="hidden" name="intent" value="add" />
                       <input type="hidden" name="isbn" value={typed} />
@@ -709,7 +742,7 @@ export default function Checkout() {
                       </button>
                     </Form>
                   ) : typed && typed.length > 1 ? (
-                    <p className={`mt-3 text-sm ${muted}`}>
+                    <p className={`mt-3 text-sm ${muted} motion-safe:animate-fade-in`}>
                       Nothing on your shelf matches &ldquo;{typed}&rdquo;.{" "}
                       <Link
                         to={`/search?q=${encodeURIComponent(typed)}`}
@@ -734,6 +767,7 @@ export default function Checkout() {
                   copies={picked}
                   names={names}
                   friends={friends}
+                  emailed={emailed}
                   byEmail={byEmail as "ok" | "confirm" | "off"}
                   weeks={weeks}
                   setWeeks={setWeeks}
