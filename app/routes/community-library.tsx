@@ -55,7 +55,6 @@ const STEPS: [string, React.ReactNode][] = [
 export default function CommunityLibrary() {
   return (
     <GuidePage
-      eyebrow="Small and community libraries"
       title="A small lending library, without the binder"
       intro={
         <>
