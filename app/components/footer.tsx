@@ -54,6 +54,7 @@ export default function Footer() {
             <li><Link to="/goodreads-alternative" className={linkClass}>vs Goodreads</Link></li>
             <li><Link to="/for-storygraph-readers" className={linkClass}>With StoryGraph</Link></li>
             <li><Link to="/classroom-library" className={linkClass}>Classroom libraries</Link></li>
+            <li><Link to="/community-library" className={linkClass}>Community libraries</Link></li>
             <li>
               <Link to={`/feedback?from=${encodeURIComponent(pathname)}`} className={linkClass}>
                 Send feedback
