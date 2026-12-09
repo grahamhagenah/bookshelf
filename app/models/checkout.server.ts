@@ -49,12 +49,20 @@ export async function findOnShelf(userId: User["id"], query: string) {
     });
   }
 
-  const words = query.trim();
-  if (words.length < 2) return [];
+  // Each word on its own, in the title or the author, so "hobbit tolkien"
+  // finds The Hobbit; apostrophes and other marks split words, so a
+  // curly ’ and a straight ' match the same
+  const words = query
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, 8);
+  if (words.join("").length < 2) return [];
   return prisma.book.findMany({
     where: {
       userId: { in: shelf },
-      OR: [{ title: { contains: words } }, { author: { contains: words } }],
+      AND: words.map((word) => ({
+        OR: [{ title: { contains: word } }, { author: { contains: word } }],
+      })),
     },
     select: copy,
     orderBy: [{ title: "asc" }, { createdAt: "asc" }],
