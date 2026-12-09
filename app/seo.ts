@@ -33,6 +33,7 @@ export const PUBLIC_PAGES = [
   "/goodreads-alternative",
   "/for-storygraph-readers",
   "/classroom-library",
+  "/community-library",
 ];
 
 // What a public page needs to render for a crawler: the built scripts,
