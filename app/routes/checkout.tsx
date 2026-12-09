@@ -12,9 +12,10 @@ import { useDates } from "~/components/use-time-zone";
 import { dueText } from "~/due";
 import { isbnForms } from "~/isbn";
 import { LOAN_WEEKS, loanWeeks } from "~/models/book.server";
-import { checkIn, checkOut, findOnShelf, loansOut, shelfBookCount } from "~/models/checkout.server";
+import { checkIn, checkOut, checkOutByEmail, deskFriends, findOnShelf, loansOut, shelfBookCount } from "~/models/checkout.server";
 import { addNames, findOrAddName, NAME_LIST_MAX, nameList, readNames, removeName } from "~/models/name-list.server";
 import { addBookByIsbn } from "~/models/scan.server";
+import { getUserById } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
@@ -39,18 +40,24 @@ const DESK_WEEKS = 2;
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
   const query = pageUrl(request).searchParams.get("q")?.trim() ?? "";
-  const [names, out, found, bookCount] = await Promise.all([
+  const [names, friends, out, found, bookCount, me] = await Promise.all([
     nameList(userId),
+    deskFriends(userId),
     loansOut(userId),
     query ? findOnShelf(userId, query) : null,
     shelfBookCount(userId),
+    getUserById(userId),
   ]);
   return data({
     query,
     names,
+    friends,
     out,
     found,
     bookCount,
+    // Lending by email sends it from you, so it needs your address
+    // confirmed; the demo sends no email at all
+    byEmail: me?.demoGroup ? "off" : me?.emailVerifiedAt ? "ok" : "confirm",
     weekChoices: LOAN_WEEKS,
     // Someone using the desk for real, with names on their list, is asked
     // what a classroom needs, until they put the question away
@@ -79,13 +86,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "lend") {
     const bookIds = form.getAll("bookId").filter((id): id is string => typeof id === "string");
-    // Someone on the list, or a name typed in, who goes on it
+    const timeZone = timeZoneFromRequest(request);
+    const due = (dueDate: Date | null) => dueText(dueDate ?? new Date(), new Date(), timeZone);
+    // Someone new with an email address: told, with reminders of their own
+    const email = text("email").trim();
+    if (!text("personId") && email) {
+      const lent = await checkOutByEmail(userId, { bookIds, name: text("name"), email, weeks });
+      if (!lent.ok) return data({ error: lent.error }, { status: 400 });
+      return data({
+        done: `${lent.title} is out to ${fullName(lent.person)}, ${due(lent.dueDate)}. We emailed them.`,
+        weeks,
+      });
+    }
+    // A friend or someone on the list, or a name typed in, who goes on it
     const personId = text("personId") || (await findOrAddName(userId, text("name")))?.id;
     if (!personId) return data({ error: "Add their name." }, { status: 400 });
     const lent = await checkOut(userId, { bookIds, personId, weeks });
     if (!lent) return data({ error: "That book isn't on your shelf to lend now." }, { status: 400 });
     return data({
-      done: `${lent.title} is out to ${fullName(lent.person)}, ${dueText(lent.dueDate ?? new Date(), new Date(), timeZoneFromRequest(request))}.`,
+      done: `${lent.title} is out to ${fullName(lent.person)}, ${due(lent.dueDate)}.${lent.told ? " They've been told." : ""}`,
       weeks,
     });
   }
@@ -267,6 +286,8 @@ const NAMES_SHOWN = 12;
 function WhoIsTaking({
   copies,
   names,
+  friends,
+  byEmail,
   weeks,
   setWeeks,
   weekChoices,
@@ -274,6 +295,8 @@ function WhoIsTaking({
 }: {
   copies: Copy[];
   names: Person[];
+  friends: Person[];
+  byEmail: "ok" | "confirm" | "off";
   weeks: number;
   setWeeks: (weeks: number) => void;
   weekChoices: readonly number[];
@@ -286,14 +309,18 @@ function WhoIsTaking({
   const lending = useNavigation().formData?.get("intent") === "lend";
   const here = copies.filter((copy) => !copy.borrower);
   const out = copies.filter((copy) => copy.borrower);
+  const [email, setEmail] = useState("");
   const typed = who.trim().toLowerCase();
-  const exact = names.find((person) => fullName(person).toLowerCase() === typed);
+  // Friends first: someone on Stacks gets the loan in their own account
+  const friendIds = new Set(friends.map((friend) => friend.id));
+  const people = [...friends, ...names];
+  const exact = people.find((person) => fullName(person).toLowerCase() === typed);
   const matches = typed
-    ? names
+    ? people
         .filter((person) => fullName(person).toLowerCase().includes(typed))
         // Whoever's typed exactly has the button of their own
         .filter((person) => person !== exact)
-    : names;
+    : people;
   const shown = matches.slice(0, NAMES_SHOWN);
 
   const stepRef = useRef<HTMLDivElement>(null);
@@ -346,8 +373,44 @@ function WhoIsTaking({
             className={`${textField} mt-1 max-w-sm`}
           />
 
-          {/* The name as typed: someone on the list, or someone new, who's
-              kept for next time. First in the form, so Enter lends to them. */}
+          {/* Someone new: an email address, if they'd like to know when
+              it's due */}
+          {typed && !exact && byEmail !== "off" ? (
+            <div className="mt-3 max-w-sm">
+              <label htmlFor="who-email" className="block text-sm font-medium text-stone-700 dark:text-stone-300">
+                Their email <span className={`font-normal ${muted}`}>(optional)</span>
+              </label>
+              {byEmail === "ok" ? (
+                <>
+                  <input
+                    id="who-email"
+                    name="email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    autoComplete="off"
+                    placeholder="So they get reminders"
+                    className={`${textField} mt-1`}
+                  />
+                  <p className={`mt-1 text-xs ${muted}`}>
+                    We&apos;ll email them what they borrowed and when it&apos;s due, and remind them
+                    before it is. They can join Stacks from it, but don&apos;t have to.
+                  </p>
+                </>
+              ) : (
+                <p className={`mt-1 text-xs ${muted}`}>
+                  <Link to="/account" className="underline underline-offset-2">
+                    Confirm your own email
+                  </Link>{" "}
+                  first, so they know the email is really from you.
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          {/* The name as typed: a friend, someone on the list, or someone
+              new, who's kept for next time. First of the buttons, so Enter
+              lends to them. */}
           {typed ? (
             <button
               type="submit"
@@ -357,13 +420,16 @@ function WhoIsTaking({
               className={`mt-3 ${primaryButton("lg")} disabled:cursor-wait disabled:opacity-60`}
             >
               {lending ? "Lending…" : `Lend to ${exact ? fullName(exact) : who.trim()}`}
+              {exact && friendIds.has(exact.id) ? (
+                <span className="ml-1.5 text-xs font-normal opacity-80">on Stacks</span>
+              ) : null}
             </button>
           ) : null}
 
           {shown.length ? (
             <div className="mt-3">
               <p className={`text-xs ${muted}`}>
-                {typed ? "Or did you mean" : "People you've lent to"}
+                {typed ? "Or did you mean" : "Your friends and people you've lent to"}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-2">
                 {shown.map((person) => {
@@ -378,6 +444,9 @@ function WhoIsTaking({
                       className={`${chip} disabled:cursor-wait disabled:opacity-60`}
                     >
                       {fullName(person)}
+                      {friendIds.has(person.id) ? (
+                        <span className={`ml-1.5 text-xs ${muted}`}>on Stacks</span>
+                      ) : null}
                       {has ? <span className={`ml-1.5 text-xs ${muted}`}>{has} out</span> : null}
                     </button>
                   );
@@ -407,7 +476,11 @@ function WhoIsTaking({
             </select>
           </p>
           <p className={`mt-2 text-xs ${muted}`}>
-            They don&apos;t need an account or an email. If it&apos;s late, you&apos;ll hear about it.
+            {exact && friendIds.has(exact.id)
+              ? "They'll see it in their Stacks account, with reminders before it's due."
+              : email.trim()
+                ? "They'll get an email now, and reminders before it's due."
+                : "Without an email, they get nothing from Stacks. If it's late, you'll hear about it."}
           </p>
         </Form>
       ) : null}
@@ -418,7 +491,8 @@ function WhoIsTaking({
 const copyKey = (copy: Copy) => copy.openLibraryKey ?? copy.isbn ?? copy.id;
 
 export default function Checkout() {
-  const { query, names, out, found, bookCount, weekChoices, askClassroom } = useLoaderData<typeof loader>();
+  const { query, names, friends, byEmail, out, found, bookCount, weekChoices, askClassroom } =
+    useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const location = useLocation();
@@ -659,6 +733,8 @@ export default function Checkout() {
                   key={pickedKey}
                   copies={picked}
                   names={names}
+                  friends={friends}
+                  byEmail={byEmail as "ok" | "confirm" | "off"}
                   weeks={weeks}
                   setWeeks={setWeeks}
                   weekChoices={weekChoices}

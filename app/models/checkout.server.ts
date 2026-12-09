@@ -3,10 +3,13 @@ import type { User } from "~/generated/prisma/client";
 import { isbnForms } from "~/isbn";
 
 import { lendToFriend, returnBook } from "./book.server";
+import { canInteract } from "./demo.server";
 import { handOn } from "./hold.server";
 import { shelfIds } from "./household.server";
+import { lendByEmail } from "./loan-invite.server";
 import { nameList } from "./name-list.server";
 import { lookupIsbn } from "./openlibrary.server";
+import { createBookApprovedNotification } from "./user.server";
 
 // The check-out desk: scan a book from your shelf and lend it to a name
 // in one tap, or scan it again when it comes back. For a classroom, a
@@ -84,25 +87,81 @@ export async function loansOut(userId: User["id"]) {
   });
 }
 
-// One of these copies that's on the shelf, to someone on your list of
-// names. Of several copies (a class set), the first one in goes.
+// Your friends on Stacks, to lend to from the desk as well as the names
+// on its list. A loan to one of them is theirs to see, with its reminders.
+export async function deskFriends(userId: User["id"]) {
+  const me = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      following: {
+        select: { id: true, firstname: true, surname: true },
+        orderBy: [{ firstname: "asc" }, { surname: "asc" }],
+      },
+    },
+  });
+  const shelf = await shelfIds(userId);
+  return (me?.following ?? []).filter((friend) => !shelf.includes(friend.id));
+}
+
+// Of the copies picked (a class set is several), the first one in that's
+// on the shelf
+async function copyToLend(userId: User["id"], bookIds: string[]) {
+  return prisma.book.findFirst({
+    where: { id: { in: bookIds }, userId: { in: await shelfIds(userId) }, borrowerId: null },
+    select: { id: true, title: true },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+// One of these copies, to someone on your list of names or a friend, who's
+// told it's theirs for now
 export async function checkOut(
   userId: User["id"],
   { bookIds, personId, weeks }: { bookIds: string[]; personId: string; weeks: number },
 ) {
-  const shelf = await shelfIds(userId);
-  const [book, names] = await Promise.all([
-    prisma.book.findFirst({
-      where: { id: { in: bookIds }, userId: { in: shelf }, borrowerId: null },
-      select: { id: true, title: true },
-      orderBy: { createdAt: "asc" },
-    }),
-    nameList(userId),
+  const [book, names] = await Promise.all([copyToLend(userId, bookIds), nameList(userId)]);
+  if (!book) return null;
+  const listed = names.find((name) => name.id === personId);
+  if (listed) {
+    const lent = await lendToFriend(book.id, userId, listed.id, weeks);
+    return { title: book.title, person: listed, dueDate: lent.dueDate, told: false };
+  }
+  const friend = (await deskFriends(userId)).find((person) => person.id === personId);
+  if (!friend || !(await canInteract(userId, friend.id))) {
+    return null;
+  }
+  const lender = await prisma.user.findUnique({ where: { id: userId }, select: { firstname: true, surname: true } });
+  const lent = await lendToFriend(book.id, userId, friend.id, weeks);
+  await createBookApprovedNotification(
+    userId,
+    friend.id,
+    `${lender?.firstname ?? ""} ${lender?.surname ?? ""}`.trim(),
+    book.title,
+    book.id,
+  );
+  return { title: book.title, person: friend, dueDate: lent.dueDate, told: true };
+}
+
+// To someone with an email address: they're told, and get their own
+// reminders, as when lending by email from a book's page
+export async function checkOutByEmail(
+  userId: User["id"],
+  { bookIds, name, email, weeks }: { bookIds: string[]; name: string; email: string; weeks: number },
+) {
+  const book = await copyToLend(userId, bookIds);
+  if (!book) return { ok: false as const, error: "That book isn't on your shelf to lend now." };
+  const result = await lendByEmail(userId, book, { name, email, weeks });
+  if (!result.ok) return result;
+  const [person, lent] = await Promise.all([
+    prisma.user.findUnique({ where: { id: result.borrowerId }, select: { firstname: true, surname: true } }),
+    prisma.book.findUnique({ where: { id: book.id }, select: { dueDate: true } }),
   ]);
-  const person = names.find((name) => name.id === personId);
-  if (!book || !person) return null;
-  const lent = await lendToFriend(book.id, userId, person.id, weeks);
-  return { title: book.title, person, dueDate: lent.dueDate };
+  return {
+    ok: true as const,
+    title: book.title,
+    person: person ?? { firstname: name, surname: "" },
+    dueDate: lent?.dueDate ?? null,
+  };
 }
 
 // It's back on the shelf, and whoever's waiting for it is asked
