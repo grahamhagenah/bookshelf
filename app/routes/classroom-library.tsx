@@ -34,10 +34,13 @@ const STEPS: [string, React.ReactNode][] = [
     "One name a line, on the check-out desk. Students need no accounts and no email.",
   ],
   [
-    "Check out with a scan.",
-    "Scan a book and tap the student's name. It's due back in two weeks, or however long you choose. A barcode reader plugged into a classroom computer works as well as a phone's camera.",
+    "Check books out.",
+    "Scan a book or type its title, then tap the student's name. It's due back in two weeks, or however long you choose. A barcode reader plugged into a classroom computer works as well as a phone's camera.",
   ],
-  ["Check in with a scan.", "Scan it again when it comes back, and it's back on the shelf."],
+  [
+    "Check them back in.",
+    "Tap Take it back next to the book in the list of what's out, or scan it, and it's back on the shelf.",
+  ],
   [
     "See what's out.",
     "The desk lists every book that's out, who has it, and what's late. Late books come to your alerts, and to your email if you like.",

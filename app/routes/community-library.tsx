@@ -42,10 +42,13 @@ const STEPS: [string, React.ReactNode][] = [
     "Your shelf gets its own address, like bookstacks.app/@yourcafe. Print it on a card by the shelf, or put it on your website, and anyone can look through what you have.",
   ],
   [
-    "Check books out with a scan.",
-    "On the check-out desk, scan a book and tap the borrower's name. Borrowers need no account and no email, and the loan is due back in two weeks, or however long you choose.",
+    "Check books out.",
+    "On the check-out desk, scan a book or type its title, then tap the borrower's name or type a new one. Borrowers need no account and no email, and the loan is due back in two weeks, or however long you choose.",
   ],
-  ["Check them in with a scan.", "Scan it again when it comes back, and it's back on the shelf."],
+  [
+    "Check them back in.",
+    "Tap Take it back next to the book in the list of what's out, or scan it, and it's back on the shelf.",
+  ],
   [
     "Know what's out.",
     "The desk lists every book that's out, who has it and when it's due. Late books come to your alerts, and to your email if you like, so you can ask for them back.",
@@ -60,7 +63,7 @@ export default function CommunityLibrary() {
         <>
           Most little libraries run on a shelf, a notebook and trust. The notebook goes missing,
           nobody remembers who took the good books, and the shelf slowly empties. Stacks keeps the
-          catalog and the loans for you, and checking a book out is a scan and a tap.
+          catalog and the loans for you, and checking a book out takes a few seconds.
         </>
       }
     >
