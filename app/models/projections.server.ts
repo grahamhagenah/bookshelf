@@ -6,12 +6,18 @@ import { horizonWeeks, milestones, project, totalsAt, WEEK, weeklyTimes } from "
 // The dashboard's Trends: how many people, paying subscribers, books and
 // loans there have been week by week, and where each is heading if the
 // last few weeks' pace keeps up. Demo sandboxes, invited people who never
-// joined and name-only household members don't count. People and books
+// joined and name-only household members don't count, and neither do the
+// admins' own accounts or ones marked as test accounts, nor their books
+// and loans. People and books
 // since deleted aren't in the past either, so growth reads a little low.
 
 const real = { demoGroup: null, invitedAt: null, nameOnly: false } as const;
-// Admins run Stacks and don't pay, even on a subscription
-const customer = { ...real, isAdmin: false } as const;
+// Admins run Stacks and don't pay, even on a subscription, and their
+// lending (and test accounts') is trying things out, not growth
+const customer = { ...real, isAdmin: false, testAccount: false } as const;
+// Whoever's on the other end of a loan: anyone but an admin or a test
+// account (a name lent to counts, as its lender's loan)
+const notOurs = { isAdmin: false, testAccount: false } as const;
 
 // Milestones look further ahead than the chart, so "when do we reach
 // 1,000" has an answer beyond the months shown
@@ -20,9 +26,12 @@ const MILESTONE_WEEKS = horizonWeeks(36);
 export async function getProjections({ horizon, window }: { horizon: Horizon; window: Window }) {
   const now = Date.now();
   const [people, books, loans, subscribers, revenue] = await Promise.all([
-    prisma.user.findMany({ where: real, select: { createdAt: true } }),
-    prisma.book.findMany({ where: { user: real }, select: { createdAt: true } }),
-    prisma.lendingHistory.findMany({ where: { book: { user: real } }, select: { borrowedAt: true } }),
+    prisma.user.findMany({ where: customer, select: { createdAt: true } }),
+    prisma.book.findMany({ where: { user: customer }, select: { createdAt: true } }),
+    prisma.lendingHistory.findMany({
+      where: { book: { user: customer }, borrower: notOurs },
+      select: { borrowedAt: true },
+    }),
     // Paid at some point: from when it began to when it ended, if it has
     prisma.user.findMany({
       where: { ...customer, stripeSubscriptionId: { not: null }, planStartedAt: { not: null } },

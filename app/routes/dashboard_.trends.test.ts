@@ -44,9 +44,40 @@ test("admins see each trend carried forward; anyone else is turned away", async 
     expect(metric.rising).toHaveLength(26);
   }
   const books = trends.metrics.find((metric) => metric.key === "books");
-  expect(books?.current).toBe(await prisma.book.count({ where: { user: { demoGroup: null, invitedAt: null, nameOnly: false } } }));
+  expect(books?.current).toBe(
+    await prisma.book.count({
+      where: { user: { demoGroup: null, invitedAt: null, nameOnly: false, isAdmin: false, testAccount: false } },
+    }),
+  );
   expect(book.id).toBeTruthy();
 
   // Choices it doesn't offer fall back to a year, at the last 8 weeks' pace
   expect(await ask(admin.id, "?months=7&pace=3")).toMatchObject({ horizon: 12, window: 8 });
+});
+
+test("an admin's and a test account's books and loans are left out", async () => {
+  const admin = await makeUser("Admin");
+  await prisma.user.update({ where: { id: admin.id }, data: { isAdmin: true } });
+  const loansNow = async () => (await ask(admin.id)).metrics.find((metric) => metric.key === "loans")?.current ?? 0;
+  const booksNow = async () => (await ask(admin.id)).metrics.find((metric) => metric.key === "books")?.current ?? 0;
+  const [loans, books] = [await loansNow(), await booksNow()];
+
+  const tester = await makeUser("Tester");
+  await prisma.user.update({ where: { id: tester.id }, data: { testAccount: true } });
+  const reader = await makeUser("Reader");
+  const lend = async (ownerId: string, borrowerId: string) => {
+    const book = await makeBook(ownerId);
+    await prisma.lendingHistory.create({ data: { bookId: book.id, borrowerId, borrowedAt: new Date() } });
+  };
+  // From the admin's shelf, from a test account's, and to a test account
+  await lend(admin.id, reader.id);
+  await lend(tester.id, reader.id);
+  await lend(reader.id, tester.id);
+  expect(await loansNow()).toBe(loans);
+  // Only the reader's own book counts
+  expect(await booksNow()).toBe(books + 1);
+
+  // A real loan between real people does
+  await lend(reader.id, (await makeUser("Friend")).id);
+  expect(await loansNow()).toBe(loans + 1);
 });

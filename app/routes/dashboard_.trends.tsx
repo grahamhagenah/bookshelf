@@ -363,7 +363,7 @@ export default function Trends() {
         </div>
 
         <p className={`mt-6 text-sm ${muted}`}>
-          Leaves out demo sandboxes, unaccepted invites and anything deleted.
+          Leaves out demo sandboxes, unaccepted invites, admins&rsquo; and test accounts (with their books and loans), and anything deleted.
           Outlooks carry forward the number added each week, not a percentage;
           slowing halves it every six months, and picking up adds at most 2% a
           week.

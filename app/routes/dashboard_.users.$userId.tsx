@@ -1,10 +1,11 @@
-import { data, Link, useLoaderData } from "react-router";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import { data, Form, Link, useLoaderData, useNavigation } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import invariant from "tiny-invariant";
 
 import Library from "~/components/library";
 import { useTimeZone } from "~/components/use-time-zone";
 import { formatDate } from "~/dates";
+import { prisma } from "~/db.server";
 import { getBookListItems } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
 import { getLoveCounts } from "~/models/note.server";
@@ -42,20 +43,33 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     name: `${user.firstname} ${user.surname}`,
     email: user.email,
     joined: user.createdAt,
+    isAdmin: user.isAdmin,
+    testAccount: (await prisma.user.findUnique({ where: { id: user.id }, select: { testAccount: true } }))?.testAccount ?? false,
     shared: ids.length > 1,
     bookListItems: books.map((book) => ({ ...book, loveCount: loveCounts.get(book.id) ?? 0 })),
   });
 };
 
+// Marked as a test account, or not: test accounts (and admins') are left
+// out of Trends, so trying things out doesn't read as growth
+export const action = async ({ params, request }: ActionFunctionArgs) => {
+  const adminId = await requireUserId(request);
+  if (!(await isUserAdmin(adminId))) throw new Response("Forbidden", { status: 403 });
+  invariant(params.userId, "userId not found");
+  const form = await request.formData();
+  if (form.get("intent") !== "testAccount") throw new Response("Unknown intent", { status: 400 });
+  await prisma.user.update({
+    where: { id: params.userId },
+    data: { testAccount: form.get("on") === "true" },
+  });
+  return data({ ok: true });
+};
+
 export default function AdminShelf() {
   const timeZone = useTimeZone();
-  const { name, email, joined, shared, bookListItems } = useLoaderData<typeof loader>();
-  return (
-    <Library
-      bookListItems={bookListItems}
-      ownerName={name}
-      linkBooks={false}
-      header={
+  const { name, email, joined, isAdmin, testAccount, shared, bookListItems } = useLoaderData<typeof loader>();
+  const saving = useNavigation().formData?.get("intent") === "testAccount";
+  const header = (
         <div className="mb-6">
           <Link
             to="/dashboard?tab=people"
@@ -74,8 +88,46 @@ export default function AdminShelf() {
             Admin view: what their friends see. Their notes, read marks and the books&rsquo; own pages
             stay private.
           </p>
+          {isAdmin ? (
+            <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
+              An admin: their account, books and loans are left out of Trends.
+            </p>
+          ) : (
+            <Form method="post" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <input type="hidden" name="intent" value="testAccount" />
+              <input type="hidden" name="on" value={testAccount ? "false" : "true"} />
+              <span className="text-stone-600 dark:text-stone-300">
+                {testAccount
+                  ? "A test account: its sign-up, books and loans are left out of Trends."
+                  : "Counted in Trends."}
+              </span>
+              <button
+                type="submit"
+                disabled={saving}
+                className="text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:decoration-stone-500 disabled:opacity-60"
+              >
+                {testAccount ? "Count it again" : "Mark as a test account"}
+              </button>
+            </Form>
+          )}
         </div>
-      }
+  );
+  // With no books, the shelf's own empty page would leave the header out:
+  // a test account is often just that, so it's shown here
+  if (bookListItems.length === 0) {
+    return (
+      <main className="mx-auto mt-8 w-full max-w-5xl px-4 pb-8 md:mt-10 md:px-8">
+        {header}
+        <p className="text-sm text-stone-500 dark:text-stone-400">No books on their shelf yet.</p>
+      </main>
+    );
+  }
+  return (
+    <Library
+      bookListItems={bookListItems}
+      ownerName={name}
+      linkBooks={false}
+      header={header}
     />
   );
 }
