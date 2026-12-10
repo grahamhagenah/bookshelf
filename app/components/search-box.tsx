@@ -38,10 +38,18 @@ function AddFromSuggestion({
     alreadyExists?: boolean;
     limit?: string;
   }>();
-  const added = fetcher.data?.success === true;
+  // Added to the shelf; the list has its own toggle below
+  const added = fetcher.data?.success === true && !fetcher.data.wanted;
   const owned = book.inLibrary || fetcher.data?.alreadyExists === true;
   // Which of the two was pressed, while it's saving
   const pending = fetcher.formData ? fetcher.formData.get("intent") ?? "add" : null;
+  // On the list, or off it, the moment it's pressed
+  const wanted =
+    pending === "want" || pending === "unwant"
+      ? pending === "want"
+      : typeof fetcher.data?.wanted === "boolean"
+        ? fetcher.data.wanted
+        : book.wanted;
   // Every state sits in the same fixed box, so the row doesn't shift when
   // "+ Add" turns into "Adding…" and then "Added", with a check
   const slot = `inline-flex h-6 flex-shrink-0 items-center justify-end gap-1.5 ${
@@ -72,12 +80,12 @@ function AddFromSuggestion({
         className={`${slot} inline-flex items-center gap-1 whitespace-nowrap text-xs text-stone-400 dark:text-stone-500`}
       >
         {added ? <CheckCircleIcon size={12} /> : null}
-        {added ? (fetcher.data?.wanted ? "On your list" : "Added") : "On your shelf"}
+        {added ? "Added" : "On your shelf"}
       </span>
     );
   }
 
-  const submit = (event: React.MouseEvent, intent?: "want") => {
+  const submit = (event: React.MouseEvent, intent?: "want" | "unwant") => {
     // Don't also run the row's search
     event.stopPropagation();
     fetcher.submit(
@@ -96,16 +104,23 @@ function AddFromSuggestion({
     );
   };
 
+  // Pressed again: off the list
   const listed = (
-    <span className="whitespace-nowrap text-xs text-stone-400 dark:text-stone-500">
+    <button
+      type="button"
+      aria-pressed
+      title="Take it off your Want to read list"
+      onClick={(event) => submit(event, "unwant")}
+      className="whitespace-nowrap rounded-md px-1 text-xs text-stone-400 transition-colors hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-200"
+    >
       On your list
-    </span>
+    </button>
   );
 
   if (want) {
     // On the list the moment it's pressed, rather than a "Saving…" that
     // flashes past
-    if (book.wanted || pending === "want") return <span className={slot}>{listed}</span>;
+    if (wanted) return <span className={slot}>{listed}</span>;
     return (
       <span className={slot}>
         <button
@@ -122,16 +137,14 @@ function AddFromSuggestion({
 
   return (
     <span className={slot}>
-      {pending === "want" ? (
-        listed
-      ) : pending ? (
+      {pending && pending !== "want" && pending !== "unwant" ? (
         <span className="whitespace-nowrap text-xs text-stone-400 dark:text-stone-500">
           Adding…
         </span>
       ) : (
         <>
           {/* Already on the list: said so, and + Add for when a copy turns up */}
-          {book.wanted ? (
+          {wanted ? (
             listed
           ) : (
             <button

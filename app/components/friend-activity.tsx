@@ -331,6 +331,48 @@ const nextClass = `${quietButton("sm")} inline-flex items-center gap-1.5 font-me
 const stateClass =
   "inline-flex items-center gap-1.5 py-1 text-sm text-stone-400 dark:text-stone-500";
 
+// On your Want to read list, the moment either button is pressed, and as
+// the last answer left it after that
+function wantedNow(
+  fetcher: { formData?: FormData; data?: { wanted?: boolean } },
+  saved: boolean,
+) {
+  const pending = fetcher.formData?.get("intent");
+  if (pending) return pending !== "unwant";
+  return typeof fetcher.data?.wanted === "boolean" ? fetcher.data.wanted : saved;
+}
+
+// "On your list", pressed: pressing it again takes the book off
+const onListClass = `${stateClass} hover:text-stone-700 dark:hover:text-stone-200 transition-colors`;
+function OnYourList({
+  Form,
+  bookId,
+  workKey,
+  label = "On your list",
+}: {
+  Form: ReturnType<typeof useFetcher>["Form"];
+  bookId?: string;
+  workKey?: string;
+  label?: string;
+}) {
+  return (
+    <Form method="post" action="/feed">
+      <input type="hidden" name="intent" value="unwant" />
+      {bookId ? <input type="hidden" name="bookId" value={bookId} /> : null}
+      {workKey ? <input type="hidden" name="workKey" value={workKey} /> : null}
+      <button
+        type="submit"
+        aria-pressed
+        title="Take it off your Want to read list"
+        className={onListClass}
+      >
+        <BookmarkIcon size={14} filled />
+        {label}
+      </button>
+    </Form>
+  );
+}
+
 // A cover with the title and author under it, as in the library grid. It
 // fills its column, at a book's 2:3 shape. Whether it's in goes unsaid
 // here: that's for the book page, and the title gets the room instead.
@@ -502,7 +544,7 @@ function Actions({
     pendingBorrow === "leaveHold"
       ? false
       : viewer.inLine || pendingBorrow === "placeHold";
-  const wanted = viewer.wanted || want.formData !== undefined || want.data?.wanted === true;
+  const wanted = wantedNow(want, viewer.wanted);
 
   const isOwner = book.owner.id === userId;
   const isBorrower = book.borrowerId === userId;
@@ -555,10 +597,7 @@ function Actions({
       </button>
     </borrow.Form>
   ) : wanted ? (
-    <span className={stateClass}>
-      <BookmarkIcon size={14} filled />
-      On your list
-    </span>
+    <OnYourList Form={want.Form} bookId={book.id} />
   ) : (
     // Not being lent, or not a friend's to ask for: keep it on your list,
     // and hear when there's a copy you can borrow
@@ -583,10 +622,7 @@ function Actions({
     viewer.canRequest &&
     (book.available || !book.notLending);
   const later = !askable ? null : wanted ? (
-    <span className={stateClass}>
-      <BookmarkIcon size={14} filled />
-      On your list
-    </span>
+    <OnYourList Form={want.Form} bookId={book.id} />
   ) : (
     <want.Form method="post" action="/feed">
       <input type="hidden" name="intent" value="wantBook" />
@@ -667,10 +703,7 @@ function ElsewhereCard({
 }) {
   const want = useFetcher<{ wanted?: boolean }>();
   const { ownCopyId, copies } = item.viewer;
-  const wanted =
-    item.viewer.wanted ||
-    want.formData !== undefined ||
-    want.data?.wanted === true;
+  const wanted = wantedNow(want, item.viewer.wanted);
   const copy = copies[0];
   return (
     <>
@@ -713,10 +746,7 @@ function ElsewhereCard({
         ) : mine ? null : (
           <>
             {wanted ? (
-              <span className={stateClass}>
-                <BookmarkIcon size={14} />
-                On your Want to read list
-              </span>
+              <OnYourList Form={want.Form} workKey={item.work.key} label="On your Want to read list" />
             ) : (
               <want.Form method="post" action="/feed">
                 <input type="hidden" name="intent" value="want" />
@@ -752,8 +782,7 @@ function ElsewhereCard({
 function PickCard({ item, userId }: { item: PickItem; userId: string }) {
   const want = useFetcher<{ wanted?: boolean }>();
   const { ownCopyId, copies } = item.viewer;
-  const wanted =
-    item.viewer.wanted || want.formData !== undefined || want.data?.wanted === true;
+  const wanted = wantedNow(want, item.viewer.wanted);
   const copy = copies[0];
   const page = pickPage(item.work);
   return (
@@ -799,10 +828,7 @@ function PickCard({ item, userId }: { item: PickItem; userId: string }) {
           ) : null}
           {!ownCopyId && item.work.key ? (
             wanted ? (
-              <span className={stateClass}>
-                <BookmarkIcon size={14} />
-                On your Want to read list
-              </span>
+              <OnYourList Form={want.Form} workKey={item.work.key} label="On your Want to read list" />
             ) : (
               <want.Form method="post" action="/feed">
                 <input type="hidden" name="intent" value="want" />

@@ -30,7 +30,7 @@ import {
   getUserEmailById,
   REQUEST_NOTE_MAX,
 } from "~/models/user.server";
-import { addWantToRead } from "~/models/wish.server";
+import { addWantToRead, removeWantedWork } from "~/models/wish.server";
 import { getWorkSnapshot } from "~/models/work-note.server";
 import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
@@ -113,6 +113,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!saved) throw new Response("Not Found", { status: 404 });
     await addWantToRead(userId, { ...saved, openLibraryKey: workKey });
     return data({ wanted: true });
+  }
+
+  // Pressed again: off the list. By the work, or a friend's copy of it
+  if (intent === "unwant") {
+    const workKey = String(form.get("workKey") ?? "");
+    const copyId = String(form.get("bookId") ?? "");
+    const copy = !workKey && copyId ? await getBookById(copyId) : null;
+    if (workKey) {
+      const saved = await getWorkSnapshot(workKey);
+      await removeWantedWork(userId, { title: saved?.title ?? "", openLibraryKey: workKey });
+    } else if (copy) {
+      await removeWantedWork(userId, { title: copy.title, openLibraryKey: copy.openLibraryKey });
+    }
+    return data({ wanted: false });
   }
 
   const bookId = form.get("bookId");
