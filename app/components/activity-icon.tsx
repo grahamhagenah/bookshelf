@@ -48,7 +48,6 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M20 9H9.5a5.5 5.5 0 000 11H13" />
     </>
   ),
-  // Clock with a plus
   // A book handed from one reader to the next: two arrows, one onward
   BOOK_PASSED: (
     <path d="M4 9h12l-3-3M20 15H8l3 3" />
@@ -56,16 +55,17 @@ const PATHS: Record<string, React.ReactNode> = {
   BOOK_PASSED_ON: (
     <path d="M4 9h12l-3-3M20 15H8l3 3" />
   ),
+  // Clock with a plus, clear of its edge
   LOAN_EXTENDED: (
     <>
-      <circle cx="11" cy="12" r="7.5" />
-      <path d="M11 8v4l2.5 1.5M19.5 3.5v5M17 6h5" />
+      <circle cx="10" cy="13" r="7" />
+      <path d="M10 9.5V13l2.5 1.5M19.5 2v5M17 4.5h5" />
     </>
   ),
   EXTENSION_REQUEST: (
     <>
-      <circle cx="11" cy="12" r="7.5" />
-      <path d="M11 8v4l2.5 1.5M19.5 3.5v5M17 6h5" />
+      <circle cx="10" cy="13" r="7" />
+      <path d="M10 9.5V13l2.5 1.5M19.5 2v5M17 4.5h5" />
     </>
   ),
   EXTENSION_DECLINED: (
