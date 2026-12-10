@@ -476,6 +476,7 @@ export async function getAdminUsers() {
       firstname: true,
       surname: true,
       isAdmin: true,
+      testAccount: true,
       plan: true,
       createdAt: true,
       books: {
@@ -514,6 +515,7 @@ export async function getAdminUsers() {
       surname: user.surname,
       name: `${user.firstname} ${user.surname}`,
       isAdmin: user.isAdmin,
+      testAccount: user.testAccount,
       plus: user.plan === "plus",
       createdAt: user.createdAt,
       lastActive,

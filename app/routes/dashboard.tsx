@@ -1963,6 +1963,11 @@ function UserRow({ user, isYou }: { user: AdminUser; isYou: boolean }) {
               Plus
             </span>
           ) : null}
+          {user.testAccount ? (
+            <span className="ml-2 rounded px-1.5 py-0.5 text-xs font-medium bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400">
+              Test
+            </span>
+          ) : null}
           <span className={`block truncate ${mutedClass}`}>{user.email}</span>
         </span>
         <span className="hidden text-right tabular-nums sm:block">

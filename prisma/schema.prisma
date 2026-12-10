@@ -25,6 +25,9 @@ model User {
   // A personal link that makes whoever opens it your friend straight away
   friendInvite         String?    @unique
   isAdmin              Boolean    @default(false)
+  // An account made to try things out: left out of the dashboard's Trends,
+  // along with admins' own
+  testAccount          Boolean    @default(false)
   // Superseded by theme; still read for accounts that haven't picked one
   darkMode             Boolean    @default(false)
   // "light", "dark" or "system" (follow the device)
