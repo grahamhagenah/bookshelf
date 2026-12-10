@@ -101,7 +101,7 @@ function Review({ review, name, years }: { review: YearInReview; name: string; y
       lent: lending.lent,
       borrowed: lending.borrowed,
       added: review.added,
-      covers: read.all.map((book) => book.cover).filter((cover): cover is string => Boolean(cover)),
+      readBooks: read.all.map((book) => ({ title: book.title, cover: book.cover })),
       highlight,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -151,13 +151,13 @@ function Review({ review, name, years }: { review: YearInReview; name: string; y
           <LogReadingHint />
           <ol className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
             {read.all.map((book) => (
-              <li key={book.key}>
+              <li key={book.key} title={`${book.title} by ${book.author}`}>
                 {book.bookId ? (
-                  <Link to={`/books/${book.bookId}`} className="block" title={`${book.title} by ${book.author}`}>
-                    <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" compact />
+                  <Link to={`/books/${book.bookId}`} className="block">
+                    <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" />
                   </Link>
                 ) : (
-                  <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" compact />
+                  <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" />
                 )}
               </li>
             ))}

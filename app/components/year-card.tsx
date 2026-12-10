@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { coverSrc } from "~/utils";
 
+import { placeholderColors } from "./cover-placeholder";
 import { primaryButton, quietButton } from "./ui";
 
 // The year in review as one picture to post: 1080 by 1350, the shape
@@ -32,16 +33,19 @@ export interface CardData {
   lent: number;
   borrowed: number;
   added: number;
-  covers: string[];
+  // Every book read, in the order finished
+  readBooks: { title: string; cover: string | null }[];
   highlight: { label: string; value: string } | null;
 }
 
 const format = (value: number) => value.toLocaleString("en-US");
 const plural = (count: number, one: string) => `${count === 1 ? one : `${one}s`}`;
 
-// Covers that can go on the canvas: the site's own copies only
-const drawable = (covers: string[]) =>
-  covers.map((cover) => coverSrc(cover, "M")).filter((src) => src.startsWith("/"));
+// A cover that can go on the canvas: the site's own copies only
+const drawable = (cover: string | null) => {
+  const src = cover ? coverSrc(cover, "M") : "";
+  return src.startsWith("/") ? src : null;
+};
 
 // A cover, or nothing if it's missing or slow: the card doesn't wait long
 function loadImage(src: string) {
@@ -58,6 +62,26 @@ function loadImage(src: string) {
     };
     image.src = src;
   });
+}
+
+// The title in lines of at most `width`, the last cut with an ellipsis
+function wrap(context: CanvasRenderingContext2D, text: string, width: number, most: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (context.measureText(next).width <= width || !line) line = next;
+    else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > most) {
+    lines.length = most;
+    lines[most - 1] = fit(context, `${lines[most - 1]}…`, width);
+  }
+  return lines.map((each) => fit(context, each, width));
 }
 
 // Text cut to fit, with an ellipsis
@@ -128,40 +152,58 @@ async function draw(canvas: HTMLCanvasElement, data: CardData) {
     context.fillText(`${plural(Number(item.value.replace(/,/g, "")), "book")} ${item.label}`, x, PAD + 696);
   });
 
-  // A row or two of covers from the year, most recent first; books
-  // without one are left out rather than shown as blanks
-  const sources = drawable(data.covers).slice(-24).reverse();
-  const images = (await Promise.all(sources.map(loadImage))).filter(
-    (image): image is HTMLImageElement => image !== null,
+  // A row or two of the year's books, most recent first: the cover where
+  // there's one Stacks can draw, else a plain cloth-bound tile with the
+  // title, as the site shows
+  const books = data.readBooks.slice(-16).reverse();
+  const images = await Promise.all(
+    books.map((book) => {
+      const src = drawable(book.cover);
+      return src ? loadImage(src) : Promise.resolve(null);
+    }),
   );
   // The covers fill the band between the numbers and the footer: two rows
-  // of eight when there are sixteen, else one row of up to six, centred
+  // of eight past six books, else one row of six, from the left
   const top = PAD + 750;
   const band = 320;
   const gap = 16;
-  const two = images.length >= 16;
+  const two = books.length > 6;
   const columns = two ? 8 : 6;
   const coverWidth = (WIDTH - PAD * 2 - gap * (columns - 1)) / columns;
   const coverHeight = coverWidth * 1.5;
-  const shown = images.slice(0, two ? 16 : 6);
-  const rows = two ? 2 : 1;
+  const rows = two && books.length > 8 ? 2 : 1;
   const coverTop = top + (band - (coverHeight * rows + gap * (rows - 1))) / 2;
-  const inRow = Math.min(shown.length, columns);
-  const left = PAD + ((columns - inRow) * (coverWidth + gap)) / 2;
-  shown.forEach((image, index) => {
-    const x = left + (index % columns) * (coverWidth + gap);
+  books.forEach((book, index) => {
+    const x = PAD + (index % columns) * (coverWidth + gap);
     const y = coverTop + Math.floor(index / columns) * (coverHeight + gap);
+    const image = images[index];
     context.save();
     context.beginPath();
     context.roundRect(x, y, coverWidth, coverHeight, 6);
     context.clip();
-    context.fillStyle = TILE;
-    context.fill();
-    // Fill the tile, cropping whatever doesn't fit
-    const scale = Math.max(coverWidth / image.naturalWidth, coverHeight / image.naturalHeight);
-    const w = image.naturalWidth * scale;
-    const h = image.naturalHeight * scale;
-    context.drawImage(image, x + (coverWidth - w) / 2, y + (coverHeight - h) / 2, w, h);
+    if (image) {
+      context.fillStyle = TILE;
+      context.fill();
+      // Fill the tile, cropping whatever doesn't fit
+      const scale = Math.max(coverWidth / image.naturalWidth, coverHeight / image.naturalHeight);
+      const w = image.naturalWidth * scale;
+      const h = image.naturalHeight * scale;
+      context.drawImage(image, x + (coverWidth - w) / 2, y + (coverHeight - h) / 2, w, h);
+    } else {
+      const colors = placeholderColors(book.title);
+      context.fillStyle = colors.paper;
+      context.fill();
+      // The spine down the left edge
+      context.fillStyle = "rgba(0,0,0,0.06)";
+      context.fillRect(x, y, coverWidth * 0.05, coverHeight);
+      context.fillStyle = colors.ink;
+      const size = Math.round(coverWidth * 0.13);
+      context.font = `600 ${size}px ${SERIF}`;
+      const inset = coverWidth * 0.14;
+      wrap(context, book.title, coverWidth - inset - coverWidth * 0.09, 5).forEach((line, number) => {
+        context.fillText(line, x + inset, y + coverWidth * 0.1 + size * (number + 1) * 1.1);
+      });
+    }
     context.restore();
   });
 

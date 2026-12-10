@@ -30,6 +30,21 @@ function tintFor(title: string) {
   return TINTS[hash(title) % TINTS.length];
 }
 
+// The same tints in light mode, as colors, for drawing on a canvas: the
+// year card draws a placeholder like this one for a book without a cover
+const TINT_COLORS = [
+  { paper: "#dfe5dc", ink: "#2f3b31" },
+  { paper: "#dce2e9", ink: "#2c3642" },
+  { paper: "#ebdfd7", ink: "#4a3329" },
+  { paper: "#ebe4d4", ink: "#433a27" },
+  { paper: "#e5dde5", ink: "#3d3040" },
+  { paper: "#e6e3e1", ink: "#36302c" },
+];
+
+export function placeholderColors(title: string) {
+  return TINT_COLORS[hash(title) % TINT_COLORS.length];
+}
+
 // The title's size, in hundredths of the tile's width: as big as a cover
 // would set it, smaller for a long title, and never so big that its
 // longest word has to break. A serif letter is about 0.6em wide at most,
