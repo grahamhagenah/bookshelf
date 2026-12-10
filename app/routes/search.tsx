@@ -129,6 +129,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return data({ success: true, wanted: true, addedKey: openLibraryKey });
   }
 
+  // Pressed again: off the list
+  if (formData.get("intent") === "unwant") {
+    await removeWantedWork(userId, {
+      title: typeof title === "string" ? title : "",
+      openLibraryKey: typeof openLibraryKey === "string" && openLibraryKey ? openLibraryKey : null,
+    });
+    return data({ wanted: false, addedKey: openLibraryKey });
+  }
+
   // Read it somewhere else: onto Also read, marked today, and off the
   // want-to-read list if it was there. Only a work can be read this way;
   // anything else is refused rather than put on the shelf instead
@@ -360,14 +369,21 @@ function SearchResultItem({
   const navigation = useNavigation();
   const opening = navigation.state === "loading" && navigation.location.pathname === workPath(book.key);
   const today = useLocalToday();
-  const isAdding = fetcher.state === "submitting" && intent !== "want" && intent !== "read";
+  const isAdding =
+    fetcher.state === "submitting" && intent !== "want" && intent !== "unwant" && intent !== "read";
   // Read the moment it's pressed
   const read = isRead || (fetcher.state === "submitting" && intent === "read") || fetcher.data?.read === true;
-  const isWanting = fetcher.state === "submitting" && intent === "want";
   const isAdded = fetcher.data?.success === true && !fetcher.data.wanted && !fetcher.data.read;
-  // On the list the moment it's pressed, rather than a "Saving…" that
-  // flashes past
-  const wanted = isWanted || isWanting || fetcher.data?.wanted === true;
+  // On the list, or off it, the moment it's pressed, rather than a
+  // "Saving…" that flashes past. Marked read takes it off too
+  const wanted =
+    fetcher.state === "submitting" && (intent === "want" || intent === "unwant")
+      ? intent === "want"
+      : fetcher.data?.read
+        ? false
+        : typeof fetcher.data?.wanted === "boolean"
+          ? fetcher.data.wanted
+          : isWanted;
   const alreadyInLibrary = isInLibrary || fetcher.data?.alreadyExists === true;
   const author = book.author_name?.join(", ") ?? "Unknown author";
   const details = [
@@ -490,12 +506,18 @@ function SearchResultItem({
             </button>
             {/* Don't own it? Keep an eye out for it on friends' shelves */}
             {isAdded || alreadyInLibrary ? null : wanted ? (
-              <span
-                className={`inline-flex items-center gap-1.5 border border-transparent px-1 py-1.5 text-sm text-stone-500 dark:text-stone-400 ${forWant ? "order-first" : ""}`}
+              // Pressed again: off the list
+              <button
+                type="submit"
+                name="intent"
+                value="unwant"
+                aria-pressed
+                title="Take it off your Want to read list"
+                className={`inline-flex items-center gap-1.5 rounded-md border border-transparent bg-stone-100 px-3 py-1.5 text-sm text-stone-600 transition-colors hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700 ${forWant ? "order-first" : ""}`}
               >
-                <BookmarkIcon size={14} />
+                <BookmarkIcon size={14} filled />
                 <Short phone="On your list" full="On your Want to read list" />
-              </span>
+              </button>
             ) : (
               <button
                 type="submit"
