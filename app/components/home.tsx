@@ -640,6 +640,13 @@ export default function Home({
   welcomeDismissed: boolean;
 }) {
   const ownCount = books.lent.length + books.shelf.length;
+  // A loan that's late or due in the next couple of days needs doing,
+  // and goes above everything else
+  const { dueTone } = useDates();
+  const loanCount = books.borrowed.length + books.lent.length + waiting.length;
+  const loansUrgent = [...books.borrowed, ...books.lent].some(
+    (book) => book.dueDate && dueTone(book.dueDate),
+  );
   // Skipping hides the steps at once, before the cookie's even back
   const skipping = useFetcher({ key: "welcome" }).state !== "idle";
 
@@ -651,7 +658,7 @@ export default function Home({
     skipping ||
     (ownCount >= BOOK_GOAL && friendIds.length + requestsSent + nameCount > 0);
   const showLoans =
-    setupDone || books.borrowed.length + books.lent.length + waiting.length > 0;
+    setupDone || loanCount > 0;
   const showRecent = setupDone || ownCount > 0;
   const showWanted = setupDone || wanted.length > 0;
   const showFeed = setupDone || friendIds.length > 0;
@@ -685,22 +692,20 @@ export default function Home({
         {showMain ? (
           // min-w-0, so a long line truncates instead of widening the page
           <div className={`min-w-0 ${showFeed ? "lg:pr-10" : ""}`}>
-            {/* By rank: loans first when there are any, then your recent
-                books, then want-to-read (lifted above your books when a
-                friend has one of them). Empty ones (shown once setup's
-                done) drop to the bottom, so a page without loans doesn't
-                open on an empty Loans */}
+            {/* By rank: your recent books first, as the section most
+                likely to have something in it, then want-to-read when a
+                friend has one of them, then loans, then the rest of
+                want-to-read. Loans go to the top when one is late or due
+                soon. Empty ones (shown once setup's done) drop to the
+                bottom, so the page doesn't open on an empty section */}
             {[
               {
                 key: "loans",
                 show: showLoans,
                 // Late and due-soon books need doing
-                rank:
-                  books.borrowed.length + books.lent.length + waiting.length > 0
-                    ? 0
-                    : 10,
+                rank: loansUrgent ? 0 : loanCount > 0 ? 3 : 10,
                 render: (first: boolean) =>
-                  books.borrowed.length + books.lent.length + waiting.length === 0 ? (
+                  loanCount === 0 ? (
                     // Nothing out either way: one line, not two empty lists
                     <section aria-labelledby="loans" className={first ? undefined : divided}>
                       <h2 id="loans" className={`${sectionHeading} mb-1`}>
@@ -778,11 +783,11 @@ export default function Home({
               {
                 key: "wanted",
                 show: showWanted,
-                // Above your own books only when a friend has one to lend
+                // Above loans when a friend has one to lend
                 rank: wanted.some((item) => item.owners)
-                  ? 1
+                  ? 2
                   : wanted.length > 0
-                    ? 3
+                    ? 4
                     : 11,
                 render: (first: boolean) => (
                   <section
@@ -825,7 +830,7 @@ export default function Home({
               {
                 key: "recent",
                 show: showRecent,
-                rank: books.recent.length > 0 ? 2 : 12,
+                rank: books.recent.length > 0 ? 1 : 12,
                 render: (first: boolean) => (
                   <section
                     aria-labelledby="recently-added"
