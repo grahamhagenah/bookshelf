@@ -511,12 +511,10 @@ function SearchResultItem({
                 type="submit"
                 name="intent"
                 value="unwant"
-                aria-pressed
-                title="Take it off your Want to read list"
                 className={`inline-flex items-center gap-1.5 rounded-md border border-transparent bg-stone-100 px-3 py-1.5 text-sm text-stone-600 transition-colors hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700 ${forWant ? "order-first" : ""}`}
               >
                 <BookmarkIcon size={14} filled />
-                <Short phone="On your list" full="On your Want to read list" />
+                <Short phone="Remove" full="Remove from Want to read" />
               </button>
             ) : (
               <button

@@ -4,7 +4,7 @@ import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { UPGRADE_PATH } from "~/plan";
 import type { SuggestResponse } from "~/routes/api.search-suggest";
 
-import { CheckCircleIcon, SearchIcon } from "./icons";
+import { BookmarkIcon, CheckCircleIcon, SearchIcon } from "./icons";
 
 type Option =
   | {
@@ -104,16 +104,16 @@ function AddFromSuggestion({
     );
   };
 
-  // Pressed again: off the list
+  // On the list already: the way off it
   const listed = (
     <button
       type="button"
-      aria-pressed
-      title="Take it off your Want to read list"
+      aria-label="Remove from Want to read"
       onClick={(event) => submit(event, "unwant")}
-      className="whitespace-nowrap rounded-md px-1 text-xs text-stone-400 transition-colors hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-200"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1 text-xs text-stone-500 transition-colors hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
     >
-      On your list
+      <BookmarkIcon size={12} filled />
+      Remove
     </button>
   );
 

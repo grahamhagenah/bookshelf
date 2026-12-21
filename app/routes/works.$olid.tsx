@@ -401,21 +401,19 @@ export default function WorkPage() {
               {adding ? "Adding…" : "Add to my shelf"}
             </button>
           )}
-          {/* Want to read, as a toggle: pressed while it's on your list,
-              and pressing it again takes it off */}
+          {/* Want to read; once it's on your list, the same button
+              takes it off, and says so */}
           {added || inLibrary ? null : (
             <button
               type="submit"
               name="intent"
               value={wanted ? "unwant" : "want"}
-              aria-pressed={wanted}
-              title={wanted ? "Take it off your Want to read list" : undefined}
               className={`${quietButton("lg")} inline-flex w-full items-center justify-center gap-1.5 ${
                 wanted ? "border-transparent bg-stone-100 dark:border-transparent dark:bg-stone-800" : ""
               }`}
             >
               <BookmarkIcon size={14} filled={wanted} />
-              {wanted ? "On your list" : "Want to read"}
+              {wanted ? "Remove from list" : "Want to read"}
             </button>
           )}
           {/* Matched by the title it went on the list with, when taken off */}

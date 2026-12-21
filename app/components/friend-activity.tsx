@@ -342,13 +342,13 @@ function wantedNow(
   return typeof fetcher.data?.wanted === "boolean" ? fetcher.data.wanted : saved;
 }
 
-// "On your list", pressed: pressing it again takes the book off
+// Once it's on your list: the button that takes it off
 const onListClass = `${stateClass} hover:text-stone-700 dark:hover:text-stone-200 transition-colors`;
 function OnYourList({
   Form,
   bookId,
   workKey,
-  label = "On your list",
+  label = "Remove from list",
 }: {
   Form: ReturnType<typeof useFetcher>["Form"];
   bookId?: string;
@@ -362,8 +362,6 @@ function OnYourList({
       {workKey ? <input type="hidden" name="workKey" value={workKey} /> : null}
       <button
         type="submit"
-        aria-pressed
-        title="Take it off your Want to read list"
         className={onListClass}
       >
         <BookmarkIcon size={14} filled />
@@ -746,7 +744,7 @@ function ElsewhereCard({
         ) : mine ? null : (
           <>
             {wanted ? (
-              <OnYourList Form={want.Form} workKey={item.work.key} label="On your Want to read list" />
+              <OnYourList Form={want.Form} workKey={item.work.key} label="Remove from Want to read" />
             ) : (
               <want.Form method="post" action="/feed">
                 <input type="hidden" name="intent" value="want" />
@@ -828,7 +826,7 @@ function PickCard({ item, userId }: { item: PickItem; userId: string }) {
           ) : null}
           {!ownCopyId && item.work.key ? (
             wanted ? (
-              <OnYourList Form={want.Form} workKey={item.work.key} label="On your Want to read list" />
+              <OnYourList Form={want.Form} workKey={item.work.key} label="Remove from Want to read" />
             ) : (
               <want.Form method="post" action="/feed">
                 <input type="hidden" name="intent" value="want" />
