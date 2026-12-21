@@ -592,7 +592,7 @@ export function LoanCard({ data }: { data: BookData }) {
           <input type="hidden" name="intent" value="markReturned" />
           <button
             type="submit"
-            className="text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:decoration-stone-500"
+            className={quietButton("md")}
           >
             Mark as returned
           </button>
@@ -705,7 +705,7 @@ export function BorrowerLoanCard({ data }: { data: BookData }) {
           <button
             type="submit"
             disabled={passingOn}
-            className="text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:decoration-stone-500"
+            className={quietButton("md")}
           >
             Pass it to {next.firstname}
           </button>
@@ -728,7 +728,7 @@ export function BorrowerLoanCard({ data }: { data: BookData }) {
               <button
                 type="submit"
                 disabled={friendship.state !== "idle"}
-                className="text-stone-700 dark:text-stone-200 underline underline-offset-2 decoration-stone-300 dark:decoration-stone-600 hover:decoration-stone-500"
+                className={quietButton("md")}
               >
                 {friendship.state !== "idle" ? "Sending…" : `Add ${name} as a friend`}
               </button>

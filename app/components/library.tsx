@@ -432,11 +432,12 @@ export default function Library({
                       </span>
                     ) : null}
                   </div>
-                  {/* One line: the title, then whether you've read it and
+                  {/* One line (on phones the title gets it to
+                      itself): the title, then whether you've read it and
                       how loved it is. Read is yours alone, so not on a
                       friend's shelf */}
-                  <span className="mt-1.5 flex items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate text-stone-700 dark:text-stone-300">
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm sm:flex-nowrap">
+                    <span className="w-full min-w-0 truncate text-stone-700 dark:text-stone-300 sm:w-auto sm:flex-1">
                       {book.title}
                     </span>
                     {book.readAt && !ownerName && !book.isBorrowed ? (

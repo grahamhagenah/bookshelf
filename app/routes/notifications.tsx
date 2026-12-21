@@ -378,7 +378,6 @@ function Card({
         <span className="absolute -bottom-1.5 -right-1.5 rounded-full bg-white p-0.5 dark:bg-stone-950">
           <ActivityIcon
             type={type}
-            urgent={type === "OVERDUE_REMINDER" || type === "LOAN_OVERDUE"}
             size="xs"
           />
         </span>

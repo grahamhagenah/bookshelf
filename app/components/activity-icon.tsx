@@ -1,4 +1,5 @@
-// Quiet line icons for each kind of activity, set in a soft circle
+// An icon for each kind of activity, white on a deep color of its kind, so
+// a list of them can be told apart at a glance
 
 const PATHS: Record<string, React.ReactNode> = {
   // Person with a plus
@@ -124,45 +125,82 @@ const PATHS: Record<string, React.ReactNode> = {
 // Joining from an invite looks like the friend request it stands in for
 PATHS.FRIEND_JOINED = PATHS.FRIEND_REQUEST;
 PATHS.GROUP_JOINED = PATHS.FRIEND_REQUEST;
-// A group's pick, like the note on a book; its meetup, like a date due
-PATHS.GROUP_PICK = PATHS.READER_NOTE;
-PATHS.GROUP_MEETUP = PATHS.DUE_SOON_REMINDER;
+// A group's pick is a book; its meetup, a calendar page
+PATHS.GROUP_PICK = PATHS.BOOK_REQUEST;
+PATHS.GROUP_MEETUP = (
+  <>
+    <rect x="4" y="5.5" width="16" height="15" rx="2" />
+    <path d="M4 10.5h16M8.5 3v4.5M15.5 3v4.5" />
+  </>
+);
 PATHS.SHELF_JOINED = PATHS.FRIEND_REQUEST;
+
+// Drawn solid: outlines this small read as squiggles
+const SOLID = new Set(["READER_NOTE", "WANT_MATCH"]);
+
+// One color for each kind of thing. Amber and red keep their meanings from
+// the rest of the app: due soon, and late
+const PEOPLE = "bg-[#77509b] dark:bg-[#8a62af]";
+const BOOKS = "bg-[#3b6ea5] dark:bg-[#4a7fb8]";
+const YES = "bg-forest-600 dark:bg-forest-500";
+const WANTED = "bg-[#237a86] dark:bg-[#2f8b98]";
+const NOTES = "bg-[#c04f7d] dark:bg-[#cc6190]";
+const TIME = "bg-warn-600";
+const LATE = "bg-danger-600";
+const PLAIN = "bg-stone-500 dark:bg-stone-600";
+
+const COLORS: Record<string, string> = {
+  FRIEND_REQUEST: PEOPLE,
+  FRIEND_JOINED: PEOPLE,
+  GROUP_JOINED: PEOPLE,
+  SHELF_JOINED: PEOPLE,
+  GROUP_MEETUP: PEOPLE,
+  BOOK_REQUEST: BOOKS,
+  GROUP_PICK: BOOKS,
+  BOOK_PASSED: BOOKS,
+  BOOK_PASSED_ON: BOOKS,
+  RETURN_UNDONE: BOOKS,
+  BOOK_APPROVED: YES,
+  BOOK_RETURNED: YES,
+  HOLD_READY: YES,
+  LOAN_EXTENDED: YES,
+  WANT_MATCH: WANTED,
+  READER_NOTE: NOTES,
+  EXTENSION_REQUEST: TIME,
+  DUE_SOON_REMINDER: TIME,
+  LOAN_DUE_SOON: TIME,
+  OVERDUE_REMINDER: LATE,
+  LOAN_OVERDUE: LATE,
+};
 
 const FALLBACK = <circle cx="12" cy="12" r="2.5" />;
 
 export default function ActivityIcon({
   type,
-  urgent = false,
   size = "md",
 }: {
   type: string;
-  urgent?: boolean;
   size?: "xs" | "sm" | "md";
 }) {
-  // The smallest sits on a picture's corner: a plain notch in the page's
-  // own color, with the line drawn a little heavier to read at that size
+  // The smallest sits on a picture's corner, its line a little heavier to
+  // read at that size
   const badge = size === "xs";
-  const box = badge ? "w-5 h-5" : size === "sm" ? "w-7 h-7" : "w-8 h-8";
-  const icon = badge ? 12 : size === "sm" ? 14 : 16;
+  const box = badge ? "w-[22px] h-[22px]" : size === "sm" ? "w-7 h-7" : "w-8 h-8";
+  const icon = badge ? 13 : size === "sm" ? 16 : 18;
   return (
     <span
       aria-hidden="true"
-      className={`${box} flex-shrink-0 rounded-full flex items-center justify-center ${
-        urgent
-          ? "bg-danger-600 text-white dark:bg-danger-400 dark:text-stone-950"
-          : badge
-            ? "bg-white text-stone-600 dark:bg-stone-950 dark:text-stone-300"
-            : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+      className={`${box} flex-shrink-0 rounded-full flex items-center justify-center text-white ${
+        COLORS[type] ?? PLAIN
       }`}
     >
       <svg
         width={icon}
         height={icon}
         viewBox="0 0 24 24"
-        fill="none"
+        fill={SOLID.has(type) ? "currentColor" : "none"}
         stroke="currentColor"
-        strokeWidth={badge ? 2 : 1.75}
+        strokeWidth={badge ? 2.25 : 2}
         strokeLinecap="round"
         strokeLinejoin="round"
       >

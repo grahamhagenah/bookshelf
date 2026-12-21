@@ -483,19 +483,23 @@ function SearchResultItem({
               // Every state here is the same height (the transparent border
               // matches the outlined button beside it), so the row, and the
               // cover stretched to it, never change size
-              className={`inline-flex items-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors ${
                 isAdded || alreadyInLibrary
-                  ? "bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 cursor-default"
-                  : isAdding
-                    ? "bg-forest-600 text-white opacity-60 cursor-wait"
-                    : forWant
-                      ? "border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500"
-                      : "bg-forest-600 font-medium text-white hover:bg-forest-700"
+                  ? "border-transparent bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 cursor-default"
+                  : `${
+                      // The one they most likely came for stands out by
+                      // weight: a green one on every result was a wall of it
+                      forWant
+                        ? "border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200"
+                        : "border-stone-300 dark:border-stone-600 font-medium text-stone-900 dark:text-stone-100"
+                    } ${isAdding ? "opacity-60 cursor-wait" : "hover:border-stone-400 dark:hover:border-stone-500"}`
               }`}
             >
               {isAdded || alreadyInLibrary ? (
                 <CheckCircleIcon size={14} />
-              ) : null}
+              ) : (
+                <span aria-hidden="true" className="w-3.5 text-center text-base leading-none">+</span>
+              )}
               {isAdded
                 ? "Added"
                 : alreadyInLibrary
@@ -521,10 +525,10 @@ function SearchResultItem({
                 type="submit"
                 name="intent"
                 value="want"
-                // Leads, in green, when the list is what they came to fill
+                // Leads, in bolder type, when the list is what they came to fill
                 className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors disabled:opacity-60 ${
                   forWant
-                    ? "order-first border-transparent bg-forest-600 font-medium text-white hover:bg-forest-700"
+                    ? "order-first border-stone-300 dark:border-stone-600 font-medium text-stone-900 dark:text-stone-100 hover:border-stone-400 dark:hover:border-stone-500"
                     : "border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:border-stone-400 dark:hover:border-stone-500"
                 }`}
               >
@@ -931,7 +935,7 @@ export default function Search() {
                             to={getPageUrl(page)}
                             className={
                               page === currentPage
-                                ? "px-3 py-1.5 text-sm rounded-md border bg-forest-600 text-white border-forest-600"
+                                ? "px-3 py-1.5 text-sm rounded-md border border-transparent bg-stone-100 dark:bg-stone-800 font-medium text-stone-900 dark:text-stone-100"
                                 : pageLink
                             }
                             aria-current={
