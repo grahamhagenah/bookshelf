@@ -47,7 +47,7 @@ export default function VerifyEmail() {
       : "A link went out a moment ago. Give it a minute or two to arrive."
     : confirmed
       ? "Thanks. Stacks can now email you about requests and your week."
-      : "It may have expired or been replaced by a newer one. Log in and use Resend on the banner to get a fresh link.";
+      : "It may have expired or been replaced by a newer one. Sign in and use Resend on the banner to get a fresh link.";
   return (
     <div className="flex flex-col justify-center py-12 md:py-20">
       <div className="mx-auto w-full max-w-md px-8 text-center">
@@ -59,7 +59,7 @@ export default function VerifyEmail() {
           to={loggedIn ? "/" : "/login"}
           className="mt-6 inline-block rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-white dark:text-stone-900 dark:hover:bg-stone-200 transition-colors"
         >
-          {loggedIn ? "Go to your shelf" : "Log in"}
+          {loggedIn ? "Go to your shelf" : "Sign in"}
         </Link>
       </div>
     </div>

@@ -549,6 +549,7 @@ export async function searchUsers(query: string, currentUserId: string) {
       id: true,
       firstname: true,
       surname: true,
+      profileEmoji: true,
       email: true,
     },
   });
@@ -722,6 +723,7 @@ export async function getPendingBookRequests(userId: string) {
           id: true,
           firstname: true,
           surname: true,
+          profileEmoji: true,
         },
       },
     },
@@ -794,6 +796,7 @@ export async function getSuggestedFriends(userId: string, limit = 5) {
       id: true,
       firstname: true,
       surname: true,
+      profileEmoji: true,
       createdAt: true,
     },
     orderBy: { createdAt: "desc" },

@@ -178,7 +178,7 @@ function PersonRow({ member, isMe }: { member: Member; isMe: boolean }) {
       )}
       {!isMe && !member.isFriend ? (
         asked ? (
-          <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">Requested</span>
+          <span className="flex-shrink-0 text-xs text-stone-500 dark:text-stone-400">Requested</span>
         ) : (
           <befriend.Form method="post" action="/friends/add" className="flex-shrink-0">
             <input type="hidden" name="friendId" value={member.id} />

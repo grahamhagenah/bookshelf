@@ -154,7 +154,7 @@ export default function Import() {
     : 0;
   const count = (n: number | undefined) =>
     n === undefined ? null : (
-      <span className="ml-1.5 text-stone-400 dark:text-stone-500">{n}</span>
+      <span className="ml-1.5 text-stone-500 dark:text-stone-400">{n}</span>
     );
   const choices: { value: ShelfChoice; label: string; count: number | undefined }[] = [
     { value: "owned", label: "Books marked as owned", count: summary?.owned },
@@ -345,7 +345,7 @@ export default function Import() {
                       value={choice.value}
                       checked={shelf === choice.value}
                       onChange={() => setShelf(choice.value)}
-                      className="accent-stone-700 dark:accent-stone-300"
+                     
                     />
                     {choice.label}
                     {count(choice.count)}
@@ -360,12 +360,12 @@ export default function Import() {
             <div className="mt-5 space-y-2 border-t border-stone-100 dark:border-stone-800 pt-4">
               <p className={boxHeading}>And the rest</p>
               <label className={option}>
-                <input type="checkbox" name="alsoRead" defaultChecked className="accent-stone-700 dark:accent-stone-300" />
+                <input type="checkbox" name="alsoRead" defaultChecked />
                 Other books I&apos;ve read go on Also read
                 {count(summary?.alsoRead)}
               </label>
               <label className={option}>
-                <input type="checkbox" name="wantToRead" defaultChecked className="accent-stone-700 dark:accent-stone-300" />
+                <input type="checkbox" name="wantToRead" defaultChecked />
                 Books I want to read, or am reading, go on Want to read
                 {count(summary?.toRead)}
               </label>

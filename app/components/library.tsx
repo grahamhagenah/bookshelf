@@ -168,6 +168,7 @@ export function GridCover({
   className,
   sizes,
   eager = false,
+  tagged = false,
 }: {
   cover: string;
   title: string;
@@ -175,6 +176,7 @@ export function GridCover({
   className?: string;
   sizes: string;
   eager?: boolean;
+  tagged?: boolean;
 }) {
   const { src, srcSet } = getCoverSources(cover);
   return (
@@ -187,6 +189,7 @@ export function GridCover({
       alt={title}
       className={className}
       eager={eager}
+      tagged={tagged}
     />
   );
 }
@@ -295,6 +298,8 @@ export default function Library({
         </main>
       ) : (
         <main className="mt-8 md:mt-10 px-4 md:px-8 pb-8">
+          {/* The tabs or the trail say it already */}
+          <h1 className="sr-only">{ownerName ? `${ownerName}'s shelf` : "My shelf"}</h1>
           {header}
           {/* Filter bar: find, narrow and switch views, in one line on
               wider screens. On phones the pills drop to a second line of
@@ -343,7 +348,7 @@ export default function Library({
                     }`}
                   >
                     {label}
-                    <span className="ml-1.5 font-normal text-stone-400 dark:text-stone-500">
+                    <span className="ml-1.5 font-normal text-stone-500 dark:text-stone-400">
                       {count}
                     </span>
                   </button>
@@ -408,6 +413,7 @@ export default function Library({
                       sizes={grid.sizes}
                       title={book.title}
                       author={book.author}
+                      tagged={Boolean(book.isBorrowed || book.isLending || book.notLending)}
                       className="w-full aspect-[2/3] transition-opacity duration-200 group-hover:opacity-90"
                     />
                     {/* Where the copy is, as a small tag on the cover itself */}
@@ -444,7 +450,7 @@ export default function Library({
                     ) : null}
                     {book.loveCount ? (
                       <span
-                        className="inline-flex flex-shrink-0 items-center gap-1 text-xs text-stone-400 dark:text-stone-500"
+                        className="inline-flex flex-shrink-0 items-center gap-1 text-xs text-stone-500 dark:text-stone-400"
                         title={`${book.loveCount} ${book.loveCount === 1 ? "reader loved" : "readers loved"} this`}
                       >
                         <HeartIcon

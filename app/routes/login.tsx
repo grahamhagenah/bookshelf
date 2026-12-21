@@ -84,7 +84,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const meta: MetaFunction = () =>
-  seo({ title: "Log in", path: "/login" });
+  seo({ title: "Sign in", path: "/login" });
 
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
@@ -104,6 +104,7 @@ export default function LoginPage() {
   return (
     <div className="flex flex-col justify-center py-12 md:py-20">
       <div className="mx-auto w-full max-w-md px-8">
+        <h1 className="mb-6 text-2xl font-semibold text-stone-900 dark:text-stone-100">Sign in</h1>
         <Form method="post" className="space-y-6">
           <div>
             <label
@@ -128,7 +129,8 @@ export default function LoginPage() {
               />
               {actionData?.errors?.email ? (
                 <div
-                  className="pt-1 text-stone-900 dark:text-stone-100"
+                  role="alert"
+                  className="pt-1 text-sm text-danger-700 dark:text-danger-400"
                   id="email-error"
                 >
                   {actionData.errors.email}
@@ -147,7 +149,7 @@ export default function LoginPage() {
               </label>
               <Link
                 to="/forgot-password"
-                className="text-sm text-stone-900 dark:text-stone-100 hover:text-stone-900"
+                className="text-sm text-stone-600 dark:text-stone-300 underline-offset-2 hover:text-stone-900 hover:underline dark:hover:text-stone-100"
               >
                 Forgot password?
               </Link>
@@ -165,7 +167,8 @@ export default function LoginPage() {
               />
               {actionData?.errors?.password ? (
                 <div
-                  className="pt-1 text-stone-900 dark:text-stone-100"
+                  role="alert"
+                  className="pt-1 text-sm text-danger-700 dark:text-danger-400"
                   id="password-error"
                 >
                   {actionData.errors.password}
@@ -175,41 +178,28 @@ export default function LoginPage() {
           </div>
 
           <input type="hidden" name="redirectTo" value={redirectTo} />
+          <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-200">
+            <input name="remember" type="checkbox" defaultChecked className="h-4 w-4" />
+            Remember me
+          </label>
           <button
             type="submit"
             className={`${primaryButton("lg")} w-full`}
           >
-            Log in
+            Sign in
           </button>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <input
-                id="remember"
-                name="remember"
-                type="checkbox"
-                defaultChecked
-                className="h-4 w-4 rounded border-stone-300 text-stone-900 dark:text-stone-100 focus:ring-stone-900"
-              />
-              <label
-                htmlFor="remember"
-                className="ml-2 block text-sm text-stone-900 dark:text-stone-50"
-              >
-                Remember me
-              </label>
-            </div>
-            <div className="text-center text-sm text-stone-500 dark:text-stone-400">
-              Don&apos;t have an account?{" "}
-              <Link
-                className="text-stone-900 dark:text-stone-100 underline"
-                to={{
-                  pathname: "/join",
-                  search: searchParams.toString(),
-                }}
-              >
-                Sign up
-              </Link>
-            </div>
-          </div>
+          <p className="text-center text-sm text-stone-500 dark:text-stone-400">
+            Don&apos;t have an account?{" "}
+            <Link
+              className="text-stone-900 dark:text-stone-100 underline underline-offset-2"
+              to={{
+                pathname: "/join",
+                search: searchParams.toString(),
+              }}
+            >
+              Create account
+            </Link>
+          </p>
         </Form>
         <div className="mt-8 border-t border-stone-100 dark:border-stone-800 pt-6 text-center text-sm text-stone-500 dark:text-stone-400">
           <span>Just looking? </span>

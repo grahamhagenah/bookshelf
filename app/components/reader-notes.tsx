@@ -470,11 +470,11 @@ export default function ReaderNotes({
                             className="text-rose-400"
                           />
                         ) : null}
-                        <span className="text-stone-400 dark:text-stone-500">
+                        <span className="text-stone-500 dark:text-stone-400">
                           {" "}
                           ·{" "}
                         </span>
-                        <span className="text-sm text-stone-400 dark:text-stone-500">
+                        <span className="text-sm text-stone-500 dark:text-stone-400">
                           {formatDate(note.updatedAt, timeZone)}
                         </span>
                       </p>
@@ -524,7 +524,7 @@ export default function ReaderNotes({
           ) : null}
         </ul>
       ) : !canNote && otherHearts.length === 0 ? (
-        <p className="py-2 text-sm text-stone-400 dark:text-stone-500">
+        <p className="py-2 text-sm text-stone-500 dark:text-stone-400">
           No notes yet.
         </p>
       ) : null}

@@ -83,7 +83,7 @@ function CoverBeside({
           </p>
         ) : null}
         <p
-          className={`text-xs text-stone-400 dark:text-stone-500 ${body ? "mt-1" : ""}`}
+          className={`text-xs text-stone-500 dark:text-stone-400 ${body ? "mt-1" : ""}`}
         >
           {formatDate(at, timeZone)}
         </p>
@@ -193,7 +193,7 @@ export default function FriendActivityItem({
             </Link>
             <div className="min-w-0 text-sm leading-snug text-stone-600 dark:text-stone-300">
               <p>With {namesOf(item.people, viewer?.id ?? null)}</p>
-              <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">
+              <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                 {item.meeting?.at
                   ? `${meetingPast(item.meeting.at) ? "Met" : "Meets"} ${meetingWhen(item.meeting.at)}`
                   : formatDate(item.at, timeZone)}
@@ -296,7 +296,7 @@ export default function FriendActivityItem({
           />
         ) : (
           <>
-            <p className="text-xs text-stone-400 dark:text-stone-500 mt-0.5">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
               {formatDate(item.at, timeZone)}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -309,7 +309,7 @@ export default function FriendActivityItem({
                 </Link>
               ))}
               {more > 0 ? (
-                <span className="self-center text-xs text-stone-400 dark:text-stone-500">
+                <span className="self-center text-xs text-stone-500 dark:text-stone-400">
                   +{more}
                 </span>
               ) : null}
@@ -329,7 +329,7 @@ const actionClass =
 // back), as a button of its own, as the lists' rows have it
 const nextClass = `${quietButton("sm")} inline-flex items-center gap-1.5 font-medium`;
 const stateClass =
-  "inline-flex items-center gap-1.5 py-1 text-sm text-stone-400 dark:text-stone-500";
+  "inline-flex items-center gap-1.5 py-1 text-sm text-stone-500 dark:text-stone-400";
 
 // On your Want to read list, the moment either button is pressed, and as
 // the last answer left it after that
@@ -936,13 +936,13 @@ export function FeedPost({
         <div className="min-w-0 flex-1">
           <p className="leading-snug text-stone-600 dark:text-stone-300">
             {name} {did}
-            <span className="text-stone-400 dark:text-stone-500"> · </span>
+            <span className="text-stone-500 dark:text-stone-400"> · </span>
             <time
               dateTime={new Date(item.at).toISOString()}
               title={new Date(item.at).toLocaleString("en-US", { timeZone })}
               // "2h" can tick over between the server and the browser
               suppressHydrationWarning
-              className="text-sm text-stone-400 dark:text-stone-500"
+              className="text-sm text-stone-500 dark:text-stone-400"
             >
               {ago(item.at, timeZone)}
             </time>
@@ -1260,7 +1260,7 @@ export function NotePrompt({ books, userId }: { books: PromptBook[]; userId: str
               Not now
             </button>
             {others.length > 0 ? (
-              <span className="ml-auto text-sm text-stone-400 dark:text-stone-500">
+              <span className="ml-auto text-sm text-stone-500 dark:text-stone-400">
                 +{others.length} more
               </span>
             ) : null}

@@ -228,7 +228,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export const meta: MetaFunction = () =>
   seo({
-    title: "Sign up",
+    title: "Create account",
     description:
       "Create a free Stacks account to catalog your books, lend them to friends and borrow theirs.",
     path: "/join",
@@ -257,6 +257,7 @@ export default function Join() {
   return (
     <div className="flex flex-col justify-center py-12 md:py-20">
       <div className="mx-auto w-full max-w-md px-8">
+        <h1 className="mb-6 text-2xl font-semibold text-stone-900 dark:text-stone-100">Create your account</h1>
         {shelfNames ? (
           <p className="mb-8 text-stone-600 dark:text-stone-300">
             Create an account to share a shelf with{" "}
@@ -299,7 +300,7 @@ export default function Join() {
               htmlFor="firstname"
               className="block text-sm font-medium text-stone-700 dark:text-stone-200"
             >
-              First Name
+              First name
             </label>
             <div className="mt-1">
               <input
@@ -310,13 +311,15 @@ export default function Join() {
                 autoFocus={true}
                 name="firstname"
                 type="text"
+                autoComplete="given-name"
                 aria-invalid={actionData?.errors?.firstname ? true : undefined}
                 aria-describedby="firstname-error"
                 className={textField}
               />
               {actionData?.errors?.firstname ? (
                 <div
-                  className="pt-1 text-stone-900 dark:text-stone-100"
+                  role="alert"
+                  className="pt-1 text-sm text-danger-700 dark:text-danger-400"
                   id="firstname-error"
                 >
                   {actionData.errors.firstname}
@@ -329,24 +332,24 @@ export default function Join() {
               htmlFor="surname"
               className="block text-sm font-medium text-stone-700 dark:text-stone-200"
             >
-              Last Name
+              Last name
             </label>
             <div className="mt-1">
               <input
                 ref={surnameRef}
                 id="surname"
                 required
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus={true}
                 name="surname"
                 type="text"
+                autoComplete="family-name"
                 aria-invalid={actionData?.errors?.surname ? true : undefined}
                 aria-describedby="surname-error"
                 className={textField}
               />
               {actionData?.errors?.surname ? (
                 <div
-                  className="pt-1 text-stone-900 dark:text-stone-100"
+                  role="alert"
+                  className="pt-1 text-sm text-danger-700 dark:text-danger-400"
                   id="surname-error"
                 >
                   {actionData.errors.surname}
@@ -367,8 +370,6 @@ export default function Join() {
                 ref={emailRef}
                 id="email"
                 required
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus={true}
                 name="email"
                 type="email"
                 autoComplete="email"
@@ -378,7 +379,8 @@ export default function Join() {
               />
               {actionData?.errors?.email ? (
                 <div
-                  className="pt-1 text-stone-900 dark:text-stone-100"
+                  role="alert"
+                  className="pt-1 text-sm text-danger-700 dark:text-danger-400"
                   id="email-error"
                 >
                   {actionData.errors.email}
@@ -407,7 +409,8 @@ export default function Join() {
               />
               {actionData?.errors?.password ? (
                 <div
-                  className="pt-1 text-stone-900 dark:text-stone-100"
+                  role="alert"
+                  className="pt-1 text-sm text-danger-700 dark:text-danger-400"
                   id="password-error"
                 >
                   {actionData.errors.password}
@@ -435,7 +438,7 @@ export default function Join() {
             type="submit"
             className={`${primaryButton("lg")} w-full`}
           >
-            Create Account
+            Create account
           </button>
           <p className="text-center text-xs text-stone-500 dark:text-stone-400">
             By creating an account you agree to the{" "}
@@ -446,13 +449,13 @@ export default function Join() {
             <div className="text-center text-sm text-stone-500 dark:text-stone-400">
               Already have an account?{" "}
               <Link
-                className="text-stone-900 dark:text-stone-100 underline"
+                className="text-stone-900 dark:text-stone-100 underline underline-offset-2"
                 to={{
                   pathname: "/login",
                   search: searchParams.toString(),
                 }}
               >
-                Log in
+                Sign in
               </Link>
             </div>
           </div>

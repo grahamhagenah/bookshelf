@@ -157,7 +157,7 @@ export default function PooledShelf({
                 }`}
               >
                 {label}
-                <span className="ml-1.5 font-normal text-stone-400 dark:text-stone-500">{n}</span>
+                <span className="ml-1.5 font-normal text-stone-500 dark:text-stone-400">{n}</span>
               </Link>
             ))}
           </div>
@@ -353,6 +353,7 @@ function Shelf({
                   sizes={grid.sizes}
                   title={work.title}
                   author={work.author}
+                  tagged={Boolean(tag)}
                   className="w-full aspect-[2/3] transition-opacity duration-200 group-hover:opacity-90"
                 />
                 {tag ? (
@@ -363,7 +364,7 @@ function Shelf({
                 ) : null}
               </div>
               <span className="mt-1.5 block truncate text-sm text-stone-700 dark:text-stone-300">{work.title}</span>
-              <span className="mt-0.5 block truncate text-xs text-stone-400 dark:text-stone-500">{whoHasIt(work)}</span>
+              <span className="mt-0.5 block truncate text-xs text-stone-500 dark:text-stone-400">{whoHasIt(work)}</span>
             </NavLink>
           </li>
         );

@@ -2,7 +2,7 @@ import { Link, NavLink, useLocation, useMatches } from "react-router";
 
 import { BookIcon, BorrowIcon, GroupIcon } from "./icons";
 import PositionedMenu from "./menu";
-import { sectionOf } from "./nav-sections";
+import { useSection } from "./nav-sections";
 import Notifications from "./notifications";
 import Search from "./search";
 import { hereIcon, primaryButton } from "./ui";
@@ -36,7 +36,7 @@ export default function Header() {
   // The signed-out front page, where a word on what Stacks is helps
   const landing = !user && pathname === "/";
   // Where you are, as the bottom bar on phones sees it too
-  const here = sectionOf(pathname);
+  const here = useSection();
 
   return (
     // Stays at the top while the page scrolls under it. See-through in
@@ -54,7 +54,7 @@ export default function Header() {
             <Wordmark className="text-2xl sm:text-[1.75rem] leading-none text-stone-900 dark:text-stone-100" />
           </Link>
           {landing ? (
-            <p className="hidden md:block ml-1 border-l border-stone-200 dark:border-stone-800 pl-3 text-sm text-stone-400 dark:text-stone-500">
+            <p className="hidden md:block ml-1 border-l border-stone-200 dark:border-stone-800 pl-3 text-sm text-stone-500 dark:text-stone-400">
               Lend and borrow books with friends
             </p>
           ) : null}

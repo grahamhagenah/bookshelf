@@ -198,7 +198,7 @@ export function RailPeople({ people }: { people: SuggestedPerson[] }) {
                 <span className={detail}>Friends with {names(person.through)}</span>
               </span>
               {sent ? (
-                <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">
+                <span className="flex-shrink-0 text-xs text-stone-500 dark:text-stone-400">
                   Asked
                 </span>
               ) : (

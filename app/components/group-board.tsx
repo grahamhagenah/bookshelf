@@ -88,7 +88,7 @@ export default function GroupBoard({
   }
 
   const section = "min-w-0";
-  const label = "text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500";
+  const label = "text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400";
 
   return (
     <section
@@ -132,9 +132,9 @@ export default function GroupBoard({
                         {names(pick.finished.map((person) => who(person)))}
                       </p>
                     ) : null}
-                    <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">
+                    <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                       Picked by {who(pick.pickedBy)} ·{" "}
-                      <button type="button" onClick={() => setEditing("pick")} className="underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
+                      <button type="button" onClick={() => setEditing("pick")} className="-my-2 py-2 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
                         Change
                       </button>
                     </p>
@@ -152,7 +152,7 @@ export default function GroupBoard({
                 {meeting.place ? (
                   <p className={`${meeting.at ? "" : "mt-2 "}text-sm text-stone-600 dark:text-stone-300`}>{meeting.place}</p>
                 ) : null}
-                <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">
+                <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                   {meeting.at && !meetingPast(meeting.at) ? (
                     <>
                       {/* A file any calendar app opens: the date, the time
@@ -163,7 +163,7 @@ export default function GroupBoard({
                       {" · "}
                     </>
                   ) : null}
-                  <button type="button" onClick={() => setEditing("meeting")} className="underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
+                  <button type="button" onClick={() => setEditing("meeting")} className="-my-2 py-2 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
                     Change
                   </button>
                 </p>
@@ -183,7 +183,7 @@ export default function GroupBoard({
                     ↗
                   </span>
                 </a>
-                <button type="button" onClick={() => setEditing("chat")} className="mt-1 block text-xs text-stone-400 dark:text-stone-500 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
+                <button type="button" onClick={() => setEditing("chat")} className="-mb-2 block py-2 text-xs text-stone-500 dark:text-stone-400 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
                   Change
                 </button>
               </div>
@@ -195,7 +195,7 @@ export default function GroupBoard({
         <div className="flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-stone-100 dark:border-stone-800 px-4 py-2 text-sm text-stone-500 dark:text-stone-400">
           {adders}
           {board?.changed ? (
-            <span className="ml-auto text-xs text-stone-400 dark:text-stone-500">
+            <span className="ml-auto text-xs text-stone-500 dark:text-stone-400">
               Updated by {who(board.changed.by)} · {shortDate(board.changed.at, timeZone)}
             </span>
           ) : null}
@@ -260,7 +260,7 @@ function CopiesColumn({ pick, userId }: { pick: NonNullable<Board["pick"]>; user
   );
   return (
     <div className="col-span-2 min-w-0 sm:col-span-1">
-      <p className="text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">Copies</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Copies</p>
       {copies.length === 0 ? (
         <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">Nobody here has one yet</p>
       ) : (
@@ -268,7 +268,7 @@ function CopiesColumn({ pick, userId }: { pick: NonNullable<Board["pick"]>; user
       )}
       {outside.length > 0 ? (
         <>
-          <p className="mt-3 text-xs text-stone-400 dark:text-stone-500">Friends outside the group</p>
+          <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">Friends outside the group</p>
           <ul className="mt-0.5">{outside.slice(0, 3).map(row)}</ul>
         </>
       ) : null}
@@ -379,11 +379,11 @@ function PickSearch({ path, groupName, onDone }: { path: string; groupName: stri
           ))}
         </ul>
       ) : query.trim().length >= 2 ? (
-        <p className="mt-2 text-sm text-stone-400 dark:text-stone-500">{suggest.state !== "idle" ? "Looking…" : "Nothing found yet"}</p>
+        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">{suggest.state !== "idle" ? "Looking…" : "Nothing found yet"}</p>
       ) : null}
       <clear.Form method="post" action={path} className="mt-2" onSubmit={onDone}>
         <input type="hidden" name="intent" value="clearPick" />
-        <button type="submit" className="text-xs text-stone-400 dark:text-stone-500 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
+        <button type="submit" className="text-xs text-stone-500 dark:text-stone-400 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
           No book for now
         </button>
       </clear.Form>
@@ -410,14 +410,14 @@ function MeetingForm({
     <fetcher.Form method="post" action={path} onSubmit={onDone} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="intent" value="meeting" />
       <label className="text-sm text-stone-600 dark:text-stone-300">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">When</span>
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">When</span>
         <span className="flex gap-2">
           <input type="date" name="date" defaultValue={at.slice(0, 10)} className={`${textField} h-9 w-auto py-0 text-sm`} />
           <input type="time" name="time" defaultValue={at && at.slice(11) !== "00:00" ? at.slice(11) : ""} aria-label="Time" className={`${textField} h-9 w-auto py-0 text-sm`} />
         </span>
       </label>
       <label className="min-w-48 flex-1 text-sm text-stone-600 dark:text-stone-300">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">Where</span>
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Where</span>
         <input
           type="text"
           name="place"
@@ -450,7 +450,7 @@ function ChatForm({ path, url, onDone }: { path: string; url: string; onDone: ()
     <fetcher.Form method="post" action={path} onSubmit={onDone} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="intent" value="chat" />
       <label className="min-w-64 flex-1 text-sm text-stone-600 dark:text-stone-300">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
           Invite link to your group chat
         </span>
         <input
@@ -467,7 +467,7 @@ function ChatForm({ path, url, onDone }: { path: string; url: string; onDone: ()
           placeholder="https://chat.whatsapp.com/…"
           className={`${textField} h-9 py-0 text-sm`}
         />
-        <span className="mt-1 block text-xs text-stone-400 dark:text-stone-500">Only people in the group see it.</span>
+        <span className="mt-1 block text-xs text-stone-500 dark:text-stone-400">Only people in the group see it.</span>
       </label>
       <div className="flex items-center gap-3 pb-5">
         <button type="submit" className={quietButton("md")}>

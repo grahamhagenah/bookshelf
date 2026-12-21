@@ -308,7 +308,7 @@ export default function Feed() {
                 {loadingOlder ? "Loading…" : "Show older"}
               </Link>
             ) : (
-              <p className="text-sm text-stone-400 dark:text-stone-500">
+              <p className="text-sm text-stone-500 dark:text-stone-400">
                 That&apos;s everything from the past year.
               </p>
             )}

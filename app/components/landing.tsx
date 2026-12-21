@@ -112,7 +112,7 @@ export default function Landing() {
               to="/join"
               className="inline-flex items-center justify-center rounded-md bg-forest-600 px-6 py-3 text-lg font-medium text-white hover:bg-forest-700 transition-colors"
             >
-              Create an account
+              Create account
             </Link>
             {/* Signing in lives in the header; here, the way to look first */}
             <DemoButton className="inline-flex w-full items-center justify-center rounded-md ring-1 ring-inset ring-stone-300 dark:ring-stone-700 px-6 py-3 text-lg font-medium text-stone-800 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-900 transition-colors">
@@ -262,7 +262,7 @@ export default function Landing() {
               to="/join"
               className="inline-flex items-center justify-center rounded-md bg-forest-600 px-6 py-3 text-lg font-medium text-white hover:bg-forest-700 transition-colors"
             >
-              Create an account
+              Create account
             </Link>
             <DemoButton className="inline-flex w-full items-center justify-center rounded-md ring-1 ring-inset ring-stone-300 dark:ring-stone-700 px-6 py-3 text-lg font-medium text-stone-800 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-900 transition-colors">
               Try the demo

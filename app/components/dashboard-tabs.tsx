@@ -75,7 +75,7 @@ export function DashboardTabs({
                   className={
                     value === "messages"
                       ? "rounded-full bg-forest-600 px-1.5 text-xs font-medium text-white dark:bg-forest-400 dark:text-stone-950"
-                      : "font-normal text-stone-400 dark:text-stone-500"
+                      : "font-normal text-stone-500 dark:text-stone-400"
                   }
                 >
                   {n}

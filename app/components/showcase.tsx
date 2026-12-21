@@ -172,7 +172,7 @@ function BookCard({
           {book.title}
         </span>
         {book.hearts ? (
-          <span className="inline-flex flex-shrink-0 items-center gap-1 text-[11px] text-stone-400 dark:text-stone-500">
+          <span className="inline-flex flex-shrink-0 items-center gap-1 text-[11px] text-stone-500 dark:text-stone-400">
             <Heart size={10} />
             {book.hearts}
           </span>
@@ -373,17 +373,17 @@ export function ShowcaseBorrow() {
         <p className="flex items-center gap-1.5 border-b border-stone-200 pb-2 text-sm dark:border-stone-800">
           <BorrowIcon size={15} className="text-forest-600 dark:text-forest-400" />
           <span className="font-semibold text-stone-900 dark:text-stone-100">Borrow from friends</span>
-          <span className="text-stone-400 dark:text-stone-500">214</span>
+          <span className="text-stone-500 dark:text-stone-400">214</span>
         </p>
         <div className="mt-2.5 flex gap-1 text-[11px]">
           <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-900 dark:bg-stone-800 dark:text-stone-100">
             All <span className="text-stone-400">214</span>
           </span>
           <span className="px-2 py-0.5 text-stone-500 dark:text-stone-400">
-            Available <span className="text-stone-400 dark:text-stone-500">189</span>
+            Available <span className="text-stone-500 dark:text-stone-400">189</span>
           </span>
           <span className="px-2 py-0.5 text-stone-500 dark:text-stone-400">
-            Lent out <span className="text-stone-400 dark:text-stone-500">25</span>
+            Lent out <span className="text-stone-500 dark:text-stone-400">25</span>
           </span>
         </div>
         <p className="mt-3 text-[11px] font-medium text-stone-500 dark:text-stone-400">
@@ -824,7 +824,7 @@ function Loans({ title, count, loans }: { title: string; count: number; loans: L
     <div className="min-w-0">
       <p className="mb-1 flex items-baseline gap-2 font-semibold text-stone-900 dark:text-stone-100">
         {title}
-        <span className="text-sm font-normal text-stone-400 dark:text-stone-500">{count}</span>
+        <span className="text-sm font-normal text-stone-500 dark:text-stone-400">{count}</span>
       </p>
       <ul className="divide-y divide-stone-100 dark:divide-stone-800">
         {loans.map(([src, book, who, due, late], index) => (
@@ -895,7 +895,7 @@ export function ShowcaseHome() {
               <div key={book} className={`min-w-0 ${index > 3 ? "hidden sm:block" : ""}`}>
                 <Cover src={src} className="w-full" sizes="(min-width: 640px) 110px, 20vw" />
                 <p className="mt-1 truncate text-[11px] text-stone-600 dark:text-stone-300">{book}</p>
-                <p className="truncate text-[11px] text-stone-400 dark:text-stone-500">{who}</p>
+                <p className="truncate text-[11px] text-stone-500 dark:text-stone-400">{who}</p>
               </div>
             ))}
           </div>

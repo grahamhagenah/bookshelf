@@ -77,7 +77,7 @@ function AddFromSuggestion({
   if (owned || added) {
     return (
       <span
-        className={`${slot} inline-flex items-center gap-1 whitespace-nowrap text-xs text-stone-400 dark:text-stone-500`}
+        className={`${slot} inline-flex items-center gap-1 whitespace-nowrap text-xs text-stone-500 dark:text-stone-400`}
       >
         {added ? <CheckCircleIcon size={12} /> : null}
         {added ? "Added" : "On your shelf"}
@@ -138,7 +138,7 @@ function AddFromSuggestion({
   return (
     <span className={slot}>
       {pending && pending !== "want" && pending !== "unwant" ? (
-        <span className="whitespace-nowrap text-xs text-stone-400 dark:text-stone-500">
+        <span className="whitespace-nowrap text-xs text-stone-500 dark:text-stone-400">
           Adding…
         </span>
       ) : (
@@ -355,7 +355,7 @@ export default function SearchBox({
               <li key={optionId(index)} role="presentation">
                 {heading ? (
                   <p
-                    className={`px-3 pb-1 text-xs font-semibold text-stone-400 dark:text-stone-500 ${index > 0 ? "pt-2" : "pt-1"}`}
+                    className={`px-3 pb-1 text-xs font-semibold text-stone-500 dark:text-stone-400 ${index > 0 ? "pt-2" : "pt-1"}`}
                   >
                     {heading}
                   </p>
@@ -384,7 +384,7 @@ export default function SearchBox({
                           {option.title}
                         </span>
                         {option.author ? (
-                          <span className="text-stone-400 dark:text-stone-500">
+                          <span className="text-stone-500 dark:text-stone-400">
                             {" "}
                             · {option.author}
                           </span>
@@ -394,7 +394,7 @@ export default function SearchBox({
                         <AddFromSuggestion book={option} want={forWant} />
                       ) : null}
                       {option.kind === "friend" ? (
-                        <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">
+                        <span className="flex-shrink-0 text-xs text-stone-500 dark:text-stone-400">
                           {option.owner}
                           {option.available
                             ? ""
@@ -412,7 +412,7 @@ export default function SearchBox({
           {isLoading ? (
             <li
               role="presentation"
-              className="px-3 py-2 text-xs text-stone-400 dark:text-stone-500"
+              className="px-3 py-2 text-xs text-stone-500 dark:text-stone-400"
             >
               Looking on Open Library…
             </li>

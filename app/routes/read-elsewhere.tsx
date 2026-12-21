@@ -18,6 +18,7 @@ import EmptyList from "~/components/empty-list";
 import { ReadIcon } from "~/components/icons";
 import Layout from "~/components/layout";
 import ShelfTabs from "~/components/shelf-tabs";
+import { sectionHeading } from "~/components/ui";
 import { useTimeZone } from "~/components/use-time-zone";
 import { getShelfCounts } from "~/models/history.server";
 import { findImportedWorks } from "~/models/import.server";
@@ -100,13 +101,13 @@ export default function ReadElsewhere() {
   return (
     <Layout title="Also read">
       <section>
-        <ShelfTabs counts={{ ...counts, elsewhere: items.length }} add={items.length > 0 ? { to: "/search", label: "Find a book", search: true } : undefined} />
+        <ShelfTabs counts={{ ...counts, elsewhere: items.length }} add={items.length > 0 ? { to: "/search", label: "Find books", search: true } : undefined} />
 
         {items.length === 0 ? (
           <EmptyList
             icon={<ReadIcon size={28} />}
             title="Books you've read elsewhere"
-            action={{ to: "/search", label: "Find a book", search: true }}
+            action={{ to: "/search", label: "Find books", search: true }}
           >
             The ones that aren&apos;t on your shelf: library books, audiobooks,
             books you&apos;ve given away. Search for one and choose I read it,
@@ -118,9 +119,9 @@ export default function ReadElsewhere() {
           <>
             {/* Reached from History rather than a tab of its own, so it
                 says what it is, and what belongs here */}
-            <h2 className="font-semibold text-stone-900 dark:text-stone-100">
-              Also read{" "}
-              <span className="font-normal text-stone-400 dark:text-stone-500">
+            <h2 className={sectionHeading}>
+              Also read
+              <span className="ml-1.5 text-sm font-normal text-stone-500 dark:text-stone-400">
                 {items.length}
               </span>
             </h2>

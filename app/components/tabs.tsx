@@ -57,7 +57,7 @@ export default function Tabs({
             {tab.label}
             {/* No "0": an empty list's tab is just its name */}
             {tab.count ? (
-              <span className="font-normal text-stone-400 dark:text-stone-500">{tab.count}</span>
+              <span className="font-normal text-stone-500 dark:text-stone-400">{tab.count}</span>
             ) : null}
           </NavLink>
         ))}

@@ -105,7 +105,7 @@ export function rowDate(date: string | Date, timeZone: string) {
 
 // The quieter second line of a book's line: when, or how it stands
 export function RowSub({ children }: { children: React.ReactNode }) {
-  return <span className="block text-stone-400 dark:text-stone-500">{children}</span>;
+  return <span className="block text-stone-500 dark:text-stone-400">{children}</span>;
 }
 
 // The way to a book's notes, with a heart in it when the book was loved
@@ -240,7 +240,7 @@ export function RowMenu({ label, children }: { label: string; children: React.Re
 // line under it says what it does when that isn't plain
 export const rowMenuItem =
   "block w-full px-3 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800 transition-colors";
-export const rowMenuHint = "block text-xs text-stone-400 dark:text-stone-500";
+export const rowMenuHint = "block text-xs text-stone-500 dark:text-stone-400";
 // The list a menu item is about, in its words: "Remove from Want to read"
 export const rowMenuList = "font-semibold";
 

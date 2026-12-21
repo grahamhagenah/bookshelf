@@ -8,6 +8,7 @@ import {
   RowLine,
   RowMenu,
   RowMenuDivider,
+  rowMenuHint,
   rowMenuItem,
   rowMenuList,
   RowSub,
@@ -169,6 +170,18 @@ function WantRow({
           <Link to={page} role="menuitem" className={rowMenuItem}>
             Open book page
           </Link>
+          {/* With a friend's copy to ask for, this waits in here, so what's
+              below the title keeps to one line */}
+          {borrowable ? (
+            <Form method="post">
+              <input type="hidden" name="intent" value="gotIt" />
+              <input type="hidden" name="id" value={item.id} />
+              <button type="submit" role="menuitem" className={rowMenuItem}>
+                Got a copy
+                <span className={rowMenuHint}>Moves it to your shelf</span>
+              </button>
+            </Form>
+          ) : null}
           <RowMenuDivider />
           <remove.Form method="post">
             <input type="hidden" name="intent" value="remove" />
@@ -186,28 +199,25 @@ function WantRow({
             <Link to={`/books/${borrowable.bookId}`} className={rowPrimary}>
               Ask to borrow
             </Link>
-          ) : null}
+          ) : (
+            <Form method="post">
+              <input type="hidden" name="intent" value="gotIt" />
+              <input type="hidden" name="id" value={item.id} />
+              <button type="submit" className={rowPrimary} title="Move it to your shelf">
+                Got a copy
+              </button>
+            </Form>
+          )}
           {/* Read it without owning it: onto Also read, off the list */}
           <finish.Form method="post">
             <input type="hidden" name="intent" value="finished" />
             <input type="hidden" name="id" value={item.id} />
             {/* Finished today where they are, not where the server is */}
             {today ? <input type="hidden" name="readAt" value={today} /> : null}
-            <button type="submit" className={rowSecondary} title="Mark it read and take it off this list">
+            <button type="submit" className={`${rowSecondary} -my-2 py-2`} title="Mark it read and take it off this list">
               Finished it
             </button>
           </finish.Form>
-          <Form method="post">
-            <input type="hidden" name="intent" value="gotIt" />
-            <input type="hidden" name="id" value={item.id} />
-            <button
-              type="submit"
-              className={borrowable ? rowSecondary : rowPrimary}
-              title="Move it to your shelf"
-            >
-              Got a copy
-            </button>
-          </Form>
         </>
       }
     />
@@ -231,7 +241,7 @@ export default function WantToRead() {
   return (
     <Layout title="Want to read">
       <section>
-        <ShelfTabs counts={{ ...counts, want: items.length }} add={items.length > 0 ? { to: "/search?for=want", label: "Add a book" } : undefined} />
+        <ShelfTabs counts={{ ...counts, want: items.length }} add={items.length > 0 ? { to: "/search?for=want", label: "Find books", search: true } : undefined} />
 
         {limit ? (
           <p
@@ -252,7 +262,7 @@ export default function WantToRead() {
           <EmptyList
             icon={<BookmarkIcon size={28} />}
             title="Books you'd like to read"
-            action={{ to: "/search?for=want", label: "Add a book", plus: true }}
+            action={{ to: "/search?for=want", label: "Find books", search: true }}
           >
             Keep the ones you don&apos;t own here, and you&apos;ll hear when a
             friend has a copy to lend. Or{" "}

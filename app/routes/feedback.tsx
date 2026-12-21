@@ -172,7 +172,7 @@ export default function Feedback() {
           </Link>
         </div>
         {signedIn ? (
-          <p className="text-xs text-stone-400 dark:text-stone-500">
+          <p className="text-xs text-stone-500 dark:text-stone-400">
             Sent with your name, so I can follow up if I have questions.
           </p>
         ) : null}

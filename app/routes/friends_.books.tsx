@@ -55,7 +55,7 @@ export default function FriendsBooks() {
           Borrow from friends
         </h1>
         {counts.books ? (
-          <span className="text-stone-400 dark:text-stone-500">
+          <span className="text-stone-500 dark:text-stone-400">
             {counts.books.toLocaleString()}
           </span>
         ) : null}
