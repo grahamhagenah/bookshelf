@@ -127,7 +127,7 @@ function Description({ text, path }: { text: string | null; path: string }) {
   return (
     <section aria-label="About the group" className="max-w-150">
       <p className="whitespace-pre-line text-pretty leading-relaxed text-stone-700 dark:text-stone-300">{text}</p>
-      <button type="button" onClick={() => setEditing(true)} className="mt-1 text-xs text-stone-400 dark:text-stone-500 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
+      <button type="button" onClick={() => setEditing(true)} className="mt-1 text-xs text-stone-500 dark:text-stone-400 underline-offset-2 hover:underline hover:text-stone-700 dark:hover:text-stone-300">
         Edit
       </button>
     </section>
@@ -309,7 +309,7 @@ function PersonCard({
       )}
       {!member.isMe && !member.isFriend ? (
         asked ? (
-          <span className="flex-shrink-0 whitespace-nowrap px-2 py-1 text-sm text-stone-400 dark:text-stone-500">
+          <span className="flex-shrink-0 whitespace-nowrap px-2 py-1 text-sm text-stone-500 dark:text-stone-400">
             Requested
           </span>
         ) : (
@@ -414,7 +414,7 @@ function GroupInvite({ name, url, alone, path }: { name: string; url: string; al
           type="submit"
           name="intent"
           value="resetLink"
-          className="text-xs text-stone-500 dark:text-stone-400 underline-offset-4 hover:underline hover:text-stone-800 dark:hover:text-stone-200"
+          className="-my-2 py-2 text-xs text-stone-500 dark:text-stone-400 underline-offset-4 hover:underline hover:text-stone-800 dark:hover:text-stone-200"
         >
           Reset link
         </button>

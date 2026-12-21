@@ -810,7 +810,7 @@ export default function BookDetailsPage() {
                     placeholder="Fiction, Adventure, Classic"
                     className={textField}
                   />
-                  <p className="mt-1.5 text-xs text-stone-400 dark:text-stone-500">
+                  <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
                     Separate with commas.
                   </p>
                 </div>
@@ -841,7 +841,7 @@ export default function BookDetailsPage() {
                       placeholder="https://…"
                       className={`mt-2 ${textField}`}
                     />
-                    <p className="mt-1.5 text-xs text-stone-400 dark:text-stone-500">
+                    <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
                       {/* The full list of sites is in the message if one is
                           turned down */}
                       An image link from Open Library, Amazon, Goodreads or

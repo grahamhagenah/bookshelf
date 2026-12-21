@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { BookIcon, BorrowIcon, GroupIcon, HomeIcon } from "./icons";
-import { sectionOf, type Section } from "./nav-sections";
+import { useSection, type Section } from "./nav-sections";
 
 const TABS: { section: Section; to: string; label: string; icon: (here: boolean) => React.ReactNode }[] = [
   { section: "home", to: "/", label: "Home", icon: (here) => <HomeIcon size={24} filled={here} /> },
@@ -27,7 +27,7 @@ const TABS: { section: Section; to: string; label: string; icon: (here: boolean)
 // follows it down (--bottom-nav-now in tailwind.css).
 export default function BottomNav() {
   const { pathname } = useLocation();
-  const here = sectionOf(pathname);
+  const here = useSection();
   const hidden = useHiddenWhileScrollingDown(pathname);
   return (
     <nav

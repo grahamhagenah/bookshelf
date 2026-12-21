@@ -34,7 +34,7 @@ export const handle = {
 };
 
 const LANGUAGES = [
-  { code: "", label: "All Languages" },
+  { code: "", label: "All languages" },
   { code: "eng", label: "English" },
   { code: "spa", label: "Spanish" },
   { code: "fra", label: "French" },
@@ -252,7 +252,7 @@ function FriendBookRow({ book }: { book: FriendBook }) {
             className={
               available
                 ? "text-stone-500 dark:text-stone-400"
-                : "text-stone-400 dark:text-stone-500"
+                : "text-stone-500 dark:text-stone-400"
             }
           >
             {available ? "Available" : notLending ? "Not lending" : "Lent out"}
@@ -438,7 +438,7 @@ function SearchResultItem({
               Opening…
             </p>
           ) : details.length > 0 ? (
-            <p className="mt-1 text-sm text-stone-400 dark:text-stone-500 truncate">
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400 truncate">
               {details.join(" · ")}
             </p>
           ) : null}
@@ -716,7 +716,7 @@ export default function Search() {
               <p className="text-stone-700 dark:text-stone-300">
                 Find a book you&apos;d like to read.
               </p>
-              <p className="mt-2 text-sm text-stone-400 dark:text-stone-500">
+              <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
                 Borrow it if a friend has it. Otherwise it goes on your list,
                 and you&apos;ll hear when a friend gets it.
               </p>
@@ -759,7 +759,7 @@ export default function Search() {
               <h2 className={`${sectionHeading} mb-2`}>
                 On your friends&apos; shelves
                 {friendBooks.length > 0 ? (
-                  <span className="ml-2 font-normal text-stone-400 dark:text-stone-500">
+                  <span className="ml-2 font-normal text-stone-500 dark:text-stone-400">
                     {friendBooks.length}
                   </span>
                 ) : null}
@@ -771,7 +771,7 @@ export default function Search() {
                   ))}
                 </ul>
               ) : (
-                <p className="py-2 text-sm text-stone-400 dark:text-stone-500">
+                <p className="py-2 text-sm text-stone-500 dark:text-stone-400">
                   None of your friends have a book matching &ldquo;{data.query}
                   &rdquo;.
                 </p>
@@ -784,7 +784,7 @@ export default function Search() {
               <h2 className={sectionHeading}>
                 Add to your shelf
                 {results && results.numFound > 0 ? (
-                  <span className="ml-2 font-normal text-stone-400 dark:text-stone-500">
+                  <span className="ml-2 font-normal text-stone-500 dark:text-stone-400">
                     {results.numFound.toLocaleString()}{" "}
                     {results.numFound === 1 ? "book" : "books"}
                   </span>
@@ -843,7 +843,7 @@ export default function Search() {
                   ))}
                 </ul>
                 <p
-                  className="mt-2 inline-flex items-center gap-2 text-sm text-stone-400 dark:text-stone-500"
+                  className="mt-2 inline-flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400"
                   role="status"
                 >
                   <span
@@ -860,7 +860,7 @@ export default function Search() {
                 {results.failed ? (
                   <OpenLibraryDown onRetry={retryResults} />
                 ) : results.docs.length === 0 ? (
-                  <p className="py-2 text-sm text-stone-400 dark:text-stone-500">
+                  <p className="py-2 text-sm text-stone-500 dark:text-stone-400">
                     No matches. Try fewer words or another filter.
                   </p>
                 ) : (
@@ -883,6 +883,20 @@ export default function Search() {
                       />
                     ))}
                   </ul>
+                )}
+
+                {/* Zines, old editions, a friend's own book: not everything
+                    is on Open Library */}
+                {data.forWant || results.failed ? null : (
+                  <p className="mt-4 text-sm text-stone-500 dark:text-stone-400">
+                    Can&apos;t find it?{" "}
+                    <Link
+                      to={`/books/new?${new URLSearchParams({ title: currentType === "author" ? "" : currentQuery })}`}
+                      className="text-stone-800 dark:text-stone-200 underline underline-offset-2"
+                    >
+                      Add it by hand
+                    </Link>
+                  </p>
                 )}
 
                 {results.totalPages > 1 ? (

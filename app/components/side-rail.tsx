@@ -52,7 +52,7 @@ export default function SideRail({ friends, groups, children, sticky = true }: S
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 id="rail-friends" className={heading}>
               Friends
-              <span className="ml-1.5 text-sm font-normal text-stone-400 dark:text-stone-500">
+              <span className="ml-1.5 text-sm font-normal text-stone-500 dark:text-stone-400">
                 {friends.length}
               </span>
             </h2>
@@ -107,7 +107,7 @@ export function RailGroups({ groups, limit = 5 }: { groups: RailGroup[]; limit?:
         <h2 id="rail-groups" className={heading}>
           Groups
           {groups.length > 0 ? (
-            <span className="ml-1.5 text-sm font-normal text-stone-400 dark:text-stone-500">
+            <span className="ml-1.5 text-sm font-normal text-stone-500 dark:text-stone-400">
               {groups.length}
             </span>
           ) : null}
@@ -138,7 +138,7 @@ export function RailGroups({ groups, limit = 5 }: { groups: RailGroup[]; limit?:
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-stone-400 dark:text-stone-500">
+        <p className="text-sm text-stone-500 dark:text-stone-400">
           A book club, an office or a family, all borrowing from each other.
         </p>
       )}

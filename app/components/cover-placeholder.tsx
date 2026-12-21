@@ -72,6 +72,7 @@ export default function CoverPlaceholder({
   className = "",
   compact = false,
   roomBelow = false,
+  roomAbove = false,
 }: {
   title: string;
   author?: string | null;
@@ -80,6 +81,8 @@ export default function CoverPlaceholder({
   compact?: boolean;
   // A button sits over the foot of the tile; the author moves up above it
   roomBelow?: boolean;
+  // A tag sits in the top corner (Lent out); the title starts below it
+  roomAbove?: boolean;
 }) {
   const tint = tintFor(title);
 
@@ -99,7 +102,7 @@ export default function CoverPlaceholder({
   const size = titleSize(title);
   // As many lines as fit above the author, so a long title is cut off
   // with an ellipsis rather than running into it
-  const lines = Math.max(2, Math.floor(96 / (size * 1.15)));
+  const lines = Math.max(2, Math.floor((roomAbove ? 72 : 96) / (size * 1.15)));
 
   return (
     <div
@@ -118,7 +121,9 @@ export default function CoverPlaceholder({
           {title.trim().charAt(0).toUpperCase()}
         </span>
         <div
-          className={`hidden h-full flex-col justify-between pt-[10cqw] pl-[14cqw] pr-[9cqw] @[3rem]:flex ${
+          className={`hidden h-full flex-col justify-between pl-[14cqw] pr-[9cqw] @[3rem]:flex ${
+            roomAbove ? "pt-[max(2rem,10cqw)]" : "pt-[10cqw]"
+          } ${
             roomBelow ? "pb-[calc(10cqw+2.5rem)]" : "pb-[10cqw]"
           }`}
         >

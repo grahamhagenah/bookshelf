@@ -274,7 +274,7 @@ function ProfileHeader({ data }: { data: SharedShelfData }) {
               Tip:
             </span>{" "}
             {tip.text}{" "}
-            <span className="text-stone-400 dark:text-stone-500">
+            <span className="text-stone-500 dark:text-stone-400">
               Only you see this.
             </span>
           </p>

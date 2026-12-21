@@ -27,7 +27,7 @@ export default function DemoBanner() {
             value="exit"
             className="rounded-md border border-transparent bg-forest-600 px-2.5 sm:px-3 py-1 text-white hover:bg-forest-700 transition-colors"
           >
-            Sign up
+            Create account
           </button>
         </Form>
       </div>

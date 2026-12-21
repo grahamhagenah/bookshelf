@@ -30,6 +30,7 @@ export default function BookCover({
   compact = false,
   shape = false,
   priority = false,
+  tagged = false,
   onSettled,
 }: {
   // The cover's address as stored, turned into the site's own URL at `size`
@@ -53,6 +54,9 @@ export default function BookCover({
   shape?: boolean;
   // The one picture the page is about: fetched first, ahead of the rest
   priority?: boolean;
+  // A tag sits over its top corner (Lent out), so the placeholder's title
+  // starts below that
+  tagged?: boolean;
   // Once it has loaded or failed, or there's nothing to load
   onSettled?: () => void;
 }) {
@@ -86,7 +90,7 @@ export default function BookCover({
       style={shape ? { aspectRatio: ratio } : undefined}
       {...(alt ? { role: "img", "aria-label": alt } : {})}
     >
-      {state !== "shown" ? <CoverPlaceholder title={title} author={author} compact={compact} className="absolute inset-0" /> : null}
+      {state !== "shown" ? <CoverPlaceholder title={title} author={author} compact={compact} roomAbove={tagged} className="absolute inset-0" /> : null}
       {source && state !== "failed" ? (
         <img
           src={source}

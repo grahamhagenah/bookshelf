@@ -171,7 +171,7 @@ export default function History() {
           >
             Also read
             {counts.elsewhere ? (
-              <span className="text-stone-400 dark:text-stone-500">{counts.elsewhere}</span>
+              <span className="text-stone-500 dark:text-stone-400">{counts.elsewhere}</span>
             ) : null}
             <span aria-hidden="true">→</span>
           </Link>

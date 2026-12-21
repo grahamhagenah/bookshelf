@@ -1,3 +1,5 @@
+import { useLocation, useMatches } from "react-router";
+
 // Which of the main sections a page belongs to, so the header (on wider
 // screens) and the bottom bar (on phones) always agree on where you are
 export type Section = "home" | "shelf" | "borrow" | "friends";
@@ -22,4 +24,19 @@ export function sectionOf(pathname: string): Section | null {
     return "friends";
   }
   return null;
+}
+
+// The section you're in. A book's page can be on your shelf or a friend's,
+// which its address doesn't say, so it goes by where its trail starts.
+export function useSection(): Section | null {
+  const { pathname } = useLocation();
+  const matches = useMatches();
+  const section = sectionOf(pathname);
+  if (section) return section;
+  const page = matches[matches.length - 1];
+  const handle = page?.handle as
+    | { breadcrumbs?: (data: unknown) => { href?: string }[] }
+    | undefined;
+  const start = handle?.breadcrumbs?.(page.loaderData)[0]?.href;
+  return start ? sectionOf(start) : null;
 }

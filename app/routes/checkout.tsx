@@ -786,7 +786,7 @@ export default function Checkout() {
       {bookCount > 0 || out.length > 0 ? (
         <section>
           <h2 className={sectionHeading}>
-            Out now <span className={`font-normal ${muted}`}>{out.length}</span>
+            Out now <span className={`ml-1 text-sm font-normal ${muted}`}>{out.length}</span>
           </h2>
           {out.length ? (
             <ul className="mt-3 divide-y divide-stone-100 dark:divide-stone-800">
@@ -815,11 +815,12 @@ export default function Checkout() {
 
       <section>
         <h2 className={sectionHeading}>
-          Borrowers <span className={`font-normal ${muted}`}>{names.length || ""}</span>
+          Borrowers <span className={`ml-1 text-sm font-normal ${muted}`}>{names.length || ""}</span>
         </h2>
         <p className={`mt-1 max-w-xl text-pretty text-sm ${muted}`}>
-          Everyone you&apos;ve lent to here. They&apos;re suggested when you type a name, so regulars
-          are one tap away.
+          {names.length
+            ? "Everyone you've lent to here. They're suggested when you type a name, so regulars are one tap away."
+            : "No one yet. People you lend to here are kept, so next time they're one tap away."}
         </p>
         {result && "about" in result ? (
           <p
@@ -867,9 +868,22 @@ export default function Checkout() {
           </ul>
         ) : null}
         {/* For a class or a club: everyone ready before the first loan */}
-        <details className="mt-4 max-w-md" open={result && "about" in result && "error" in result ? true : undefined}>
-          <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100">
+        <details className="group mt-4 max-w-md" open={result && "about" in result && "error" in result ? true : undefined}>
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 py-1 [&::-webkit-details-marker]:hidden text-sm font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100">
             Add a class or a club at once
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+              className="text-stone-400 transition-transform group-open:rotate-180"
+            >
+              <path d="M6 9l6 6 6-6" />
+            </svg>
           </summary>
           <Form ref={namesRef} method="post" action="/checkout" preventScrollReset className="mt-2">
             <input type="hidden" name="intent" value="addNames" />

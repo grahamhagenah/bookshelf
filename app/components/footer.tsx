@@ -42,7 +42,7 @@ export default function Footer() {
                 <li>
                   <DemoButton className={linkClass}>Try the demo</DemoButton>
                 </li>
-                <li><Link to="/join" className={linkClass}>Create an account</Link></li>
+                <li><Link to="/join" className={linkClass}>Create account</Link></li>
                 <li><Link to="/login" className={linkClass}>Sign in</Link></li>
               </>
             )}
@@ -70,7 +70,7 @@ export default function Footer() {
         </nav>
       </div>
 
-      <div className="mx-auto max-w-[var(--page-max,64rem)] px-4 md:px-8 pb-8 flex flex-col gap-1 sm:flex-row sm:justify-between text-xs text-stone-400 dark:text-stone-500">
+      <div className="mx-auto max-w-[var(--page-max,64rem)] px-4 md:px-8 pb-8 flex flex-col gap-1 sm:flex-row sm:justify-between text-xs text-stone-500 dark:text-stone-400">
         <p>
           © {new Date().getFullYear()} Stacks · Made by{" "}
           <a

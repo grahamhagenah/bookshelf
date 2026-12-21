@@ -341,14 +341,14 @@ export function WaitingLine({ data }: { data: BookData }) {
     >
       <p className="flex items-baseline justify-between border-b border-stone-100 dark:border-stone-800 px-3 py-2 font-medium text-stone-700 dark:text-stone-300">
         In line for it
-        <span className="font-normal text-stone-400 dark:text-stone-500">
+        <span className="font-normal text-stone-500 dark:text-stone-400">
           {waiting.length}
         </span>
       </p>
       <ol className="space-y-2 px-3 py-2.5">
         {waiting.map((person, index) => (
           <li key={person.id} className="flex items-center gap-2.5">
-            <span className="w-4 flex-shrink-0 text-center text-xs tabular-nums text-stone-400 dark:text-stone-500">
+            <span className="w-4 flex-shrink-0 text-center text-xs tabular-nums text-stone-500 dark:text-stone-400">
               {index + 1}
             </span>
             <Avatar
@@ -364,7 +364,7 @@ export function WaitingLine({ data }: { data: BookData }) {
                 friendIds={data.friendIds}
               />
             </span>
-            <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">
+            <span className="flex-shrink-0 text-xs text-stone-500 dark:text-stone-400">
               {waitedFor(person.since)}
             </span>
           </li>
@@ -632,7 +632,7 @@ export function BorrowerLoanCard({ data }: { data: BookData }) {
     >
       <LoanCardHead
         data={data}
-        avatar={<Avatar firstname={owner.firstname} surname={owner.surname} />}
+        avatar={<Avatar firstname={owner.firstname} surname={owner.surname} icon={owner.profileEmoji} />}
         who={
           <>
             You have{" "}
@@ -886,10 +886,10 @@ export function LendingHistory({ data }: { data: BookData }) {
     <div>
       <h2 className={`${sectionHeading} mb-2`}>
         Lending history
-        <span className="ml-2 text-sm font-normal text-stone-400 dark:text-stone-500">
+        <span className="ml-2 text-sm font-normal text-stone-500 dark:text-stone-400">
           {lendCount === 0
             ? "not lent yet"
-            : `lent ${lendCount} ${lendCount === 1 ? "time" : "times"}`}
+            : `lent ${lendCount === 1 ? "once" : lendCount === 2 ? "twice" : `${lendCount} times`}`}
         </span>
       </h2>
       <ul className="space-y-3">
@@ -984,7 +984,7 @@ export function LendingHistory({ data }: { data: BookData }) {
             <Avatar
               firstname={ownerPerson.firstname}
               surname={ownerPerson.surname}
-              icon={isOwner ? (currentUser?.profileEmoji ?? null) : null}
+              icon={ownerPerson.profileEmoji}
               size="md"
             />
             <div className="min-w-0 flex-1">

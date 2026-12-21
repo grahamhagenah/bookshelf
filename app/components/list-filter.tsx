@@ -49,7 +49,7 @@ export function useListFilter<T>(items: T[], filters: ListFilter<T>[]) {
             }`}
           >
             {label}
-            <span className="ml-1.5 font-normal text-stone-400 dark:text-stone-500">
+            <span className="ml-1.5 font-normal text-stone-500 dark:text-stone-400">
               {count}
             </span>
           </button>

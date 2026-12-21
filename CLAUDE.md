@@ -18,6 +18,8 @@
 
 ## Style
 - Tailwind `stone` grays, plus one accent: forest green (`forest-600`), for the main action on a page. Nothing else gets color, except the soft, muted tints of the placeholder covers in `app/components/cover-placeholder.tsx`, and the status colors below.
+- Words are `stone-500` (dark: `stone-400`) at the faintest, so they can be read; `stone-400` (dark: `stone-500`) is for icons and placeholder text.
+- Say "Sign in", "Sign out" and "Create account". The bell's page is Alerts; Activity is the friends' feed.
 - Two status colors, defined in `app/styles/tailwind.css`, for meaning only, never decoration, and always next to words or an icon: `danger` (muted red) for what's late, errors, and actions that can't be undone, and `warn` (soft amber) for what's due within two days. Tabs, badges, counts, stats and tags stay gray.
 - Dates on pages go through `app/dates.ts`, `app/due.ts` or `useDates()`/`useTimeZone()` in `app/components/use-time-zone.ts`, in the person's time zone (from the `tz` cookie, see `app/time-zone.ts`), never a bare `toLocaleDateString()`: the server runs on UTC, and a date drawn differently there and in the browser breaks hydration.
 - Profile pictures are line icons from `app/components/avatar.tsx` or initials, never emoji.

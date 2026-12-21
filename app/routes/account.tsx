@@ -62,7 +62,7 @@ import { BIO_MAX, HANDLE_MAX, LOCATION_MAX, PIN_MAX } from "~/profile";
 import { getPins, movePin, saveProfile, unpinBook } from "~/profile.server";
 import { seo } from "~/seo";
 import { getSession, requireUserId, sessionStorage } from "~/session.server";
-import { agoInWords, coverSizeOf, isCoverSize, isTheme, type LoaderData, themeOf } from "~/utils";
+import { coverSizeOf, isCoverSize, isTheme, type LoaderData, themeOf } from "~/utils";
 import { sendVerification } from "~/verify-email.server";
 
 export const meta: MetaFunction = () =>
@@ -485,15 +485,13 @@ export default function Account() {
             </p>
             {/* How long they've been here: the month, and how long ago */}
             {user?.createdAt ? (
-              <p className="mt-0.5 text-sm text-stone-400 dark:text-stone-500">
+              <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
                 Joined{" "}
                 {formatDate(
                   user.createdAt,
                   { month: "short", year: "numeric" },
                   timeZone,
-                )}{" "}
-                · {agoInWords(user.createdAt)}
-              </p>
+                )}              </p>
             ) : null}
           </div>
         </div>
@@ -1555,7 +1553,7 @@ function PinnedFavorites({ pins }: { pins: PinItem[] }) {
     <div id="pinned" className="mt-6 scroll-mt-24">
       <p className="text-sm font-medium text-stone-800 dark:text-stone-200">
         Favorites on your public shelf{" "}
-        <span className="font-normal text-stone-400 dark:text-stone-500">
+        <span className="font-normal text-stone-500 dark:text-stone-400">
           {pins.length}/{PIN_MAX}
         </span>
       </p>
@@ -1713,7 +1711,7 @@ function PublicPage({
           </label>
           <div className="mt-1 flex gap-2">
             <div className="flex min-w-0 flex-1 items-center rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 focus-within:border-stone-400 dark:focus-within:border-stone-500">
-              <span className="select-none pl-3 text-stone-400 dark:text-stone-500">
+              <span className="select-none pl-3 text-stone-500 dark:text-stone-400">
                 {host}/@
               </span>
               <input
@@ -1764,7 +1762,7 @@ function PublicPage({
         <label className="block text-sm text-stone-700 dark:text-stone-300">
           <span className="flex justify-between">
             Bio
-            <span className="tabular-nums text-stone-400 dark:text-stone-500">
+            <span className="tabular-nums text-stone-500 dark:text-stone-400">
               {bioText.length}/{BIO_MAX}
             </span>
           </span>
@@ -1780,7 +1778,7 @@ function PublicPage({
         </label>
         <label className="block text-sm text-stone-700 dark:text-stone-300">
           Location{" "}
-          <span className="text-stone-400 dark:text-stone-500">(optional)</span>
+          <span className="text-stone-500 dark:text-stone-400">(optional)</span>
           <input
             name="location"
             defaultValue={location ?? ""}

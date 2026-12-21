@@ -29,7 +29,7 @@ import {
 import { withSharedCover } from "~/models/shared-cover.server";
 import {
   addWantToRead,
-  isOnWantToRead,
+  getWantToReadWorks,
   notifyWanters,
   removeWantedWork,
 } from "~/models/wish.server";
@@ -44,7 +44,7 @@ import { roomForBooks } from "~/plan.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 import { badReadDate, cleanSubjects, parseReadDate, stripMarkdown } from "~/utils";
-import { sameWork } from "~/works";
+import { sameWork, withArticle } from "~/works";
 
 // A book that isn't on anyone's shelf yet, straight from Open Library:
 // what a search result opens into. The same two choices as the result
@@ -125,23 +125,36 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   // A cover someone picked for it, over Open Library's
   work = { ...work, cover: await withSharedCover(work.cover, { openLibraryKey: key }) };
 
-  const [ownCopy, wanted, matches, myNote, notes] = await Promise.all([
+  const [ownCopy, wishes, matches, myNote, notes] = await Promise.all([
     findOwnCopy(await shelfIds(userId), {
       title: work.title ?? "",
       openLibraryKey: key,
     }),
-    isOnWantToRead(userId, { title: work.title ?? "", openLibraryKey: key }),
+    getWantToReadWorks(userId),
     searchFriendsBooks(userId, work.title ?? ""),
     getMyWorkNote(userId, key),
     getWorkNotes(userId, key, work.title ?? ""),
   ]);
+  const named = { title: work.title ?? "", openLibraryKey: key };
+  const wish = wishes.find((item) => sameWork(item, named));
   // Friends' copies of this book, not just ones with a similar title
-  const friendCopies = matches.filter((book) =>
-    sameWork(
-      { title: book.title, openLibraryKey: null },
-      { title: work.title ?? "", openLibraryKey: null },
-    ),
+  const listed = work.title ?? "";
+  const friendCopies = matches.filter(
+    (book) =>
+      book.openLibraryKey === key ||
+      sameWork(
+        { title: book.title, openLibraryKey: null },
+        { title: listed, openLibraryKey: null },
+      ),
   );
+  work = {
+    ...work,
+    title: withArticle(listed, [
+      wish?.title,
+      ownCopy?.title,
+      ...friendCopies.map((copy) => copy.title),
+    ]),
+  };
 
   // Where you stand with each copy: asked for it already, or in line
   const copyIds = friendCopies.map((copy) => copy.id);
@@ -158,7 +171,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   return data({
     work,
     ownCopyId: ownCopy?.id ?? null,
-    wanted,
+    wanted: Boolean(wish),
     friendCopies: friendCopies.map((copy) => ({
       ...copy,
       requested: asked.some((request) => request.bookId === copy.id),
@@ -248,6 +261,8 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     throw new Response("Open Library didn't answer", { status: 503 });
   });
   if (!work || !work.title) throw new Response("Not Found", { status: 404 });
+  // Saved with the title the page showed, "The" and all
+  work.title = withArticle(work.title, [String(form.get("title") ?? "")]);
 
   if (intent === "want") {
     await addWantToRead(userId, {
@@ -416,8 +431,8 @@ export default function WorkPage() {
               {wanted ? "Remove from list" : "Want to read"}
             </button>
           )}
-          {/* Matched by the title it went on the list with, when taken off */}
-          {wanted ? <input type="hidden" name="title" value={work.title ?? ""} /> : null}
+          {/* The title it's saved with, and matched by when taken off the list */}
+          <input type="hidden" name="title" value={work.title ?? ""} />
           {fetcher.data?.limit ? (
             <p className="text-sm text-stone-600 dark:text-stone-300">
               {fetcher.data.limit}{" "}
@@ -503,7 +518,7 @@ export default function WorkPage() {
 
         {notesUp ? null : notes()}
 
-        <p className="mt-8 text-sm text-stone-400 dark:text-stone-500">
+        <p className="mt-8 text-sm text-stone-500 dark:text-stone-400">
           Details from{" "}
           <a
             href={`https://openlibrary.org${work.key}`}

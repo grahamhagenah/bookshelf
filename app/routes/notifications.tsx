@@ -46,10 +46,10 @@ const primaryAction = `${primaryButton("md")} text-center`;
 const quietAction = `${quietButton("md")} text-center`;
 
 export const meta: MetaFunction = () =>
-  seo({ title: "Activity", noindex: true });
+  seo({ title: "Alerts", noindex: true });
 
 export const handle = {
-  breadcrumb: () => <span>Activity</span>,
+  breadcrumb: () => <span>Alerts</span>,
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -344,6 +344,7 @@ function Card({
   person,
   date,
   children,
+  reply,
   actions,
   dismiss,
 }: {
@@ -351,6 +352,8 @@ function Card({
   person: { name: string; icon?: string | null };
   date?: string;
   children: React.ReactNode;
+  // A box to write back in, under the line and its date
+  reply?: React.ReactNode;
   actions?: React.ReactNode;
   dismiss?: boolean;
 }) {
@@ -388,10 +391,11 @@ function Card({
             {children}
           </p>
           {date ? (
-            <p className="mt-0.5 text-xs text-stone-400 dark:text-stone-500">
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
               {date}
             </p>
           ) : null}
+          {reply ? <div className="mt-2">{reply}</div> : null}
         </div>
         {actions ? (
           <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
@@ -521,6 +525,7 @@ function ActivityItem({
 
   let text: React.ReactNode;
   let actions: React.ReactNode;
+  let reply: React.ReactNode;
 
   switch (type) {
     case "FRIEND_REQUEST":
@@ -541,7 +546,7 @@ function ActivityItem({
             name="friend_request"
             value="decline"
           >
-            Decline
+            Not now
           </button>
         </>
       );
@@ -551,7 +556,11 @@ function ActivityItem({
         <>
           {name} would like to borrow {book}
           {notification.message ? <Quote text={notification.message} /> : null}
-          {/* Goes back with Lend it or Decline */}
+        </>
+      );
+      // Goes back with Lend it or Decline
+      reply = (
+        <>
           <label htmlFor={`reply-${notification.id}`} className="sr-only">
             A note back to {notification.senderName.split(" ")[0]}
           </label>
@@ -561,7 +570,7 @@ function ActivityItem({
             type="text"
             maxLength={REQUEST_NOTE_MAX}
             placeholder={`A note back to ${notification.senderName.split(" ")[0]} (optional)`}
-            className="mt-2 block w-full rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
+            className="block w-full rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10"
           />
         </>
       );
@@ -901,6 +910,7 @@ function ActivityItem({
           icon: notification.sender?.profileEmoji,
         }}
         date={when(notification.createdAt, timeZone)}
+        reply={reply}
         actions={actions}
         dismiss={dismissable}
       >
@@ -1078,7 +1088,7 @@ function SectionHeading({
       <h2 className="flex items-baseline gap-2 text-lg font-semibold">
         {title}
         {count ? (
-          <span className="text-sm font-normal text-stone-400 dark:text-stone-500">
+          <span className="text-sm font-normal text-stone-500 dark:text-stone-400">
             {count}
           </span>
         ) : null}
@@ -1090,7 +1100,7 @@ function SectionHeading({
 
 const BUCKETS = ["Today", "Yesterday", "This week", "This month", "Older"];
 
-export default function Activity() {
+export default function Alerts() {
   const timeZone = useTimeZone();
   const data = useLoaderData<typeof loader>();
   const unread = data.user?.notificationsReceived ?? [];
@@ -1115,7 +1125,7 @@ export default function Activity() {
 
   return (
     <Layout
-      title="Activity"
+      title="Alerts"
       aside={
         <SideRail friends={data.friends}>
           {/* Where to change what reaches your inbox, since this is the
@@ -1203,8 +1213,9 @@ export default function Activity() {
                   type="PENDING"
                   person={{
                     name: `${request.receiver.firstname} ${request.receiver.surname}`,
+                    icon: request.receiver.profileEmoji,
                   }}
-                  date={`Asked ${when(request.createdAt, timeZone).toLowerCase()}`}
+                  date={when(request.createdAt, timeZone)}
                   actions={
                     <a
                       href={`/books/${request.bookId}`}
@@ -1237,7 +1248,7 @@ export default function Activity() {
           <div className="space-y-5">
             {earlier.map((group) => (
               <div key={group.label}>
-                <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-stone-400 dark:text-stone-500">
+                <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400">
                   {group.label}
                 </h3>
                 <ul className="divide-y divide-stone-100 dark:divide-stone-800">
@@ -1253,7 +1264,7 @@ export default function Activity() {
                         <span className="min-w-0 flex-1 leading-snug">
                           {getHistoryText(notification, data.friendIds)}
                         </span>
-                        <span className="flex-shrink-0 text-xs text-stone-400 dark:text-stone-500">
+                        <span className="flex-shrink-0 text-xs text-stone-500 dark:text-stone-400">
                           {when(notification.createdAt, timeZone, true)}
                         </span>
                       </div>

@@ -175,13 +175,13 @@ export function LoanList({
         )}
         {/* The count with its mark beside it, as the shelf's badges show
             them */}
-        <span className="inline-flex items-center gap-1 self-center text-base font-normal text-stone-400 dark:text-stone-500">
+        <span className="inline-flex items-center gap-1 self-center text-base font-normal text-stone-500 dark:text-stone-400">
           {icon}
           {total ?? books.length}
         </span>
       </h2>
       {books.length === 0 ? (
-        <p className="py-2 text-sm text-stone-400 dark:text-stone-500">
+        <p className="py-2 text-sm text-stone-500 dark:text-stone-400">
           {empty}
         </p>
       ) : (
@@ -812,7 +812,7 @@ export default function Home({
                         items={wanted}
                         caption={(index) => (
                           // Two lines, so "Maya and Sam have it" isn't cut short
-                          <span className="line-clamp-2 text-xs text-stone-400 dark:text-stone-500">
+                          <span className="line-clamp-2 text-xs text-stone-500 dark:text-stone-400">
                             {wanted[index].owners ?? "\u00a0"}
                           </span>
                         )}
@@ -873,7 +873,7 @@ export default function Home({
                               +
                             </span>
                             <span className="px-1 text-center text-xs font-medium">
-                              Add a book
+                              Add books
                             </span>
                           </Link>
                         </li>

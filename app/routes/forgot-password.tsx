@@ -127,7 +127,7 @@ export default function ForgotPasswordPage() {
                 className="text-stone-900 dark:text-stone-100 underline"
                 to="/login"
               >
-                Log in
+                Sign in
               </Link>
             </div>
           </Form>

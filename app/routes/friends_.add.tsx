@@ -123,6 +123,7 @@ interface SearchUser {
   id: string;
   firstname: string | null;
   surname: string | null;
+  profileEmoji: string | null;
   email: string;
 }
 
@@ -200,6 +201,7 @@ export default function AddFriends() {
                     key={user.id}
                     firstname={user.firstname}
                     surname={user.surname}
+                    icon={user.profileEmoji}
                     detail={isDemoEmail(user.email) ? null : user.email}
                     status={
                       sentRequests.has(user.id) || pendingIds.has(user.id) ? "sent" : "none"
@@ -228,6 +230,7 @@ export default function AddFriends() {
                   key={user.id}
                   firstname={user.firstname}
                   surname={user.surname}
+                  icon={user.profileEmoji}
                   detail={`Joined ${agoInWords(user.createdAt)}`}
                   status="none"
                   busy={requestFetcher.state !== "idle"}
@@ -319,6 +322,7 @@ function FindByEmail({ inviteUrl }: { inviteUrl: string }) {
 function PersonRow({
   firstname,
   surname,
+  icon,
   detail,
   status,
   busy,
@@ -326,6 +330,7 @@ function PersonRow({
 }: {
   firstname: string | null;
   surname: string | null;
+  icon: string | null;
   detail: string | null;
   status: "none" | "sent";
   busy: boolean;
@@ -333,7 +338,7 @@ function PersonRow({
 }) {
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">
-      <Avatar firstname={firstname} surname={surname} size="sm" />
+      <Avatar firstname={firstname} surname={surname} icon={icon} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium text-stone-900 dark:text-stone-100">
           {firstname} {surname}
@@ -341,7 +346,7 @@ function PersonRow({
         {detail ? <p className="truncate text-sm text-stone-500 dark:text-stone-400">{detail}</p> : null}
       </div>
       {status === "sent" ? (
-        <span className="flex-shrink-0 text-sm text-stone-400 dark:text-stone-500">Request sent</span>
+        <span className="flex-shrink-0 text-sm text-stone-500 dark:text-stone-400">Request sent</span>
       ) : (
         <button type="button" onClick={onAdd} disabled={busy} className={`flex-shrink-0 ${quietButton("md")}`}>
           Add friend

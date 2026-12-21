@@ -189,7 +189,7 @@ export default function GroupLayout() {
         ? "border-stone-900 dark:border-stone-100 text-stone-900 dark:text-stone-100"
         : "border-transparent text-stone-500 dark:text-stone-400 hover:border-stone-300 dark:hover:border-stone-600 hover:text-stone-800 dark:hover:text-stone-200"
     }`;
-  const count = "font-normal text-stone-400 dark:text-stone-500";
+  const count = "font-normal text-stone-500 dark:text-stone-400";
 
   return (
     <main className="mt-8 md:mt-10 px-4 md:px-8 pb-8">

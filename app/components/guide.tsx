@@ -70,7 +70,7 @@ function GuideCta() {
           to="/join"
           className="inline-flex items-center justify-center rounded-md bg-forest-600 px-5 py-2.5 font-medium text-white hover:bg-forest-700 transition-colors"
         >
-          Create an account
+          Create account
         </Link>
         <DemoButton className="px-4 py-2.5 font-medium text-stone-700 dark:text-stone-200 underline-offset-4 decoration-stone-300 dark:decoration-stone-600 hover:underline">
           Try the demo →

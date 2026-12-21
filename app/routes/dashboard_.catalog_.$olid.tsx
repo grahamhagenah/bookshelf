@@ -275,7 +275,7 @@ const muted = "text-stone-500 dark:text-stone-400";
 // The same field labels and hints as a shelf book's Edit
 const labelClass =
   "block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5";
-const hint = "mt-1.5 text-xs text-stone-400 dark:text-stone-500";
+const hint = "mt-1.5 text-xs text-stone-500 dark:text-stone-400";
 const coverUrl = (id: number, size: "M" | "L" = "M") =>
   `https://covers.openlibrary.org/b/id/${id}-${size}.jpg`;
 

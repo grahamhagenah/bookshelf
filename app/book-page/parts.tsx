@@ -370,7 +370,7 @@ export function CoverPicker({
             ))
           : null}
       </ul>
-      <p className="mt-1 text-xs text-stone-400 dark:text-stone-500" role="status">
+      <p className="mt-1 text-xs text-stone-500 dark:text-stone-400" role="status">
         {loading
           ? "Looking on Open Library and Google Books…"
           : failed

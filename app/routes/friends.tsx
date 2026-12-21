@@ -120,7 +120,7 @@ export default function Friends() {
             <section aria-labelledby="rail-requests">
               <h2 id="rail-requests" className={`${sectionHeading} mb-3`}>
                 Friend requests
-                <span className="ml-1.5 text-sm font-normal text-stone-400 dark:text-stone-500">
+                <span className="ml-1.5 text-sm font-normal text-stone-500 dark:text-stone-400">
                   {data.incoming.length}
                 </span>
               </h2>
@@ -135,7 +135,7 @@ export default function Friends() {
             <section aria-labelledby="rail-waiting">
               <h2 id="rail-waiting" className={`${sectionHeading} mb-3`}>
                 Waiting to hear back
-                <span className="ml-1.5 text-sm font-normal text-stone-400 dark:text-stone-500">
+                <span className="ml-1.5 text-sm font-normal text-stone-500 dark:text-stone-400">
                   {data.pendingRequests.length}
                 </span>
               </h2>
@@ -234,7 +234,7 @@ export default function Friends() {
                     size="sm"
                   />
                   {request.receiver.firstname} {request.receiver.surname}
-                  <span className="text-stone-400 dark:text-stone-500">· sent {agoInWords(request.createdAt)}</span>
+                  <span className="text-stone-500 dark:text-stone-400">· sent {agoInWords(request.createdAt)}</span>
                 </li>
               ))}
             </ul>
@@ -390,7 +390,7 @@ function FriendCard({ friend }: { friend: Friend }) {
                   ? `Show what ${friend.firstname} adds and writes in your feed again`
                   : `Stop seeing what ${friend.firstname} adds and writes in your feed. You stay friends.`
               }
-              className="text-sm text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 transition-colors"
+              className="-my-2 py-2 text-sm text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 transition-colors"
             >
               {hidden ? "Show in feed" : "Hide from feed"}
             </button>
@@ -409,7 +409,7 @@ function FriendCard({ friend }: { friend: Friend }) {
             <button
               type="submit"
               disabled={removing}
-              className="text-sm text-stone-400 dark:text-stone-500 hover:text-danger-700 dark:hover:text-danger-400 transition-colors"
+              className="-my-2 py-2 text-sm text-stone-500 dark:text-stone-400 hover:text-danger-700 dark:hover:text-danger-400 transition-colors"
             >
               {removing ? "Removing…" : "Remove"}
             </button>
@@ -490,11 +490,11 @@ function IncomingRequest({
       </div>
       <fetcher.Form method="post" className="flex flex-shrink-0 gap-2">
         <input type="hidden" name="notificationId" value={request.id} />
-        <button type="submit" name="intent" value="decline" disabled={Boolean(answering)} className={quietButton("md")}>
-          Not now
-        </button>
         <button type="submit" name="intent" value="accept" disabled={Boolean(answering)} className={primaryButton("md")}>
           {answering === "accept" ? "Adding…" : "Accept"}
+        </button>
+        <button type="submit" name="intent" value="decline" disabled={Boolean(answering)} className={quietButton("md")}>
+          Not now
         </button>
       </fetcher.Form>
     </li>
