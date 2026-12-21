@@ -1,4 +1,4 @@
-// An icon for each kind of activity, white on a deep color of its kind, so
+// An icon for each kind of activity, white on a deep circle, so
 // a list of them can be told apart at a glance
 
 const PATHS: Record<string, React.ReactNode> = {
@@ -138,39 +138,27 @@ PATHS.SHELF_JOINED = PATHS.FRIEND_REQUEST;
 // Drawn solid: outlines this small read as squiggles
 const SOLID = new Set(["READER_NOTE", "WANT_MATCH"]);
 
-// One color for each kind of thing. Amber and red keep their meanings from
-// the rest of the app: due soon, and late
-const PEOPLE = "bg-[#77509b] dark:bg-[#8a62af]";
-const BOOKS = "bg-[#3b6ea5] dark:bg-[#4a7fb8]";
+// Most are dark gray, told apart by their shapes. Color says how something
+// went or how pressing it is: green for good news, and amber and red as in
+// the rest of the app, for time running out and for late. Hearts are pink
+// everywhere.
+const PLAIN = "bg-stone-600";
 const YES = "bg-forest-600 dark:bg-forest-500";
-const WANTED = "bg-[#237a86] dark:bg-[#2f8b98]";
-const NOTES = "bg-[#c04f7d] dark:bg-[#cc6190]";
 const TIME = "bg-warn-600";
 const LATE = "bg-danger-600";
-const PLAIN = "bg-stone-500 dark:bg-stone-600";
+const HEART = "bg-[#c04f7d] dark:bg-[#cc6190]";
 
 const COLORS: Record<string, string> = {
-  FRIEND_REQUEST: PEOPLE,
-  FRIEND_JOINED: PEOPLE,
-  GROUP_JOINED: PEOPLE,
-  SHELF_JOINED: PEOPLE,
-  GROUP_MEETUP: PEOPLE,
-  BOOK_REQUEST: BOOKS,
-  GROUP_PICK: BOOKS,
-  BOOK_PASSED: BOOKS,
-  BOOK_PASSED_ON: BOOKS,
-  RETURN_UNDONE: BOOKS,
   BOOK_APPROVED: YES,
   BOOK_RETURNED: YES,
   HOLD_READY: YES,
   LOAN_EXTENDED: YES,
-  WANT_MATCH: WANTED,
-  READER_NOTE: NOTES,
   EXTENSION_REQUEST: TIME,
   DUE_SOON_REMINDER: TIME,
   LOAN_DUE_SOON: TIME,
   OVERDUE_REMINDER: LATE,
   LOAN_OVERDUE: LATE,
+  READER_NOTE: HEART,
 };
 
 const FALLBACK = <circle cx="12" cy="12" r="2.5" />;
