@@ -97,3 +97,46 @@ test("asking to borrow is remembered: the page says so after a reload, and askin
   });
   expect((await view()).requestPending).toBe(false);
 });
+
+test("a borrower with no books of their own is asked to add some, until they do or say not now", async () => {
+  const maya = await makeUser("Maya");
+  const jordan = await makeUser("Jordan");
+  await createFriendship(maya.id, jordan.id);
+  const lent = await makeBook(jordan.id, "Piranesi");
+  const other = await makeBook(jordan.id, "Circe");
+  await prisma.book.updateMany({ where: { userId: jordan.id }, data: { detailsFetchedAt: new Date() } });
+  await prisma.book.update({ where: { id: lent.id }, data: { borrowerId: maya.id, borrowedAt: new Date() } });
+  const loan = await prisma.lendingHistory.create({
+    data: { bookId: lent.id, borrowerId: maya.id, borrowedAt: new Date() },
+  });
+  const asked = async (userId: string, bookId: string, cookie = "") => {
+    const session = await sessionStorage.getSession();
+    session.set("userId", userId);
+    const result = await loader(
+      routeArgs(
+        new Request(`http://localhost/books/${bookId}`, {
+          headers: { Cookie: `${(await sessionStorage.commitSession(session)).split(";")[0]}; ${cookie}` },
+        }),
+        { bookId },
+      ),
+    );
+    return result.data.addYours;
+  };
+
+  expect(await asked(maya.id, lent.id)).toBe(true);
+  // Not the lender, nor on a book they've never had
+  expect(await asked(jordan.id, lent.id)).toBe(false);
+  expect(await asked(maya.id, other.id)).toBe(false);
+  // Still there once it's gone back
+  await prisma.book.update({ where: { id: lent.id }, data: { borrowerId: null } });
+  await prisma.lendingHistory.update({ where: { id: loan.id }, data: { returnedAt: new Date() } });
+  expect(await asked(maya.id, lent.id)).toBe(true);
+  // "Not now" sets the cookie that puts it away
+  const dismissed = (await post(maya.id, lent.id, { intent: "dismissAddYours" })) as {
+    init: { headers: Record<string, string> };
+  };
+  expect(dismissed.init.headers["Set-Cookie"]).toMatch(/^add-yours=dismissed;/);
+  expect(await asked(maya.id, lent.id, "add-yours=dismissed")).toBe(false);
+  await makeBook(maya.id, "Dune");
+  expect(await asked(maya.id, lent.id)).toBe(false);
+});

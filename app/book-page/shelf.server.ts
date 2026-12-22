@@ -6,6 +6,7 @@ import { deleteBook, settleTitles, updateBookMetadata } from "~/models/book.serv
 import { fillInBook, PATIENT_MS } from "~/models/openlibrary.server";
 import { shareCover } from "~/models/shared-cover.server";
 import { moveToWantToRead } from "~/models/wish.server";
+import { ADD_YOURS_COOKIE, dismissCookie } from "~/share-prompt.server";
 
 import type { BookAction } from "./context";
 
@@ -71,6 +72,14 @@ export async function shelfActions({
         ? `Filled in ${listed(filled)}.`
         : "Nothing new turned up. Anything still missing can be added above.",
     });
+  }
+
+  // A borrower's "Not now" to adding books of their own
+  if (intent === "dismissAddYours") {
+    return data(
+      { dismissed: true },
+      { headers: { "Set-Cookie": dismissCookie(ADD_YOURS_COOKIE) } },
+    );
   }
 
   // The suggested title, taken or turned down: either way it's settled
