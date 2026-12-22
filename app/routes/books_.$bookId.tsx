@@ -28,6 +28,7 @@ import {
   BookCover,
   BookFacts,
   CoverPicker,
+  TitleSuggestion,
   ActionBar,
 } from "~/book-page/parts";
 import { shelfActions } from "~/book-page/shelf.server";
@@ -69,6 +70,7 @@ import { getPin } from "~/profile.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
 import { timeZoneFromRequest } from "~/time-zone";
+import { suggestTitle } from "~/title-suggestion";
 import { cleanSubjects, stripMarkdown, useOptionalUser, workPath } from "~/utils";
 
 interface BreadcrumbData {
@@ -224,6 +226,9 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       ? (myWorkNote?.readAt ?? null)
       : await getReadAt(userId, book),
     isOwner,
+    // For a title that came with a listing's clutter
+    betterTitle:
+      isOwner && !book.titleKept ? suggestTitle(book.title, book.author) : null,
     isBorrowed,
     isBorrower,
     isFriend,
@@ -323,7 +328,10 @@ export default function BookDetailsPage() {
     message?: string;
   } | null;
   const navigation = useNavigation();
-  const [isEditing, setIsEditing] = useState(false);
+  // The edit form, and what it was opened for: the book, its cover, or the
+  // details behind their own tap
+  const [editing, setEditing] = useState<"book" | "cover" | "details" | null>(null);
+  const isEditing = editing !== null;
   // The lending form, opened from its button or from the bar on phones.
   // It starts closed again once the book's out.
   const [lendOpen, setLendOpen] = useState(false);
@@ -378,6 +386,19 @@ export default function BookDetailsPage() {
   }, [lookingUp]);
   // The cover field is controlled so the picker below it can fill it in
   const [cover, setCover] = useState(data.book.cover);
+  const startEditing = (part: "book" | "cover" | "details") => {
+    // A cover picked and then canceled isn't still picked
+    setCover(data.book.cover);
+    setEditing(part);
+    // The form opens near the top, wherever on the page it was asked for
+    requestAnimationFrame(() => {
+      if (part === "book") return window.scrollTo({ top: 0 });
+      document
+        .getElementById(part === "cover" ? "cover-picker" : "body")
+        ?.scrollIntoView({ block: "center" });
+      if (part === "details") document.getElementById("body")?.focus();
+    });
+  };
 
   const isSubmitting =
     navigation.state === "submitting" &&
@@ -402,7 +423,9 @@ export default function BookDetailsPage() {
   // Close edit mode after successful save
   useEffect(() => {
     if (actionData?.edited && navigation.state === "idle") {
-      setIsEditing(false);
+      setEditing(null);
+      // Back up to the title and cover, where the change shows
+      window.scrollTo({ top: 0 });
     }
   }, [actionData?.edited, navigation.state]);
 
@@ -427,7 +450,7 @@ export default function BookDetailsPage() {
     !data.isOwner && !data.isBorrower && data.isFriend && notLending;
   const lendsAgainOn = lendingAgainOn(data.book.notLendingUntil);
   // One quiet line: the year and the length. What it's about goes in tags
-  // under the author; the publisher stays under Edit details, since up here
+  // under the author; the publisher stays under Edit, since up here
   // it crowded the title.
   const subjects = cleanSubjects(data.book.subjects);
   const details = [
@@ -462,6 +485,18 @@ export default function BookDetailsPage() {
       ) : lookingUp ? (
         <Placeholder className="mt-3 md:mt-4 w-48 max-w-full text-sm" />
       ) : null}
+
+      {/* With what it changes, where a mistake is noticed */}
+      {data.isOwner ? (
+        <button
+          type="button"
+          onClick={() => startEditing("book")}
+          className={`mt-3 md:mt-5 ${quietAction}`}
+        >
+          <PencilIcon size={14} />
+          Edit book
+        </button>
+      ) : null}
     </>
   );
 
@@ -493,14 +528,7 @@ export default function BookDetailsPage() {
               // Straight to the cover part of the form
               onAddCover={
                 data.isOwner && !isEditing
-                  ? () => {
-                      setIsEditing(true);
-                      requestAnimationFrame(() =>
-                        document
-                          .getElementById("cover-picker")
-                          ?.scrollIntoView({ block: "center" }),
-                      );
-                    }
+                  ? () => startEditing("cover")
                   : undefined
               }
               // Saving a cover pasted from another site downloads it first,
@@ -746,74 +774,6 @@ export default function BookDetailsPage() {
                     required
                   />
                 </div>
-                <div>
-                  <label htmlFor="body" className={labelClass}>
-                    Description
-                  </label>
-                  <textarea
-                    id="body"
-                    name="body"
-                    rows={5}
-                    defaultValue={data.book.body}
-                    className={`${textField} leading-relaxed`}
-                  />
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_2fr] gap-4">
-                  <div>
-                    <label htmlFor="datePublished" className={labelClass}>
-                      Year
-                    </label>
-                    <input
-                      type="text"
-                      id="datePublished"
-                      name="datePublished"
-                      defaultValue={data.book.datePublished || ""}
-                      placeholder="1984"
-                      inputMode="numeric"
-                      className={textField}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="pageCount" className={labelClass}>
-                      Pages
-                    </label>
-                    <input
-                      type="number"
-                      id="pageCount"
-                      name="pageCount"
-                      defaultValue={data.book.pageCount || ""}
-                      className={textField}
-                    />
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <label htmlFor="publisher" className={labelClass}>
-                      Publisher
-                    </label>
-                    <input
-                      type="text"
-                      id="publisher"
-                      name="publisher"
-                      defaultValue={data.book.publisher || ""}
-                      className={textField}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="subjects" className={labelClass}>
-                    Subjects
-                  </label>
-                  <input
-                    type="text"
-                    id="subjects"
-                    name="subjects"
-                    defaultValue={data.book.subjects || ""}
-                    placeholder="Fiction, Adventure, Classic"
-                    className={textField}
-                  />
-                  <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-                    Separate with commas.
-                  </p>
-                </div>
                 <div id="cover-picker" className="scroll-mt-24">
                   <p className={labelClass}>Cover</p>
                   <CoverPicker
@@ -858,6 +818,86 @@ export default function BookDetailsPage() {
                   </details>
                 </div>
 
+                {/* Rarely what's wrong, so they wait behind a tap */}
+                <details
+                  open={editing === "details" || undefined}
+                  className="border-t border-stone-100 pt-5 dark:border-stone-800"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-stone-700 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100">
+                    Description, year, pages and more
+                  </summary>
+                  <div className="mt-5 space-y-5">
+                    <div>
+                      <label htmlFor="body" className={labelClass}>
+                        Description
+                      </label>
+                      <textarea
+                        id="body"
+                        name="body"
+                        rows={5}
+                        defaultValue={data.book.body}
+                        className={`${textField} leading-relaxed`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_2fr] gap-4">
+                      <div>
+                        <label htmlFor="datePublished" className={labelClass}>
+                          Year
+                        </label>
+                        <input
+                          type="text"
+                          id="datePublished"
+                          name="datePublished"
+                          defaultValue={data.book.datePublished || ""}
+                          placeholder="1984"
+                          inputMode="numeric"
+                          className={textField}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="pageCount" className={labelClass}>
+                          Pages
+                        </label>
+                        <input
+                          type="number"
+                          id="pageCount"
+                          name="pageCount"
+                          defaultValue={data.book.pageCount || ""}
+                          className={textField}
+                        />
+                      </div>
+                      <div className="col-span-2 sm:col-span-1">
+                        <label htmlFor="publisher" className={labelClass}>
+                          Publisher
+                        </label>
+                        <input
+                          type="text"
+                          id="publisher"
+                          name="publisher"
+                          defaultValue={data.book.publisher || ""}
+                          className={textField}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="subjects" className={labelClass}>
+                        Subjects
+                      </label>
+                      <input
+                        type="text"
+                        id="subjects"
+                        name="subjects"
+                        defaultValue={data.book.subjects || ""}
+                        placeholder="Fiction, Adventure, Classic"
+                        className={textField}
+                      />
+                      <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
+                        Separate with commas.
+                      </p>
+                    </div>
+                  </div>
+                </details>
+
                 <div className="flex items-center gap-2 pt-2">
                   <button
                     type="submit"
@@ -868,7 +908,7 @@ export default function BookDetailsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsEditing(false)}
+                    onClick={() => setEditing(null)}
                     className={quietButton("lg")}
                   >
                     Cancel
@@ -956,6 +996,9 @@ export default function BookDetailsPage() {
             /* View Mode */
             <>
               <div className="hidden md:block">{heading}</div>
+              {data.betterTitle ? (
+                <TitleSuggestion title={data.betterTitle} />
+              ) : null}
             </>
           )}
 
@@ -992,7 +1035,7 @@ export default function BookDetailsPage() {
                         No description yet.{" "}
                         <button
                           type="button"
-                          onClick={() => setIsEditing(true)}
+                          onClick={() => startEditing("details")}
                           className={gapLink}
                         >
                           Add one
@@ -1030,26 +1073,12 @@ export default function BookDetailsPage() {
             </div>
           ) : null}
 
-          {/* Rarely needed, so they wait at the very bottom: fixing the
-              details, and this book's place on your public shelf */}
-          {!isEditing && (data.isOwner || data.page) ? (
+          {/* Rarely needed, so it waits at the very bottom: this book's place
+              on your public shelf */}
+          {!isEditing && data.page ? (
             <div className="mt-12 flex max-w-150 flex-wrap items-center gap-2">
-              {data.isOwner ? (
-                <button
-                  type="button"
-                  // The form opens at the top, so the page goes back up
-                  onClick={() => {
-                    setIsEditing(true);
-                    window.scrollTo({ top: 0 });
-                  }}
-                  className={quietAction}
-                >
-                  <PencilIcon size={14} />
-                  Edit details or cover
-                </button>
-              ) : null}
-              {data.page ? <PinToggle page={data.page} /> : null}
-              {data.page ? <HideToggle page={data.page} /> : null}
+              <PinToggle page={data.page} />
+              <HideToggle page={data.page} />
             </div>
           ) : null}
         </section>

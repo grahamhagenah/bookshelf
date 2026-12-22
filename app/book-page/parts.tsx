@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 
 import CoverPlaceholder from "~/components/cover-placeholder";
 import { PencilIcon, ReadIcon } from "~/components/icons";
-import { sectionHeading } from "~/components/ui";
+import { quietButton, sectionHeading } from "~/components/ui";
 import { useDates } from "~/components/use-time-zone";
 import type { CoversResponse } from "~/routes/api.covers";
 import { coverSrc } from "~/utils";
@@ -232,7 +232,8 @@ export function BookCover({
         />
       ) : null}
       {/* The whole cover is the button; its label shows on hover, or when
-          reached by keyboard */}
+          reached by keyboard. A touch screen has no hover, so there a
+          pencil stays in the corner. */}
       {loaded && !error && onAddCover && !fetching ? (
         <button
           type="button"
@@ -240,13 +241,46 @@ export function BookCover({
           aria-label="Change cover"
           className="group absolute inset-0 flex items-end justify-center p-2 focus-visible:outline-none"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-white/90 dark:bg-stone-900/90 px-2 py-1.5 text-xs font-medium text-stone-800 dark:text-stone-100 shadow-sm ring-1 ring-stone-900/10 dark:ring-white/10 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-white/90 dark:bg-stone-900/90 px-2 py-1.5 text-xs font-medium text-stone-800 dark:text-stone-100 shadow-sm ring-1 ring-stone-900/10 dark:ring-white/10 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:hidden">
             <PencilIcon size={12} />
             Change cover
+          </span>
+          <span className="absolute right-1.5 bottom-1.5 hidden h-7 w-7 items-center justify-center rounded-full bg-white/90 dark:bg-stone-900/90 text-stone-700 dark:text-stone-200 shadow-sm ring-1 ring-stone-900/10 dark:ring-white/10 pointer-coarse:flex">
+            <PencilIcon size={14} />
           </span>
         </button>
       ) : null}
     </div>
+  );
+}
+
+// For the owner, when the title came with a listing's clutter: the cleaner
+// one to take in a tap, or to turn down for good
+export function TitleSuggestion({ title }: { title: string }) {
+  const fetcher = useFetcher();
+  // Answered: it goes at once
+  if (fetcher.state !== "idle") return null;
+  return (
+    <fetcher.Form
+      method="post"
+      className="flex max-w-150 flex-wrap items-center gap-x-4 gap-y-3 rounded-md border border-stone-200 px-4 py-3 dark:border-stone-700 md:mt-6"
+    >
+      <p className="min-w-0 flex-1 basis-56 text-sm text-stone-600 [overflow-wrap:anywhere] dark:text-stone-300">
+        Should the title be{" "}
+        <span className="font-medium text-stone-900 dark:text-stone-100">
+          {title}
+        </span>
+        ?
+      </p>
+      <div className="flex gap-2">
+        <button type="submit" name="intent" value="fixTitle" className={quietButton("md")}>
+          Change it
+        </button>
+        <button type="submit" name="intent" value="keepTitle" className={quietButton("md")}>
+          Keep as is
+        </button>
+      </div>
+    </fetcher.Form>
   );
 }
 

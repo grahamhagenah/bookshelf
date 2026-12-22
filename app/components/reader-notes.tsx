@@ -225,7 +225,7 @@ function usePageStanding(page: PageStanding) {
 }
 
 // This book's place on your public page, from the bottom of the book page:
-// small outlined buttons in a row with Edit details
+// small outlined buttons in a row
 export const quietAction = `${quietButton("md")} inline-flex items-center gap-1.5 disabled:cursor-not-allowed [&_svg]:text-stone-400 dark:[&_svg]:text-stone-500`;
 
 // Pinning it to the favorites at the top of your public page. Your note

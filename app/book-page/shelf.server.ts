@@ -6,6 +6,7 @@ import { deleteBook, updateBookMetadata } from "~/models/book.server";
 import { fillInBook, PATIENT_MS } from "~/models/openlibrary.server";
 import { shareCover } from "~/models/shared-cover.server";
 import { moveToWantToRead } from "~/models/wish.server";
+import { suggestTitle } from "~/title-suggestion";
 
 import type { BookAction } from "./context";
 
@@ -73,6 +74,20 @@ export async function shelfActions({
     });
   }
 
+  // The suggested title, taken or turned down: either way it's settled
+  if (intent === "fixTitle" || intent === "keepTitle") {
+    if (!managerIds.includes(book.userId)) {
+      throw new Response("Unauthorized", { status: 403 });
+    }
+    const title =
+      intent === "fixTitle" ? suggestTitle(book.title, book.author) : null;
+    await updateBookMetadata(book.id, {
+      ...(title ? { title } : {}),
+      titleKept: true,
+    });
+    return data({ titleSettled: true });
+  }
+
   if (intent === "edit") {
     // Only owner can edit
     if (!managerIds.includes(book.userId)) {
@@ -110,6 +125,9 @@ export async function shelfActions({
     const coverChanged = !!coverToSave && coverToSave !== book.cover;
     await updateBookMetadata(book.id, {
       title: typeof title === "string" ? title : undefined,
+      ...(typeof title === "string" && title !== book.title
+        ? { titleKept: true }
+        : {}),
       author: typeof author === "string" ? author : undefined,
       cover: coverToSave,
       // Theirs now: someone else's shared cover won't replace it
