@@ -2,11 +2,10 @@ import { data, redirect } from "react-router";
 
 import { importCover, isOpenLibraryCover } from "~/covers.server";
 import { prisma } from "~/db.server";
-import { deleteBook, updateBookMetadata } from "~/models/book.server";
+import { deleteBook, settleTitles, updateBookMetadata } from "~/models/book.server";
 import { fillInBook, PATIENT_MS } from "~/models/openlibrary.server";
 import { shareCover } from "~/models/shared-cover.server";
 import { moveToWantToRead } from "~/models/wish.server";
-import { suggestTitle } from "~/title-suggestion";
 
 import type { BookAction } from "./context";
 
@@ -79,12 +78,7 @@ export async function shelfActions({
     if (!managerIds.includes(book.userId)) {
       throw new Response("Unauthorized", { status: 403 });
     }
-    const title =
-      intent === "fixTitle" ? suggestTitle(book.title, book.author) : null;
-    await updateBookMetadata(book.id, {
-      ...(title ? { title } : {}),
-      titleKept: true,
-    });
+    await settleTitles([book.id], managerIds, intent === "fixTitle");
     return data({ titleSettled: true });
   }
 

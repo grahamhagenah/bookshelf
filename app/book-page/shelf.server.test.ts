@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { createBook, getBookById } from "~/models/book.server";
+import { createBook, getBookById, settleTitles } from "~/models/book.server";
 
 import { makeUser, prisma } from "../../test/db";
 
@@ -66,4 +66,12 @@ test("only the owner's shelf can answer", async () => {
   const other = await makeUser();
   await expect(send(book.id, [other.id], { intent: "fixTitle" })).rejects.toMatchObject({ status: 403 });
   expect((await saved(book.id)).title).toBe("Piranesi [Paperback]");
+});
+
+test("titles settled together leave other people's books alone", async () => {
+  const mine = await cluttered();
+  const theirs = await cluttered();
+  await settleTitles([mine.book.id, theirs.book.id], [mine.owner.id], true);
+  expect((await saved(mine.book.id)).title).toBe("Piranesi");
+  expect(await saved(theirs.book.id)).toEqual({ title: "Piranesi [Paperback]", titleKept: false });
 });

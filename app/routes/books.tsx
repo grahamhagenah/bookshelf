@@ -1,14 +1,16 @@
 
 import { data, Link, useLoaderData, useSearchParams } from "react-router";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import Library from "~/components/library";
 import ShelfTabs from "~/components/shelf-tabs";
+import TitleSuggestions from "~/components/title-suggestions";
 import { isNotLending } from "~/lending";
 import {
   getBookListItems,
   getBorrowedBooks,
   readAtFor,
+  settleTitles,
 } from "~/models/book.server";
 import { getShelfCounts } from "~/models/history.server";
 import { getHousehold, shelfIds } from "~/models/household.server";
@@ -17,6 +19,7 @@ import { getUserById } from "~/models/user.server";
 import { FREE_LIMITS } from "~/plan";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
+import { suggestTitle } from "~/title-suggestion";
 
 export const meta: MetaFunction = () =>
   seo({ title: "My shelf", noindex: true });
@@ -73,9 +76,29 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return data({
     user,
     bookListItems,
+    // Titles that came with a listing's clutter
+    titleFixes: ownedBooks.flatMap(({ id, title, author, titleKept }) => {
+      const better = titleKept ? null : suggestTitle(title, author);
+      return better ? [{ id, title, better }] : [];
+    }),
     counts: await getShelfCounts(userId),
     sharedWith,
   });
+};
+
+// The suggested titles, taken or turned down, one or all at once
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const userId = await requireUserId(request);
+  const formData = await request.formData();
+  const intent = formData.get("intent");
+  if (intent === "fixTitle" || intent === "keepTitle") {
+    await settleTitles(
+      formData.getAll("bookId").map(String),
+      await shelfIds(userId),
+      intent === "fixTitle",
+    );
+  }
+  return data({ ok: true });
 };
 
 export default function BooksPage() {
@@ -105,6 +128,7 @@ export default function BooksPage() {
               </p>
             ) : null}
             <ShelfTabs counts={data.counts} sharedWith={data.sharedWith} />
+            <TitleSuggestions fixes={data.titleFixes} />
           </>
         }
       />
