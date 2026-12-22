@@ -168,6 +168,9 @@ model Book {
   // The owner picked this cover by hand, so a cover someone else shares
   // for the book never replaces it
   coverPicked      Boolean   @default(false)
+  // The owner wrote this title, or said it's right as it is, so no
+  // cleaner one is suggested
+  titleKept        Boolean   @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

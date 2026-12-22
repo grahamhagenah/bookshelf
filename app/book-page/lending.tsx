@@ -56,7 +56,7 @@ export function WaitInLine({ position }: { position: number | null }) {
 // The owner can stop lending a copy for a while, or until they say:
 // friends see it isn't lending, and can't ask for it or wait for it
 // Whether the owner is lending this one, as it will be while a change
-// saves. Both the notice on the page and the setting under Edit details
+// saves. Both the notice on the page and the setting under Edit
 // share one fetcher, so either shows the other's change at once.
 export function useNotLending(until: string | Date | null) {
   const fetcher = useFetcher({ key: "not-lending" });
@@ -97,7 +97,7 @@ export function NotLendingNotice({ until }: { until: string | Date | null }) {
   );
 }
 
-// Under Edit details, beside Refresh and Delete: rarely needed
+// Under Edit, beside Refresh and Delete: rarely needed
 export function NotLendingSetting({ until }: { until: string | Date | null }) {
   const { monthDay } = useDates();
   const { fetcher, off, againOn } = useNotLending(until);

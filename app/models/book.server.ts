@@ -36,6 +36,7 @@ export function getBookById(id: Book["id"]) {
       authorKey: true,
       detailsFetchedAt: true,
       hiddenFromPage: true,
+      titleKept: true,
       userId: true,
       borrowerId: true,
       borrowedAt: true,
@@ -532,6 +533,7 @@ export function updateBookMetadata(
   bookId: Book["id"],
   data: {
     title?: string;
+    titleKept?: boolean;
     author?: string;
     cover?: string;
     coverPicked?: boolean;
