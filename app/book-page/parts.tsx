@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useFetcher } from "react-router";
+import { Link, useFetcher } from "react-router";
 
 import CoverPlaceholder from "~/components/cover-placeholder";
 import { PencilIcon, ReadIcon } from "~/components/icons";
@@ -281,6 +281,44 @@ export function TitleSuggestion({ title }: { title: string }) {
         </button>
       </div>
     </fetcher.Form>
+  );
+}
+
+// For someone who came to borrow and has no books of their own here: they
+// know how it works by now, and have a friend to lend to
+export function AddYours({ name }: { name: string }) {
+  const fetcher = useFetcher();
+  if (fetcher.state !== "idle") return null;
+  return (
+    <section
+      aria-labelledby="add-yours"
+      className="rounded-md border border-stone-200 px-4 py-3.5 text-sm dark:border-stone-700 md:mt-6 max-w-150"
+    >
+      <h2 id="add-yours" className="font-medium text-stone-900 dark:text-stone-100">
+        Have books {name} might like?
+      </h2>
+      <p className="mt-0.5 text-stone-600 dark:text-stone-300">
+        Add a few to your shelf, and {name} can borrow from you too.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* Scanning takes a camera to hold up to the shelf */}
+        <Link to="/search?scan=1" className={`${quietButton("md")} sm:hidden`}>
+          Scan barcodes
+        </Link>
+        <Link to="/search" className={quietButton("md")}>
+          Add books
+        </Link>
+        <fetcher.Form method="post">
+          <input type="hidden" name="intent" value="dismissAddYours" />
+          <button
+            type="submit"
+            className="px-2 py-1.5 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
+          >
+            Not now
+          </button>
+        </fetcher.Form>
+      </div>
+    </section>
   );
 }
 

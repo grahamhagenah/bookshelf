@@ -29,6 +29,7 @@ import {
   BookFacts,
   CoverPicker,
   TitleSuggestion,
+  AddYours,
   ActionBar,
 } from "~/book-page/parts";
 import { shelfActions } from "~/book-page/shelf.server";
@@ -42,6 +43,7 @@ import SubjectTags from "~/components/subject-tags";
 import { primaryButton, quietButton, textField } from "~/components/ui";
 import { useDates } from "~/components/use-time-zone";
 import { formatDate, isThisYear } from "~/dates";
+import { prisma } from "~/db.server";
 import { isNotLending, lendingAgainOn, REQUEST_NOTE_MAX } from "~/lending";
 import {
   getBookById,
@@ -69,6 +71,7 @@ import { getFriendsWorkNotes, getMyWorkNote } from "~/models/work-note.server";
 import { getPin } from "~/profile.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
+import { addYoursDismissed } from "~/share-prompt.server";
 import { timeZoneFromRequest } from "~/time-zone";
 import { suggestTitle } from "~/title-suggestion";
 import { cleanSubjects, stripMarkdown, useOptionalUser, workPath } from "~/utils";
@@ -136,7 +139,8 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   if (authorName !== undefined) book = { ...book, author: authorName };
 
   // Owner means anyone sharing the shelf the book is on
-  const isOwner = (await shelfIds(userId)).includes(book.userId);
+  const myShelf = await shelfIds(userId);
+  const isOwner = myShelf.includes(book.userId);
   const isBorrower = book.borrowerId === userId;
   const isBorrowed = book.borrowerId !== null;
 
@@ -226,6 +230,14 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       ? (myWorkNote?.readAt ?? null)
       : await getReadAt(userId, book),
     isOwner,
+    // They've had this one from a friend, and have nothing on their own
+    // shelf yet: asked to add some, until they do or say not now
+    addYours:
+      !isOwner &&
+      isFriend &&
+      lendingHistory.some((entry) => entry.borrower.id === userId) &&
+      !addYoursDismissed(request) &&
+      (await prisma.book.count({ where: { userId: { in: myShelf } } })) === 0,
     // For a title that came with a listing's clutter
     betterTitle:
       isOwner && !book.titleKept ? suggestTitle(book.title, book.author) : null,
@@ -998,6 +1010,9 @@ export default function BookDetailsPage() {
               <div className="hidden md:block">{heading}</div>
               {data.betterTitle ? (
                 <TitleSuggestion title={data.betterTitle} />
+              ) : null}
+              {data.addYours && data.book.user ? (
+                <AddYours name={data.book.user.firstname} />
               ) : null}
             </>
           )}

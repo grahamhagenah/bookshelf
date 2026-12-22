@@ -9,6 +9,9 @@ export const WELCOME_COOKIE = "welcome=dismissed";
 // And for the check-out desk's question to teachers
 export const CLASSROOM_ASK_COOKIE = "classroom-ask=dismissed";
 
+// And for asking a borrower with an empty shelf to add their own books
+export const ADD_YOURS_COOKIE = "add-yours=dismissed";
+
 function hasCookie(request: Request, cookie: string) {
   return (request.headers.get("Cookie") ?? "").split(/;\s*/).includes(cookie);
 }
@@ -23,6 +26,10 @@ export function welcomeDismissed(request: Request) {
 
 export function classroomAskDismissed(request: Request) {
   return hasCookie(request, CLASSROOM_ASK_COOKIE);
+}
+
+export function addYoursDismissed(request: Request) {
+  return hasCookie(request, ADD_YOURS_COOKIE);
 }
 
 // A year-long cookie that puts a prompt away for good
