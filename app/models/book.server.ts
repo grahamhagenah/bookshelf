@@ -1,5 +1,6 @@
 import { prisma } from "~/db.server";
 import type { User, Book } from "~/generated/prisma/client";
+import { suggestTitle } from "~/title-suggestion";
 import { cleanSubjects, hasTranslationSubjects, tidyTitle } from "~/utils";
 import type { Work } from "~/works";
 import { sameWork } from "~/works";
@@ -86,6 +87,7 @@ export function getBookListItems(ownerIds: User["id"][]) {
       borrowerId: true,
       notLendingUntil: true,
       hiddenFromPage: true,
+      titleKept: true,
       readAt: true,
       // The viewer's own read mark is picked out by the caller
       readerNotes: { select: { userId: true, readAt: true } },
@@ -549,6 +551,28 @@ export function updateBookMetadata(
     where: { id: bookId },
     data,
   });
+}
+
+// The cleaner titles suggested for books on these shelves, taken or turned
+// down: either way they're settled, and not suggested again
+export async function settleTitles(
+  bookIds: Book["id"][],
+  ownerIds: User["id"][],
+  take: boolean,
+) {
+  const books = await prisma.book.findMany({
+    where: { id: { in: bookIds }, userId: { in: ownerIds }, titleKept: false },
+    select: { id: true, title: true, author: true },
+  });
+  await prisma.$transaction(
+    books.map(({ id, title, author }) => {
+      const better = take ? suggestTitle(title, author) : null;
+      return prisma.book.update({
+        where: { id },
+        data: { titleKept: true, ...(better ? { title: better } : {}) },
+      });
+    }),
+  );
 }
 
 export function getBorrowedBooks(userId: User["id"]) {
