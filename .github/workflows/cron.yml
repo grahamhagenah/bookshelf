@@ -33,7 +33,8 @@ jobs:
           curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET_KEY }}" https://bookstacks.app/api/signup-summary
 
   # New shelves that stopped short of ten books get one email with the
-  # quick ways to fill them. Daily only, like the summary.
+  # quick ways to fill them, and full ones with no friends one with their
+  # invite link. Daily only, like the summary.
   shelf-nudge:
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 13 * * *' || github.event_name == 'workflow_dispatch'
