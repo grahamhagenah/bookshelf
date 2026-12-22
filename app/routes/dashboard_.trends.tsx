@@ -2,12 +2,14 @@ import { Link, useLoaderData, useNavigation } from "react-router";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import { DashboardTabs } from "~/components/dashboard-tabs";
+import FirstLoanSteps from "~/components/first-loan-steps";
 import Layout from "~/components/layout";
 import ProjectionChart, {
   formatCount,
   monthYear,
 } from "~/components/projection-chart";
 import { getTabCounts } from "~/models/admin.server";
+import { getFirstLoanSteps } from "~/models/first-loan.server";
 import { getProjections } from "~/models/projections.server";
 import { isUserAdmin } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
@@ -35,11 +37,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     HORIZONS.find((value) => String(value) === params.get("months")) ?? 12;
   const window =
     WINDOWS.find((value) => String(value) === params.get("pace")) ?? 8;
-  const [projections, tabCounts] = await Promise.all([
+  const [projections, firstLoan, tabCounts] = await Promise.all([
     getProjections({ horizon, window }),
+    getFirstLoanSteps(),
     getTabCounts(),
   ]);
-  return { ...projections, tabCounts };
+  return { ...projections, firstLoan, tabCounts };
 };
 
 const muted = "text-stone-500 dark:text-stone-400";
@@ -149,6 +152,7 @@ export default function Trends() {
       title="Trends"
       header={<DashboardTabs current="trends" counts={data.tabCounts} />}
     >
+      <FirstLoanSteps {...data.firstLoan} />
       <section aria-labelledby="trends-heading">
         <h2
           id="trends-heading"

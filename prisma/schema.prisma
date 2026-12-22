@@ -73,6 +73,8 @@ model User {
   // When the one email nudging a new shelf of fewer than ten books went
   // out; never again after
   shelfNudgeSentAt     DateTime?
+  // The same for the one email to someone with ten books and no friends
+  friendNudgeSentAt    DateTime?
   // The last confirmation email, so the resend button can't be used to
   // flood an inbox
   verificationSentAt   DateTime?

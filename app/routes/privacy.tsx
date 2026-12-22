@@ -128,7 +128,8 @@ export default function Privacy() {
       <GuideSection title="Email">
         <p>
           Stacks emails you to confirm your address, when a friend asks to borrow a book, when a
-          book you lent by name is late, and with a weekly roundup. Each email has a link at the
+          book you lent by name is late, once or twice with tips as you get started, and with a
+          weekly roundup. Each email has a link at the
           bottom to stop that kind, and you can change them in Settings. Account emails, like
           password resets, always come through. If you lend a book to someone by their email
           address, Stacks emails them about that loan, with a link to see it and join if they

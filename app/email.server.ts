@@ -1089,6 +1089,73 @@ export async function sendShelfNudgeEmail({
   });
 }
 
+// ---- A full shelf and no friends yet: the invite link to pass on ----
+
+export function renderFriendNudge({
+  toUserId,
+  toName,
+  bookCount,
+  invite,
+}: {
+  toUserId?: string;
+  toName: string;
+  bookCount: number;
+  invite: string;
+}) {
+  // The page with a message ready to send, not the link itself: opened by
+  // its owner, that only says it's theirs
+  const add = `${APP_URL}/friends/add`;
+  const link = `${APP_URL}/invite/${invite}`;
+  const books = plural(bookCount, "book");
+  const subject = `Your ${books} are ready to lend`;
+  const html = layout({
+    preheader: "All that's missing is a friend to lend them to.",
+    content: `
+        ${paragraph(`Hi ${esc(toName)},`)}
+        ${paragraph(`You've put ${books} on your shelf. No one can borrow them yet, because you haven't added a friend on Stacks.`)}
+        ${paragraph("Think of one person you already swap books with, and send them your link:")}
+        ${paragraph(`<strong style="color: ${ink}; word-break: break-all;">${esc(link)}</strong>`)}
+        ${paragraph("When they join from it, you're friends right away. They can see your shelf and ask to borrow, and you can see theirs.")}
+        ${paragraph("If they'd rather not join, you can still lend to them by name, and Stacks keeps track of who has what.")}
+        ${button(add, "Invite a friend")}
+        <p style="margin: 24px 0 0; font-size: 15px; line-height: 1.55; color: ${body};">Graham, who makes Stacks</p>`,
+    footer: optOutFooter(toUserId, "requests", "Stop email notifications"),
+  });
+  const text = `Hi ${toName},
+
+You've put ${books} on your shelf. No one can borrow them yet, because you haven't added a friend on Stacks.
+
+Think of one person you already swap books with, and send them your link:
+
+${link}
+
+When they join from it, you're friends right away. They can see your shelf and ask to borrow, and you can see theirs.
+
+If they'd rather not join, you can still lend to them by name, and Stacks keeps track of who has what.
+
+A message ready to send: ${add}
+
+Graham, who makes Stacks
+
+${optOutText(toUserId, "requests", "Stop email notifications")}`;
+  return { subject, html, text };
+}
+
+export async function sendFriendNudgeEmail({
+  toEmail,
+  ...details
+}: Parameters<typeof renderFriendNudge>[0] & {
+  toEmail: string;
+  toUserId: string;
+}) {
+  if (isDemoEmail(toEmail)) return { success: false, error: "Demo account" };
+  return send({
+    to: toEmail,
+    ...renderFriendNudge(details),
+    headers: optOutHeaders(details.toUserId, "requests"),
+  });
+}
+
 // ---- A note to the admins when someone sends feedback ----
 
 const ADMIN_FOOTER =
