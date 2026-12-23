@@ -596,7 +596,7 @@ function CoverRow({
               cover={item.cover}
               title={item.title}
               author={item.author}
-              className="w-full aspect-[2/3]"
+              className="w-full aspect-[2/3]" stands
             />
             <span className="mt-1.5 block truncate text-xs text-stone-600 dark:text-stone-300">
               {item.title}

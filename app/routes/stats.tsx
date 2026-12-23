@@ -361,7 +361,8 @@ function ReviewLink({ year, reading }: { year: number; reading: ReadingStats | n
                     title={book.title}
                     author={book.author}
                     compact
-                    className="block aspect-[2/3] w-full rounded shadow-lg ring-1 ring-black/20"
+                    className="aspect-[2/3] w-full rounded"
+                    frame="shadow-lg ring-black/20"
                   />
                 </span>
               );

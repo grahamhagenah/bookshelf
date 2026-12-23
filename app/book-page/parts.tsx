@@ -423,7 +423,8 @@ export function CoverPicker({
                   src={cover.thumb}
                   alt=""
                   loading="lazy"
-                  className="h-full w-full object-cover"
+                  // Whole, to see what each one is
+                  className="h-full w-full object-contain"
                 />
                 {picked ? (
                   <span className="absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-stone-900 text-white shadow-sm dark:bg-stone-100 dark:text-stone-900">

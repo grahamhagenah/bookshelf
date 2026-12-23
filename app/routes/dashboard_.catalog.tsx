@@ -373,6 +373,7 @@ function FixStrip({
                         author={book.author}
                         compact
                         className="aspect-[2/3] w-full rounded-sm transition-opacity group-hover:opacity-80"
+                        stands
                       />
                       <span className="mt-1 block truncate text-xs text-stone-700 dark:text-stone-300">
                         {book.title}

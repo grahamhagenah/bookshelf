@@ -50,6 +50,7 @@ function FeedCover({
       title={book.title}
       author={book.author}
       className={className}
+      stands
     />
   );
 }

@@ -2,6 +2,7 @@ import { redirect } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";
 import sharp from "sharp";
 
+import { BOOK_SHAPE, coverShape } from "~/cover-shape";
 import { loadCover } from "~/covers.server";
 import { getPublicBookListItems } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
@@ -23,19 +24,21 @@ const SHADOW = 24;
 // stone-100
 const BACKGROUND = "#f5f5f4";
 
-const coverMask = Buffer.from(
-  `<svg width="${COVER_WIDTH}" height="${COVER_HEIGHT}"><rect width="${COVER_WIDTH}" height="${COVER_HEIGHT}" rx="4" fill="#fff"/></svg>`,
-);
-
-// A soft shadow under each cover, drawn once
-const shadow = sharp(
+const coverMask = (height: number) =>
   Buffer.from(
-    `<svg width="${COVER_WIDTH + SHADOW * 2}" height="${COVER_HEIGHT + SHADOW * 2}"><rect x="${SHADOW}" y="${SHADOW + 6}" width="${COVER_WIDTH}" height="${COVER_HEIGHT}" rx="6" fill="rgba(28,25,23,0.22)"/></svg>`,
-  ),
-)
-  .blur(10)
-  .png()
-  .toBuffer();
+    `<svg width="${COVER_WIDTH}" height="${height}"><rect width="${COVER_WIDTH}" height="${height}" rx="4" fill="#fff"/></svg>`,
+  );
+
+// A soft shadow under each cover
+const shadow = (height: number) =>
+  sharp(
+    Buffer.from(
+      `<svg width="${COVER_WIDTH + SHADOW * 2}" height="${height + SHADOW * 2}"><rect x="${SHADOW}" y="${SHADOW + 6}" width="${COVER_WIDTH}" height="${height}" rx="6" fill="rgba(28,25,23,0.22)"/></svg>`,
+    ),
+  )
+    .blur(10)
+    .png()
+    .toBuffer();
 
 // Covers are stored as Open Library URLs; take the large size of each
 function coverPath(url: string | null) {
@@ -51,13 +54,17 @@ async function coverTile(path: string) {
   try {
     const image = sharp(bytes);
     // Open Library answers unknown covers with a 1x1 pixel
-    const { width = 0 } = await image.metadata();
+    const { width = 0, height: tall = 0 } = await image.metadata();
     if (width <= 1) return null;
-    return await image
-      .resize(COVER_WIDTH, COVER_HEIGHT, { fit: "cover" })
-      .composite([{ input: coverMask, blend: "dest-in" }])
+    // A picture book's cover whole, rather than cut to a tall one's shape
+    const shape = coverShape(width, tall);
+    const height = shape === BOOK_SHAPE ? COVER_HEIGHT : Math.round(COVER_WIDTH / shape);
+    const tile = await image
+      .resize(COVER_WIDTH, height, { fit: "cover" })
+      .composite([{ input: coverMask(height), blend: "dest-in" }])
       .png()
       .toBuffer();
+    return { tile, height, shadow: await shadow(height) };
   } catch {
     return null;
   }
@@ -97,17 +104,18 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     const rowWidth = tiles.length * COVER_WIDTH + (tiles.length - 1) * GAP;
     const left = Math.round((WIDTH - rowWidth) / 2);
     const top = Math.round((HEIGHT - COVER_HEIGHT) / 2);
-    const shadowImage = await shadow;
 
     image = await sharp({
       create: { width: WIDTH, height: HEIGHT, channels: 3, background: BACKGROUND },
     })
       .composite(
-        tiles.flatMap((tile, index) => {
+        tiles.flatMap(({ tile, height, shadow }, index) => {
           const x = left + index * (COVER_WIDTH + GAP);
+          // All standing on one line
+          const y = top + COVER_HEIGHT - height;
           return [
-            { input: shadowImage, left: x - SHADOW, top: top - SHADOW },
-            { input: tile, left: x, top },
+            { input: shadow, left: x - SHADOW, top: y - SHADOW },
+            { input: tile, left: x, top: y },
           ];
         }),
       )
