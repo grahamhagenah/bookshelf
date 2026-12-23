@@ -113,7 +113,8 @@ export default function ClassroomLibrary() {
         <>
           Classroom libraries lose books the same way: a student takes one home, nobody writes
           it down, and by spring the shelf is half empty. Stacks keeps track of who has which
-          book, and checking one out is a scan and a tap.
+          book, and checking one out is a scan and a tap. It works on Chromebooks,
+          iPads, phones and any classroom computer, and you can share it with a colleague.
         </>
       }
     >
