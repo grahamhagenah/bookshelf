@@ -1,22 +1,33 @@
 import { Link } from "react-router";
 import type { MetaFunction } from "react-router";
 
-import { GuidePage, GuideSection, proseLink } from "~/components/guide";
+import { GuidePage, GuideSection, proseLink, textOf } from "~/components/guide";
 import { ShowcaseDesk } from "~/components/showcase";
 import { FREE_LIMITS, PLUS_PRICES } from "~/plan";
-import { seo } from "~/seo";
+import { seo, structuredData } from "~/seo";
 
 // For teachers looking for a way to check books in and out of a classroom
 // library: the check-out desk, a class list of names, and what's kept
-// about students
+// about students. "Classroom library checkout system" is what they type
+// into Google, so the page says it too.
 
-export const meta: MetaFunction = () =>
-  seo({
-    title: "A simple classroom library checkout",
-    description:
-      "Check classroom library books in and out with a scan and a tap on a student's name. No student accounts or email, late books flagged for you, and free to start.",
+export const meta: MetaFunction = () => [
+  ...seo({
+    title: "Free classroom library checkout system",
+    description: `An online checkout system for your classroom library: scan a book, tap a student's name, and see who has what. No student accounts. Free for up to ${FREE_LIMITS.books} books.`,
     path: "/classroom-library",
-  });
+  }),
+  // The questions below, machine-readable, for search and the chatbots
+  // that answer from it
+  structuredData({
+    "@type": "FAQPage",
+    mainEntity: QUESTIONS.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: textOf(item.a) },
+    })),
+  }),
+];
 
 const STEPS: [string, React.ReactNode][] = [
   [
@@ -47,16 +58,62 @@ const STEPS: [string, React.ReactNode][] = [
   ],
 ];
 
+// Each answer stands on its own, since search and chatbots quote one
+// without the rest of the page
+const QUESTIONS: { q: string; a: React.ReactNode }[] = [
+  {
+    q: "Is it really free?",
+    a: (
+      <p>
+        Yes, for up to {FREE_LIMITS.books} books, or {FREE_LIMITS.sharedBooks} on a shelf you share
+        with a colleague, with as many students as you like. There are no ads and no trial that runs
+        out. A bigger library is ${PLUS_PRICES.monthly} a month or ${PLUS_PRICES.yearly} a year with{" "}
+        <Link to="/pricing" className={proseLink}>
+          Stacks Plus
+        </Link>
+        .
+      </p>
+    ),
+  },
+  {
+    q: "Do I need a barcode scanner?",
+    a: (
+      <p>
+        No. Your phone&apos;s camera reads the barcode on the back of a book, and you can always type
+        the title instead. If you already have a USB barcode scanner, plug it into the classroom
+        computer and it works on the check-out desk too.
+      </p>
+    ),
+  },
+  {
+    q: "Do students need accounts?",
+    a: (
+      <p>
+        No. You check books out to a name on your class list, so students never sign in or give an
+        email address.
+      </p>
+    ),
+  },
+  {
+    q: "Is there anything to install?",
+    a: (
+      <p>
+        No. Stacks is online and works in any browser, on a phone, a tablet or a classroom computer.
+        Your library is the same on all of them.
+      </p>
+    ),
+  },
+];
+
 export default function ClassroomLibrary() {
   return (
     <GuidePage
-      eyebrow="Classroom libraries"
-      title="A classroom library checkout that takes a second"
+      title="A classroom library checkout system that takes a second"
       intro={
         <>
           Classroom libraries lose books the same way: a student takes one home, nobody writes
-          it down, and by spring the shelf is half empty. Stacks keeps the list for you, and
-          checking a book out is a scan and a tap.
+          it down, and by spring the shelf is half empty. Stacks keeps track of who has which
+          book, and checking one out is a scan and a tap.
         </>
       }
     >
@@ -91,17 +148,11 @@ export default function ClassroomLibrary() {
         </p>
       </GuideSection>
 
-      <GuideSection title="What it costs">
-        <p>
-          Free for up to {FREE_LIMITS.books} books, or {FREE_LIMITS.sharedBooks} on a shelf you
-          share with a colleague. A bigger library is ${PLUS_PRICES.monthly} a month or $
-          {PLUS_PRICES.yearly} a year with{" "}
-          <Link to="/pricing" className={proseLink}>
-            Stacks Plus
-          </Link>
-          . It works in any browser, on a phone or a classroom computer, with nothing to install.
-        </p>
-      </GuideSection>
+      {QUESTIONS.map((item) => (
+        <GuideSection key={item.q} title={item.q}>
+          {item.a}
+        </GuideSection>
+      ))}
     </GuidePage>
   );
 }
