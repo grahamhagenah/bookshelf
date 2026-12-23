@@ -346,23 +346,20 @@ function Shelf({
         return (
           <li key={work.key}>
             <NavLink to={`/books/${work.copies[0].bookId}`} className="group block">
-              <div className="relative">
-                <GridCover
-                  cover={work.cover}
-                  eager={index < 7}
-                  sizes={grid.sizes}
-                  title={work.title}
-                  author={work.author}
-                  tagged={Boolean(tag)}
-                  className="w-full aspect-[2/3] transition-opacity duration-200 group-hover:opacity-90"
-                />
-                {tag ? (
-                  <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-white/95 dark:bg-stone-950/90 px-1.5 py-0.5 text-[11px] leading-4 text-stone-700 dark:text-stone-200 shadow-sm">
-                    {tag === "Lent out" ? <LentIcon size={11} /> : null}
-                    {tag}
-                  </span>
-                ) : null}
-              </div>
+              <GridCover
+                cover={work.cover}
+                eager={index < 7}
+                sizes={grid.sizes}
+                title={work.title}
+                author={work.author}
+                tag={tag ? (
+                    <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-white/95 dark:bg-stone-950/90 px-1.5 py-0.5 text-[11px] leading-4 text-stone-700 dark:text-stone-200 shadow-sm">
+                      {tag === "Lent out" ? <LentIcon size={11} /> : null}
+                      {tag}
+                    </span>
+                  ) : null}
+                className="w-full aspect-[2/3] transition-opacity duration-200 group-hover:opacity-90"
+              />
               <span className="mt-1.5 block truncate text-sm text-stone-700 dark:text-stone-300">{work.title}</span>
               <span className="mt-0.5 block truncate text-xs text-stone-500 dark:text-stone-400">{whoHasIt(work)}</span>
             </NavLink>

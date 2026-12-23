@@ -154,10 +154,10 @@ function Review({ review, name, years }: { review: YearInReview; name: string; y
               <li key={book.key} title={`${book.title} by ${book.author}`}>
                 {book.bookId ? (
                   <Link to={`/books/${book.bookId}`} className="block">
-                    <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" />
+                    <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" stands />
                   </Link>
                 ) : (
-                  <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" />
+                  <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3] w-full" stands />
                 )}
               </li>
             ))}

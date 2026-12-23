@@ -305,7 +305,7 @@ function FriendCard({ friend }: { friend: Friend }) {
           {covers.map((book) => (
             <li key={book.id}>
               <Link to={`/books/${book.id}`} title={book.title} className="block hover:opacity-90 transition-opacity">
-                <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3]" />
+                <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3]" stands />
               </Link>
             </li>
           ))}

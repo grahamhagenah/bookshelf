@@ -92,6 +92,7 @@ function RecentActivity({ data }: { data: SharedShelfData }) {
               author={book.author}
               sizes="(min-width: 640px) 150px, 25vw"
               className="aspect-[2/3] w-full transition-opacity duration-200 group-hover:opacity-90"
+              stands
             />
           );
           return (
@@ -225,7 +226,9 @@ function ProfileHeader({ data }: { data: SharedShelfData }) {
                     author={book.author}
                     // Four or five across from small tablets up, two on phones
                     sizes="(min-width: 640px) 240px, 50vw"
-                    className={`aspect-[2/3] w-full transition-opacity duration-200 group-hover:opacity-90 ${lifted}`}
+                    className="aspect-[2/3] w-full transition-opacity duration-200 group-hover:opacity-90"
+                    frame={lifted}
+                    stands
                   />
                   <span className="mt-3 block text-sm leading-snug">
                     <span className="line-clamp-2 font-medium text-stone-800 dark:text-stone-200">

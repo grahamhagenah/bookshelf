@@ -105,7 +105,7 @@ export default function JoinGroup() {
                   title={book.title}
                   author={book.author}
                   alt={book.title}
-                  className="aspect-[2/3]"
+                  className="aspect-[2/3]" stands
                   eager
                 />
               </li>

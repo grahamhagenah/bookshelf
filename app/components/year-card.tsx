@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { BOOK_SHAPE, coverShape } from "~/cover-shape";
 import { coverSrc } from "~/utils";
 
 import { placeholderColors } from "./cover-placeholder";
@@ -177,18 +178,22 @@ async function draw(canvas: HTMLCanvasElement, data: CardData) {
     const x = PAD + (index % columns) * (coverWidth + gap);
     const y = coverTop + Math.floor(index / columns) * (coverHeight + gap);
     const image = images[index];
+    // A square or wide cover whole, standing at the foot of its space
+    const shape = image ? coverShape(image.naturalWidth, image.naturalHeight) : BOOK_SHAPE;
+    const height = coverWidth / shape;
+    const drawY = y + coverHeight - height;
     context.save();
     context.beginPath();
-    context.roundRect(x, y, coverWidth, coverHeight, 6);
+    context.roundRect(x, drawY, coverWidth, height, 6);
     context.clip();
     if (image) {
       context.fillStyle = TILE;
       context.fill();
       // Fill the tile, cropping whatever doesn't fit
-      const scale = Math.max(coverWidth / image.naturalWidth, coverHeight / image.naturalHeight);
+      const scale = Math.max(coverWidth / image.naturalWidth, height / image.naturalHeight);
       const w = image.naturalWidth * scale;
       const h = image.naturalHeight * scale;
-      context.drawImage(image, x + (coverWidth - w) / 2, y + (coverHeight - h) / 2, w, h);
+      context.drawImage(image, x + (coverWidth - w) / 2, drawY + (height - h) / 2, w, h);
     } else {
       const colors = placeholderColors(book.title);
       context.fillStyle = colors.paper;

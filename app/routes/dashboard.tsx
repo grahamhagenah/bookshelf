@@ -1434,7 +1434,9 @@ function CoverTile({
           cover={book.cover || null}
           title={book.title}
           author={book.author}
-          className="aspect-[2/3] w-full rounded-sm shadow-sm transition-opacity group-hover:opacity-85"
+          className="aspect-[2/3] w-full rounded-sm transition-opacity group-hover:opacity-85"
+          frame="shadow-sm"
+          stands
         />
         <p className="mt-1.5 truncate text-xs font-medium text-stone-800 dark:text-stone-200">
           {book.title}

@@ -388,7 +388,8 @@ export default function WorkPage() {
             author={work.author}
             alt={work.title ?? ""}
             eager
-            className="w-[120px] flex-shrink-0 aspect-[2/3] shadow-sm md:w-[200px] lg:w-[240px]"
+            shape
+            className="w-[120px] flex-shrink-0 shadow-sm md:w-[200px] lg:w-[240px]"
           />
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere] md:hidden">
             {heading}

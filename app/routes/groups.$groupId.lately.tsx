@@ -105,7 +105,7 @@ export default function GroupLately() {
               {newest.map((book) => (
                 <li key={book.id}>
                   <Link to={`/books/${book.id}`} title={book.title} className="block hover:opacity-90 transition-opacity">
-                    <BookCover cover={book.cover} title={book.title} author={book.author} className="aspect-[2/3] w-full" />
+                    <BookCover cover={book.cover} title={book.title} author={book.author} className="aspect-[2/3] w-full" stands />
                   </Link>
                 </li>
               ))}

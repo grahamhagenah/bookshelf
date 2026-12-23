@@ -168,7 +168,7 @@ export function GridCover({
   className,
   sizes,
   eager = false,
-  tagged = false,
+  tag,
 }: {
   cover: string;
   title: string;
@@ -176,7 +176,7 @@ export function GridCover({
   className?: string;
   sizes: string;
   eager?: boolean;
-  tagged?: boolean;
+  tag?: React.ReactNode;
 }) {
   const { src, srcSet } = getCoverSources(cover);
   return (
@@ -189,7 +189,8 @@ export function GridCover({
       alt={title}
       className={className}
       eager={eager}
-      tagged={tagged}
+      tag={tag}
+      stands
     />
   );
 }
@@ -406,32 +407,29 @@ export default function Library({
                   // the cover cuts it short
                   title={book.author ? `${book.title} by ${book.author}` : book.title}
                 >
-                  <div className="relative">
-                    <GridCover
-                      cover={book.cover}
-                      eager={index < 7}
-                      sizes={grid.sizes}
-                      title={book.title}
-                      author={book.author}
-                      tagged={Boolean(book.isBorrowed || book.isLending || book.notLending)}
-                      className="w-full aspect-[2/3] transition-opacity duration-200 group-hover:opacity-90"
-                    />
-                    {/* Where the copy is, as a small tag on the cover itself */}
-                    {book.isBorrowed || book.isLending ? (
-                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-white/95 dark:bg-stone-950/90 px-1.5 py-0.5 text-[11px] leading-4 text-stone-700 dark:text-stone-200 shadow-sm">
-                        {book.isBorrowed ? (
-                          <BorrowedIcon size={11} />
-                        ) : (
-                          <LentIcon size={11} />
-                        )}
-                        {book.isBorrowed ? "Borrowed" : "Lent out"}
-                      </span>
-                    ) : book.notLending ? (
-                      <span className="absolute left-1.5 top-1.5 inline-flex items-center rounded bg-white/95 dark:bg-stone-950/90 px-1.5 py-0.5 text-[11px] leading-4 text-stone-500 dark:text-stone-400 shadow-sm">
-                        Not lending
-                      </span>
-                    ) : null}
-                  </div>
+                  <GridCover
+                    cover={book.cover}
+                    eager={index < 7}
+                    sizes={grid.sizes}
+                    title={book.title}
+                    author={book.author}
+                    // Where the copy is, as a small tag on the cover itself
+                    tag={book.isBorrowed || book.isLending ? (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-white/95 dark:bg-stone-950/90 px-1.5 py-0.5 text-[11px] leading-4 text-stone-700 dark:text-stone-200 shadow-sm">
+                          {book.isBorrowed ? (
+                            <BorrowedIcon size={11} />
+                          ) : (
+                            <LentIcon size={11} />
+                          )}
+                          {book.isBorrowed ? "Borrowed" : "Lent out"}
+                        </span>
+                      ) : book.notLending ? (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center rounded bg-white/95 dark:bg-stone-950/90 px-1.5 py-0.5 text-[11px] leading-4 text-stone-500 dark:text-stone-400 shadow-sm">
+                          Not lending
+                        </span>
+                      ) : null}
+                    className="w-full aspect-[2/3] transition-opacity duration-200 group-hover:opacity-90"
+                  />
                   {/* One line (on phones the title gets it to
                       itself): the title, then whether you've read it and
                       how loved it is. Read is yours alone, so not on a

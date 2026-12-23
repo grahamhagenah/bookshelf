@@ -88,7 +88,7 @@ export default function Invite() {
           <ul className="grid grid-cols-6 gap-2" aria-label={`On ${inviter.firstname}'s shelf`}>
             {inviter.recent.map((book) => (
               <li key={book.id}>
-                <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3]" eager />
+                <BookCover cover={book.cover} title={book.title} author={book.author} alt={book.title} className="aspect-[2/3]" stands eager />
               </li>
             ))}
           </ul>

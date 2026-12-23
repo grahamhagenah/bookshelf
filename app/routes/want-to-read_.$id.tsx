@@ -72,7 +72,8 @@ export default function WishPage() {
           cover={wish.cover}
           title={wish.title}
           author={wish.author}
-          className="aspect-[2/3] w-[120px] flex-shrink-0 md:w-[200px]"
+          shape
+          className="w-[120px] flex-shrink-0 md:w-[200px] md:self-start"
         />
         <div className="min-w-0">
           <h2 className="text-2xl font-semibold leading-tight tracking-tight text-stone-900 dark:text-stone-100 md:text-4xl">

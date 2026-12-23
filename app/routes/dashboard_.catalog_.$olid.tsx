@@ -352,7 +352,8 @@ export default function CatalogBook() {
             size="L"
             title={book.title}
             author={book.author}
-            className="aspect-[2/3] w-[120px] rounded-xs shadow-sm ring-1 ring-stone-900/5 md:w-full dark:ring-white/10"
+            shape
+            className="w-[120px] shadow-sm md:w-full"
           />
           <div className={`space-y-1 text-sm ${muted}`}>
             <p>
