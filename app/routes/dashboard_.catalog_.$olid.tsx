@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import {
   Await,
   data,
@@ -44,6 +44,11 @@ import {
   undoCatalogFix,
   workKey,
 } from "~/models/catalog-admin.server";
+import {
+  suggestFix,
+  type CatalogSuggestion,
+  type DetailField,
+} from "~/models/catalog-suggestion.server";
 import { findCovers } from "~/models/openlibrary.server";
 import {
   removeWorkCover,
@@ -98,6 +103,12 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   })
     .then((list) => list.map((cover) => cover.id))
     .catch(() => null);
+  // What could put it right, streamed in too: other listings of the same
+  // book and Google Books, by its copies' ISBNs where they have one
+  const isbns = [
+    ...new Set(found.copies.map((copy) => copy.isbn).filter((isbn) => isbn !== null)),
+  ];
+  const suggestion = suggestFix(found.book, isbns).catch(() => null);
   // A hand fix set against Open Library's own version, to make there too
   const upstream = found.book.editedAt
     ? openLibraryVersion(found.book.key)
@@ -119,6 +130,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   return {
     ...found,
     covers,
+    suggestion,
+    // Goodreads goes straight to the book for an ISBN
+    goodreadsUrl: `https://www.goodreads.com/search?${new URLSearchParams({
+      q: isbns[0] ?? `${book.title} ${book.author ?? ""}`.replace(/\s+/g, " ").trim(),
+    })}`,
     upstream,
     tabCounts,
     linkedCover,
@@ -305,6 +321,8 @@ export default function CatalogBook() {
     wants,
     copies,
     covers,
+    suggestion,
+    goodreadsUrl,
     upstream,
     tabCounts,
     linkedCover,
@@ -422,6 +440,8 @@ export default function CatalogBook() {
             book={book}
             linkedCover={linkedCover}
             covers={covers}
+            suggestion={suggestion}
+            goodreadsUrl={goodreadsUrl}
             othersReady={othersReady}
             copies={copies.length}
             next={next}
@@ -477,6 +497,8 @@ export default function CatalogBook() {
                 {copies.map((copy) => (
                   <li key={copy.id} className="flex items-center gap-3 py-2">
                     <BookCover
+                      // Afresh when a save gives it a cover
+                      key={copy.cover}
                       cover={copy.cover}
                       title={copy.title}
                       author={copy.author}
@@ -585,6 +607,8 @@ function FixForm({
   book,
   linkedCover,
   covers,
+  suggestion,
+  goodreadsUrl,
   othersReady,
   copies,
   next,
@@ -592,6 +616,8 @@ function FixForm({
   book: Data["book"];
   linkedCover: Data["linkedCover"];
   covers: Data["covers"];
+  suggestion: Data["suggestion"];
+  goodreadsUrl: string;
   // Whether the page's own cover is in, so these can start
   othersReady: boolean;
   copies: number;
@@ -603,9 +629,34 @@ function FixForm({
   const [coverField, setCoverField] = useState(
     String(linkedCover ?? book.coverId ?? ""),
   );
+  const form = useRef<HTMLFormElement>(null);
+  // Puts a suggestion in its field, to look over before saving
+  const fill = (field: DetailField, value: string) => {
+    const input = form.current?.elements.namedItem(field);
+    if (input instanceof HTMLInputElement) input.value = value;
+  };
   return (
-    <Form method="post" className="space-y-5">
+    <Form method="post" ref={form} className="space-y-5">
       <input type="hidden" name="intent" value="fix" />
+      <Suspense
+        fallback={
+          <SuggestionBox>
+            <p className={`text-sm ${muted}`}>Looking for better details…</p>
+          </SuggestionBox>
+        }
+      >
+        <Await resolve={suggestion}>
+          {(found) => (
+            <Suggestions
+              suggestion={found}
+              book={book}
+              coverField={coverField}
+              onCover={setCoverField}
+              onFill={fill}
+            />
+          )}
+        </Await>
+      </Suspense>
       <div>
         <label htmlFor="title" className={labelClass}>
           Title
@@ -697,6 +748,19 @@ function FixForm({
           Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet
           Archive, under 5 MB.
         </p>
+        <p className="mt-2 text-sm">
+          <a
+            href={goodreadsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-stone-700 underline underline-offset-2 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100"
+          >
+            Find it on Goodreads
+          </a>
+          <span className={muted}>
+            , then copy the cover&rsquo;s image address and paste it above.
+          </span>
+        </p>
         <p className="mt-4 text-sm text-stone-700 dark:text-stone-300">
           Or pick one of Open Library&rsquo;s: the clearest front cover of an
           English edition
@@ -787,6 +851,147 @@ function FixForm({
         </button>
       </div>
     </Form>
+  );
+}
+
+const FIELD_LABELS: Record<DetailField, string> = {
+  title: "Title",
+  author: "Author",
+  year: "Year",
+  pages: "Pages",
+  publisher: "Publisher",
+  subjects: "Subjects",
+};
+
+// As tall while it looks as with an answer or two in it, so the fields
+// under it hardly move
+function SuggestionBox({ children }: { children: React.ReactNode }) {
+  return (
+    <section
+      aria-labelledby="suggestions-heading"
+      className="min-h-44 rounded-lg p-4 ring-1 ring-inset ring-stone-200 dark:ring-stone-800"
+    >
+      <h3
+        id="suggestions-heading"
+        className="mb-2 text-sm font-medium text-stone-900 dark:text-stone-100"
+      >
+        Suggested
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+// What other listings and Google Books have that this one lacks. Using one
+// only fills in its field: Save is still what keeps it.
+function Suggestions({
+  suggestion,
+  book,
+  coverField,
+  onCover,
+  onFill,
+}: {
+  suggestion: CatalogSuggestion | null;
+  book: Data["book"];
+  coverField: string;
+  onCover: (field: string) => void;
+  onFill: (field: DetailField, value: string) => void;
+}) {
+  const [said, setSaid] = useState("");
+  const details = Object.entries(suggestion?.details ?? {}) as [
+    DetailField,
+    string,
+  ][];
+  // The one it has is no suggestion
+  const [had] = useState(coverField);
+  const covers = (suggestion?.covers ?? []).filter(({ field }) => field !== had);
+  const otherTitle = suggestion?.otherTitle;
+  if (!details.length && !covers.length && !otherTitle)
+    return (
+      <SuggestionBox>
+        <p className={`text-sm ${muted}`}>
+          Nothing better found on Open Library or Google Books.
+        </p>
+      </SuggestionBox>
+    );
+  const fillAll = () => {
+    for (const [field, value] of details) onFill(field, value);
+    if (!coverField && covers.length) onCover(covers[0].field);
+    setSaid("Filled in below. Look it over, then save.");
+  };
+  return (
+    <SuggestionBox>
+      {details.length ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+          {details.map(([field, value]) => (
+            <Fragment key={field}>
+              <dt className={muted}>{FIELD_LABELS[field]}</dt>
+              <dd className="text-stone-900 dark:text-stone-100">{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : null}
+      {covers.length ? (
+        <ul className="mt-3 flex flex-wrap items-end gap-2">
+          {covers.map(({ field, thumb }, index) => (
+            <li key={field}>
+              <button
+                type="button"
+                onClick={() => {
+                  onCover(field);
+                  setSaid("Cover filled in below. Save to keep it.");
+                }}
+                aria-pressed={coverField === field}
+                aria-label={`Suggested cover ${index + 1}`}
+                className={`block rounded-sm ${
+                  coverField === field
+                    ? "ring-2 ring-stone-900 ring-offset-2 dark:ring-stone-100 dark:ring-offset-stone-950"
+                    : "hover:opacity-80"
+                }`}
+              >
+                <BookCover
+                  cover={thumb}
+                  title={book.title}
+                  author={book.author}
+                  compact
+                  eager
+                  className="aspect-[2/3] w-16"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {otherTitle ? (
+        <p className={`mt-3 text-sm ${muted}`}>
+          A similar listing is called{" "}
+          <span className="text-stone-900 dark:text-stone-100">
+            {otherTitle}
+          </span>
+          .{" "}
+          <button
+            type="button"
+            onClick={() => {
+              onFill("title", otherTitle);
+              setSaid("Title filled in below. Save to keep it.");
+            }}
+            className="text-stone-700 underline underline-offset-2 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100"
+          >
+            Use this title
+          </button>
+        </p>
+      ) : null}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {details.length || (!coverField && covers.length) || said ? (
+          <button type="button" onClick={fillAll} className={quietButton("sm")}>
+            Fill these in
+          </button>
+        ) : null}
+        <p role="status" className={`text-sm ${muted}`}>
+          {said}
+        </p>
+      </div>
+    </SuggestionBox>
   );
 }
 

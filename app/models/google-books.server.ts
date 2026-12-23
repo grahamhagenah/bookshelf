@@ -54,7 +54,7 @@ export function categorySubjects(categories: unknown) {
   return cleanSubjects(parts).join(", ") || null;
 }
 
-const simple = (text: string) =>
+export const simple = (text: string) =>
   text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
 
 // A search by title can land on another book: keep it only if the title
