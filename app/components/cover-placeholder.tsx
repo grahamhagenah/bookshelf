@@ -130,7 +130,10 @@ export default function CoverPlaceholder({
           <div>
             <span
               lang="en"
-              className="block font-serif font-semibold leading-[1.12] tracking-[-0.01em] hyphens-auto [overflow-wrap:break-word] text-balance"
+              // The lines sit too close for the last one's tails (y, g, p), which
+              // the clamp would cut off: a sliver of room, taken back below. Any more
+              // and the tops of a hidden next line show
+              className="-mb-[0.06em] block pb-[0.06em] font-serif font-semibold leading-[1.12] tracking-[-0.01em] hyphens-auto [overflow-wrap:break-word] text-balance"
               style={{
                 fontSize: `max(8px, ${size}cqw)`,
                 display: "-webkit-box",
