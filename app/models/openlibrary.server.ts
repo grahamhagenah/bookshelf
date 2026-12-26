@@ -15,7 +15,7 @@ import {
 import type { WithEnglishEdition } from "~/utils";
 
 import { rememberSearchResults } from "./catalog.server";
-import { googleBooksDetails } from "./google-books.server";
+import { googleBookByIsbn, googleBooksDetails, simple } from "./google-books.server";
 import {
   openLibraryJson,
   RECORD_MAX_AGE_MS,
@@ -327,7 +327,33 @@ export async function knownByIsbn(isbn: string): Promise<Found | null> {
 // A scanned or typed ISBN's book: from a copy already in Stacks when
 // there is one, so Open Library is asked only about books new to Stacks
 export async function lookupIsbn(isbn: string, timeoutMs = TIMEOUT_MS) {
-  return (await knownByIsbn(isbn)) ?? lookupWork({ title: "", author: "", isbn }, timeoutMs);
+  const known = (await knownByIsbn(isbn)) ?? (await lookupWork({ title: "", author: "", isbn }, timeoutMs));
+  return known?.title ? known : newEdition(isbn, timeoutMs);
+}
+
+// A book by an ISBN Open Library doesn't have. It often has the book all
+// the same, under an earlier edition's ISBN: Google says what the book is,
+// and Open Library is asked for it by title and author. When it hasn't got
+// the book at all, what Google knows will do.
+async function newEdition(isbn: string, timeoutMs: number): Promise<Found | null> {
+  const book = await googleBookByIsbn(isbn);
+  if (!book) return null;
+  if (book.author) {
+    const work = await lookupWork({ title: book.title, author: book.author }, timeoutMs);
+    if (work?.title && sameTitleAndAuthor(work, book)) return work;
+  }
+  return { ...book, author: book.author || null, key: null, cover: null, firstSentence: null, authorKey: null, isbn };
+}
+
+// Subtitles come and go between the two; the title and surname must agree
+function sameTitleAndAuthor(work: Found, book: { title: string; author: string }) {
+  const main = (title: string) => simple(title.split(":")[0]);
+  const surname = (name: string) => simple(name.trim().split(/\s+/).pop() ?? "");
+  return (
+    main(work.title ?? "") !== "" &&
+    main(work.title ?? "") === main(book.title) &&
+    surname(work.author ?? "") === surname(book.author)
+  );
 }
 
 // Another copy of this book whose details were already looked up: the

@@ -84,7 +84,7 @@ test("a scanned book not on the shelf is added at the desk, ready to lend", asyn
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ docs: [] }), { status: 200 }));
   const unknown = await post(dana.id, { intent: "add", isbn: `978${String(Math.random()).slice(2, 12)}` });
   expect(unknown.status).toBe(400);
-  expect(unknown.body.error).toMatch(/doesn't know that ISBN/);
+  expect(unknown.body.error).toMatch(/couldn't find that ISBN/);
   vi.unstubAllGlobals();
 });
 

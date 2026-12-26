@@ -14,7 +14,7 @@ import { isbnForms } from "~/isbn";
 import { LOAN_WEEKS, loanWeeks } from "~/models/book.server";
 import { checkIn, checkOut, checkOutByEmail, deskFriends, findOnShelf, loansOut, pastBorrowers, shelfBookCount } from "~/models/checkout.server";
 import { addNames, findOrAddName, NAME_LIST_MAX, nameList, readNames, removeName } from "~/models/name-list.server";
-import { addBookByIsbn } from "~/models/scan.server";
+import { addBookByIsbn, NOT_FOUND } from "~/models/scan.server";
 import { getUserById } from "~/models/user.server";
 import { pageUrl } from "~/page-url";
 import { seo } from "~/seo";
@@ -124,8 +124,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         error:
           "limit" in result
             ? "Your shelf is full on the free plan. Upgrade to add more books."
-            : result.error === "Not on Open Library"
-              ? "Open Library doesn't know that ISBN. Add the book from Search instead."
+            : result.error === NOT_FOUND
+              ? "We couldn't find that ISBN. Add the book by its title from Search instead."
               : "Open Library didn't answer. Try again in a moment.",
       },
       { status: 400 },
