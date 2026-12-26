@@ -1,9 +1,11 @@
+import { importCover } from "~/covers.server";
 import { prisma } from "~/db.server";
 import type { User } from "~/generated/prisma/client";
 import { roomForBooks } from "~/plan.server";
 import { sameWork } from "~/works";
 
 import { createBook } from "./book.server";
+import { googleCovers } from "./google-books.server";
 import { shelfIds } from "./household.server";
 import { PATIENT_MS, lookupIsbn } from "./openlibrary.server";
 import { notifyWanters } from "./wish.server";
@@ -16,6 +18,9 @@ export type ScanResponse =
   | { alreadyExists: true; title: string }
   | { limit: true }
   | { error: string };
+
+// Neither Open Library nor Google Books has the ISBN
+export const NOT_FOUND = "Not found";
 
 export async function addBookByIsbn(
   userId: User["id"],
@@ -37,7 +42,7 @@ export async function addBookByIsbn(
   } catch {
     return { status: 502, result: { error: "Open Library didn't answer" } };
   }
-  if (!found || !found.title) return { status: 404, result: { error: "Not on Open Library" } };
+  if (!found || !found.title) return { status: 404, result: { error: NOT_FOUND } };
 
   // The same book, scanned twice or added some other way (older
   // copies may have neither ISBN nor work key, so titles count too)
@@ -52,11 +57,17 @@ export async function addBookByIsbn(
   );
   if (existing) return { status: 200, result: { alreadyExists: true, title: existing.title } };
 
+  // A book Open Library hasn't got has no cover there either
+  const fromGoogle = found.key
+    ? undefined
+    : (await googleCovers({ title: found.title, author: found.author ?? "", isbn }))[0];
+  const googleCover = fromGoogle ? await importCover(fromGoogle.full) : null;
+
   const book = await createBook({
     title: found.title,
     author: found.author ?? "",
     body: "",
-    cover: found.cover ?? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`,
+    cover: found.cover ?? googleCover ?? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`,
     datePublished: found.datePublished,
     pageCount: found.pageCount,
     subjects: found.subjects,

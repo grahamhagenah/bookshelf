@@ -151,7 +151,11 @@ export default function BarcodeScanner({ onClose }: { onClose: () => void }) {
                   : scan.state === "already"
                     ? "Already on your shelf"
                     : scan.state === "missing"
-                      ? "Not on Open Library"
+                      ? (
+                        <a href="/search" className="text-stone-200 underline underline-offset-2">
+                          Not found. Search by title
+                        </a>
+                      )
                       : scan.state === "full"
                         ? (
                           <a href={UPGRADE_PATH} className="text-stone-200 underline underline-offset-2">

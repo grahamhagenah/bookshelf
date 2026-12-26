@@ -37,6 +37,7 @@ function stubOpenLibrary(docs: unknown[] = []) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 test("a book someone in Stacks has is added from their copy, without asking Open Library", async () => {
@@ -88,4 +89,72 @@ test("a book new to Stacks is still looked up on Open Library", async () => {
 
   expect(body).toMatchObject({ added: { title: "Holes", author: "Louis Sachar" } });
   expect(calls.some((url) => url.includes(`isbn%3A${isbn}`))).toBe(true);
+});
+
+// Open Library without the ISBN, and Google with it
+function stubNewEdition(isbn: string, title: string, byTitle: unknown[]) {
+  vi.stubEnv("GOOGLE_BOOKS_API_KEY", "test-key");
+  vi.stubGlobal("fetch", async (input: string | URL) => {
+    const url = String(input);
+    if (url.includes("googleapis.com")) {
+      const volumeInfo = {
+        title,
+        authors: ["Stephen Graham Jones"],
+        publishedDate: "2026-07-14",
+        pageCount: 448,
+        publisher: "Simon and Schuster",
+        industryIdentifiers: [{ type: "ISBN_13", identifier: isbn }],
+      };
+      const other = { title: "A List of Numbers", industryIdentifiers: [{ identifier: "9780000000000" }] };
+      return Response.json({ items: [{ id: "a", volumeInfo: other }, { id: "b", volumeInfo }] });
+    }
+    if (url.includes("search.json")) {
+      return Response.json({ docs: url.includes("isbn%3A") ? [] : byTitle });
+    }
+    return new Response("", { status: 404 });
+  });
+}
+
+test("an edition Open Library doesn't have is found by the title Google gives", async () => {
+  const isbn = "9781668075098";
+  const title = "The Buffalo Hunter Hunter";
+  const key = `/works/OL${crypto.randomUUID().slice(0, 8)}W`;
+  stubNewEdition(isbn, title, [
+    { key, title, author_name: ["Stephen Graham Jones"], cover_i: 7 },
+  ]);
+  const dana = await makeUser("Dana");
+
+  const { body } = await scan(dana.id, isbn);
+
+  expect(body).toMatchObject({ added: { title } });
+  const added = await prisma.book.findFirstOrThrow({ where: { userId: dana.id } });
+  expect(added).toMatchObject({ isbn, openLibraryKey: key });
+});
+
+test("a book only Google has is added from there, not as a lookalike", async () => {
+  // Another title: Open Library's answers are cached by what was asked
+  const isbn = "9781668075104";
+  const title = "The Only Good Indians";
+  stubNewEdition(isbn, title, [
+    { key: "/works/OL1W", title: "The Only Good Indians Study Guide", author_name: ["Stephen Graham Jones"] },
+  ]);
+  const dana = await makeUser("Dana");
+
+  await scan(dana.id, isbn);
+
+  const added = await prisma.book.findFirstOrThrow({ where: { userId: dana.id } });
+  expect(added).toMatchObject({
+    title,
+    author: "Stephen Graham Jones",
+    openLibraryKey: null,
+    pageCount: 448,
+    datePublished: "2026",
+  });
+});
+
+test("an ISBN neither knows is not found", async () => {
+  stubOpenLibrary();
+  const { status, body } = await scan((await makeUser("Dana")).id, anIsbn());
+  expect(status).toBe(404);
+  expect(body).toEqual({ error: "Not found" });
 });

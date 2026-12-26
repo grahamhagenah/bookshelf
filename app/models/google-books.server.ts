@@ -81,6 +81,57 @@ async function googleJson(url: string, timeoutMs: number) {
   return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
 }
 
+export interface GoogleBook {
+  title: string;
+  author: string;
+  datePublished: string | null;
+  pageCount: number | null;
+  publisher: string | null;
+  subjects: string | null;
+}
+
+// The book with this ISBN, for one Open Library doesn't have: a new
+// paperback is often on Google weeks or months before. Null when Google
+// doesn't know it either, didn't answer, or there's no key.
+export async function googleBookByIsbn(
+  isbn: string,
+  timeoutMs = TIMEOUT_MS,
+): Promise<GoogleBook | null> {
+  const key = process.env.GOOGLE_BOOKS_API_KEY;
+  const forms = isbnForms(isbn);
+  if (!key || !forms.length) return null;
+  try {
+    const data = await googleJson(
+      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`isbn:${isbn}`)}&maxResults=5&printType=books&key=${encodeURIComponent(key)}`,
+      timeoutMs,
+    );
+    // Google can answer with other books that mention the number: only one
+    // that carries it as its own will do
+    const info = ((data?.items as Volume[] | undefined) ?? [])
+      .map((volume) => volume.volumeInfo ?? {})
+      .find(
+        ({ title, industryIdentifiers }) =>
+          typeof title === "string" &&
+          title &&
+          Array.isArray(industryIdentifiers) &&
+          industryIdentifiers.some((id: { identifier?: string }) => forms.includes(id.identifier ?? "")),
+      );
+    if (!info) return null;
+    const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+    return {
+      title: info.title as string,
+      author: Array.isArray(info.authors) ? (text(info.authors[0]) ?? "") : "",
+      datePublished: text(info.publishedDate)?.slice(0, 4) ?? null,
+      pageCount: typeof info.pageCount === "number" && info.pageCount > 0 ? info.pageCount : null,
+      publisher: text(info.publisher),
+      subjects: categorySubjects(info.categories),
+    };
+  } catch {
+    lastAnswer = { at: new Date(), status: "unreachable" };
+    return null;
+  }
+}
+
 export async function googleBooksDetails(
   book: { title: string; author: string; isbn?: string | null },
   timeoutMs = TIMEOUT_MS,
