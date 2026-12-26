@@ -196,6 +196,18 @@ export default function SearchBox({
   // Keep the box in step with back/forward navigation
   useEffect(() => setValue(defaultValue), [defaultValue]);
 
+  // Searching, by Enter or the Search button, puts the suggestions away,
+  // and a phone's keyboard with them, so the results aren't underneath
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    const putAway = () => {
+      setOpen(false);
+      inputRef.current?.blur();
+    };
+    form?.addEventListener("submit", putAway);
+    return () => form?.removeEventListener("submit", putAway);
+  }, []);
+
   const query = value.trim();
   useEffect(() => {
     if (!open || query.length < 2) return;
@@ -365,7 +377,9 @@ export default function SearchBox({
                   role="option"
                   aria-selected={index === active}
                   tabIndex={-1}
-                  onMouseEnter={() => setActive(index)}
+                  // Moved onto, not just under a mouse at rest when the list
+                  // opens, or Enter would pick it rather than search
+                  onMouseMove={() => setActive(index)}
                   onClick={() => choose(option)}
                   onKeyDown={() => undefined}
                   className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm ${
