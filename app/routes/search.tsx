@@ -686,9 +686,10 @@ export default function Search() {
           <SearchBox defaultValue={currentQuery} />
           <button
             type="submit"
-            disabled={isSearching}
-            // Visually hidden on phones, but still there so Enter submits
-            className="sr-only sm:not-sr-only sm:px-5 rounded-md bg-forest-600 text-sm font-medium text-white hover:bg-forest-700 transition-colors disabled:opacity-60"
+            // Visually hidden on phones, but still there so Enter submits.
+            // Never disabled, which would stop Enter: a new search takes
+            // over from one still loading.
+            className="sr-only sm:not-sr-only sm:px-5 rounded-md bg-forest-600 text-sm font-medium text-white hover:bg-forest-700 transition-colors"
           >
             {isSearching ? "Searching…" : "Search"}
           </button>
