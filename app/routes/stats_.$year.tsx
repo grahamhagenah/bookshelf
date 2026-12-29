@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { data, Link, useLoaderData } from "react-router";
+import { data, Link, redirect, useLoaderData } from "react-router";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
 import BookCover from "~/components/book-cover";
@@ -14,6 +14,7 @@ import { PLUS_PRICES, UPGRADE_PATH } from "~/plan";
 import { hasPlus } from "~/plan.server";
 import { seo } from "~/seo";
 import { requireUserId } from "~/session.server";
+import { YEAR_REVIEW_READY } from "~/year-review";
 
 // One year looked back on: what you read, added and lent, and a picture
 // of it to post. On Stacks Plus.
@@ -30,6 +31,7 @@ export const handle = {
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
+  if (!YEAR_REVIEW_READY) throw redirect("/stats");
   const year = Number(params.year);
   const now = new Date();
   if (!Number.isInteger(year) || year < 1900 || year > now.getUTCFullYear()) {
