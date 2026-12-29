@@ -14,5 +14,10 @@ test("set beside something its size, or the tallest thing it passes", () => {
   expect(comparedTo(0.51)).toBe("Taller than a bowling pin");
   expect(comparedTo(5.3)).toBe("About as tall as a giraffe");
   expect(comparedTo(3.6)).toBe("Taller than a basketball hoop");
+  // Two close together: whichever is nearer
+  expect(comparedTo(2.04)).toBe("About as tall as a front door");
+  expect(comparedTo(2.12)).toBe("About as tall as a library bookcase");
+  expect(comparedTo(9)).toBe("Taller than a two-story house");
+  expect(comparedTo(12)).toBe("Taller than a telephone pole");
   expect(comparedTo(500)).toBe("Taller than Big Ben");
 });
