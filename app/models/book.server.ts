@@ -3,7 +3,7 @@ import type { User, Book } from "~/generated/prisma/client";
 import { suggestTitle } from "~/title-suggestion";
 import { cleanSubjects, hasTranslationSubjects, tidyTitle } from "~/utils";
 import type { Work } from "~/works";
-import { sameWork } from "~/works";
+import { matchesSearch, sameWork } from "~/works";
 
 import { circleBooks, circleOf } from "./circle.server";
 import { shelfIds } from "./household.server";
@@ -276,13 +276,29 @@ export function readAtFor(
   return book.userId === userId ? book.readAt : null;
 }
 
-export function deleteBook({
-  id,
-  userId,
-}: Pick<Book, "id"> & { userId: User["id"] }) {
-  return prisma.book.deleteMany({
-    where: { id, userId },
-  });
+// Alerts that are about having the book: with it gone there's nothing to
+// answer, return or go and see
+const ABOUT_THE_COPY = [
+  "BOOK_REQUEST",
+  "EXTENSION_REQUEST",
+  "OVERDUE_REMINDER",
+  "DUE_SOON_REMINDER",
+  "LOAN_OVERDUE",
+  "LOAN_DUE_SOON",
+  "HOLD_READY",
+  "WANT_MATCH",
+];
+
+// Takes a copy off its shelf for good. Whoever asks for it must already
+// be known to manage that shelf.
+export async function deleteBook(id: Book["id"]) {
+  await prisma.$transaction([
+    prisma.notification.updateMany({
+      where: { bookId: id, read: false, type: { in: ABOUT_THE_COPY } },
+      data: { read: true, actionTaken: "dismissed" },
+    }),
+    prisma.book.deleteMany({ where: { id } }),
+  ]);
 }
 
 // Loan lengths the owner can pick from, in weeks
@@ -347,10 +363,10 @@ export async function lendBook(
 
 // Pushes the due date back; an overdue loan is extended from today
 // Hand a book straight to a friend, without waiting for them to ask. Any
-// request they'd already sent for it counts as answered.
+// request they'd already sent for it counts as answered, whichever person
+// sharing the shelf it went to.
 export async function lendToFriend(
   bookId: Book["id"],
-  ownerId: User["id"],
   friendId: User["id"],
   weeks: number,
 ) {
@@ -360,7 +376,6 @@ export async function lendToFriend(
       type: "BOOK_REQUEST",
       bookId,
       senderId: friendId,
-      receiverId: ownerId,
       actionTaken: null,
     },
     data: { read: true, actionTaken: "approved" },
@@ -544,6 +559,7 @@ export function updateBookMetadata(
     subjects?: string | null;
     publisher?: string | null;
     openLibraryKey?: string | null;
+    authorKey?: string | null;
     body?: string;
   },
 ) {
@@ -622,7 +638,7 @@ export async function getUserLibraryKeys(ownerIds: User["id"][]) {
 export async function findOwnCopy(ownerIds: User["id"][], work: Work) {
   const books = await prisma.book.findMany({
     where: { userId: { in: ownerIds } },
-    select: { id: true, title: true, openLibraryKey: true, isbn: true },
+    select: { id: true, title: true, author: true, openLibraryKey: true, isbn: true },
   });
   return books.find((book) => sameWork(book, work)) ?? null;
 }
@@ -737,16 +753,12 @@ export async function getLendingHistory(bookId: Book["id"]) {
 // whose title or author matches the query
 export async function searchFriendsBooks(userId: User["id"], query: string) {
   const circle = await circleOf(userId);
-  const term = query.trim();
-  if (circle.ids.length === 0 || !term) return [];
+  if (circle.ids.length === 0 || !query.trim()) return [];
 
-  return prisma.book.findMany({
-    where: {
-      AND: [
-        await circleBooks(circle),
-        { OR: [{ title: { contains: term } }, { author: { contains: term } }] },
-      ],
-    },
+  // Matched here rather than by the database, which doesn't see past
+  // accents, or capitals outside English
+  const books = await prisma.book.findMany({
+    where: await circleBooks(circle),
     select: {
       id: true,
       title: true,
@@ -758,8 +770,8 @@ export async function searchFriendsBooks(userId: User["id"], query: string) {
       user: { select: { id: true, firstname: true, surname: true, profileEmoji: true } },
     },
     orderBy: { title: "asc" },
-    take: 30,
   });
+  return books.filter((book) => matchesSearch(query, book)).slice(0, 30);
 }
 
 // A whole shelf for the CSV download, each copy with the viewer's own

@@ -210,7 +210,7 @@ describe("lendToFriend", () => {
     const friendsRequest = await request(friend.id);
     const othersRequest = await request(other.id);
 
-    await lendToFriend(book.id, owner.id, friend.id, 2);
+    await lendToFriend(book.id, friend.id, 2);
 
     const lent = await prisma.book.findUniqueOrThrow({ where: { id: book.id } });
     expect(lent.borrowerId).toBe(friend.id);

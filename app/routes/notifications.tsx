@@ -79,9 +79,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       undoableReturns.push(notification.id);
     }
   }
+  // Requests that can't be said yes to now, and why
+  const requests = (user?.notificationsReceived ?? []).filter(
+    ({ type }) => type === "BOOK_REQUEST",
+  );
+  const asked = await prisma.book.findMany({
+    where: { id: { in: requests.flatMap(({ bookId }) => bookId ?? []) } },
+    select: { id: true, borrower: { select: { firstname: true } } },
+  });
+  const cannotLend: Record<string, string> = {};
+  for (const { id, bookId } of requests) {
+    const book = asked.find((one) => one.id === bookId);
+    if (!book) cannotLend[id] = "It's no longer on your shelf.";
+    else if (book.borrower)
+      cannotLend[id] = `${book.borrower.firstname} has it now. You can lend it once it's back.`;
+  }
   return data({
     user,
     history,
+    cannotLend,
     pendingBookRequests,
     undoableReturns,
     friendIds: friends.map((friend) => friend.id),
@@ -500,12 +516,15 @@ function ActivityItem({
   friendIds,
   loanChoices,
   canUndoReturn = false,
+  cannotLend,
 }: {
   notification: ActivityNotification;
   friendIds: string[];
   loanChoices: LoanChoices;
   // A return the owner can still say never happened
   canUndoReturn?: boolean;
+  // Why a request can't be said yes to now
+  cannotLend?: string;
 }) {
   const timeZone = useTimeZone();
   const type = notification.type || "FRIEND_REQUEST";
@@ -555,6 +574,9 @@ function ActivityItem({
         <>
           {name} would like to borrow {book}
           {notification.message ? <Quote text={notification.message} /> : null}
+          {cannotLend ? (
+            <span className="mt-1 block text-sm text-stone-500 dark:text-stone-400">{cannotLend}</span>
+          ) : null}
         </>
       );
       // Goes back with Lend it or Decline
@@ -575,29 +597,33 @@ function ActivityItem({
       );
       actions = (
         <>
-          <label className="sr-only" htmlFor={`weeks-${notification.id}`}>
-            Loan length
-          </label>
-          <select
-            id={`weeks-${notification.id}`}
-            name="weeks"
-            defaultValue={loanChoices.defaultWeeks}
-            className="h-[34px] rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2 text-sm text-stone-700 dark:text-stone-200 focus:outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10"
-          >
-            {loanChoices.weeks.map((weeks) => (
-              <option key={weeks} value={weeks}>
-                for {weeks} {weeks === 1 ? "week" : "weeks"}
-              </option>
-            ))}
-          </select>
-          <button
-            className={primaryAction}
-            type="submit"
-            name="book_request"
-            value="approve"
-          >
-            Lend it
-          </button>
+          {cannotLend ? null : (
+            <>
+              <label className="sr-only" htmlFor={`weeks-${notification.id}`}>
+                Loan length
+              </label>
+              <select
+                id={`weeks-${notification.id}`}
+                name="weeks"
+                defaultValue={loanChoices.defaultWeeks}
+                className="h-[34px] rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2 text-sm text-stone-700 dark:text-stone-200 focus:outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10"
+              >
+                {loanChoices.weeks.map((weeks) => (
+                  <option key={weeks} value={weeks}>
+                    for {weeks} {weeks === 1 ? "week" : "weeks"}
+                  </option>
+                ))}
+              </select>
+              <button
+                className={primaryAction}
+                type="submit"
+                name="book_request"
+                value="approve"
+              >
+                Lend it
+              </button>
+            </>
+          )}
           <button
             className={quietAction}
             type="submit"
@@ -1157,6 +1183,7 @@ export default function Alerts() {
                   friendIds={data.friendIds}
                   loanChoices={data.loanChoices}
                   canUndoReturn={data.undoableReturns.includes(notification.id)}
+                  cannotLend={data.cannotLend[notification.id]}
                 />
               </li>
             ))}

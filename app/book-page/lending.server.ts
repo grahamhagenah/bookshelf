@@ -47,20 +47,17 @@ export async function lendingActions({
     if (managerIds.includes(book.userId)) {
       throw new Response("Cannot request your own book", { status: 400 });
     }
-    // Can't request an already borrowed book
-    if (book.borrowerId !== null) {
-      throw new Response("Book is already borrowed", { status: 400 });
-    }
-    // Nor one its owner isn't lending right now
-    if (isNotLending(book.notLendingUntil)) {
-      throw new Response("Not lending this book right now", { status: 400 });
-    }
     if (!(await canInteract(userId, book.userId))) {
       throw new Response("Not Found", { status: 404 });
     }
     // Only from someone in your circle: a friend, or a group-mate
     if (!(await inCircle(userId, book))) {
       throw new Response("Not Found", { status: 404 });
+    }
+    // Lent out, or not being lent, since the page was opened: it reloads
+    // and says so
+    if (book.borrowerId !== null || isNotLending(book.notLendingUntil)) {
+      return data({ success: false });
     }
 
     const currentUser = await getUserById(userId);
@@ -118,11 +115,13 @@ export async function lendingActions({
       await leaveHold(book.id, userId);
       return data({ leftLine: true });
     }
+    // Back on the shelf since the page was opened: it reloads, and offers
+    // to ask for it instead
+    if (!book.borrowerId) return data({ joinedLine: false });
     // Only for a book in your circle that someone else has right now
     const isFriend = await inCircle(userId, book);
     if (
       managerIds.includes(book.userId) ||
-      !book.borrowerId ||
       book.borrowerId === userId ||
       isNotLending(book.notLendingUntil) ||
       !isFriend ||
@@ -154,7 +153,8 @@ export async function lendingActions({
       throw new Response("Unauthorized", { status: 403 });
     }
     if (book.borrowerId !== null) {
-      throw new Response("Book is already lent out", { status: 400 });
+      // From another tab, or by whoever shares the shelf
+      return data({ lendError: "It's already lent out." }, { status: 400 });
     }
     const friendId = formData.get("friendId");
     const weeks = loanWeeks(formData.get("weeks"));
@@ -179,7 +179,7 @@ export async function lendingActions({
       typeof friendId === "string" &&
       (await nameList(userId)).some((person) => person.id === friendId)
     ) {
-      await lendToFriend(book.id, userId, friendId, weeks);
+      await lendToFriend(book.id, friendId, weeks);
       return data({ lentTo: friendId });
     }
     // To a friend or someone in one of your groups
@@ -190,7 +190,7 @@ export async function lendingActions({
       throw new Response("Not a friend", { status: 400 });
     }
 
-    await lendToFriend(book.id, userId, friendId, weeks);
+    await lendToFriend(book.id, friendId, weeks);
     await createBookApprovedNotification(
       userId,
       friendId,
@@ -202,9 +202,11 @@ export async function lendingActions({
   }
 
   if (intent === "return") {
-    // Only the borrower can return the book
+    // Only the borrower can return the book. The owner may have marked it
+    // returned already, with this page still open: then it's done
     if (book.borrowerId !== userId) {
-      throw new Response("Unauthorized", { status: 403 });
+      if (formData.get("stay") === "true") return data({ returned: true });
+      return redirect("/books");
     }
 
     const currentUser = await getUserById(userId);
@@ -343,8 +345,10 @@ export async function lendingActions({
     if (!managerIds.includes(book.userId)) {
       throw new Response("Unauthorized", { status: 403 });
     }
+    // Its borrower returned it with this page still open: it reloads, and
+    // shows it's back
     if (!book.borrowerId) {
-      throw new Response("Book is not currently borrowed", { status: 400 });
+      return data(intent === "markReturned" ? { markedReturned: true } : { loanExtended: false });
     }
 
     if (intent === "markReturned") {
@@ -374,10 +378,8 @@ export async function lendingActions({
       throw new Response("Unauthorized", { status: 403 });
     }
 
-    // Book must be borrowed
-    if (!book.borrowerId) {
-      throw new Response("Book is not currently borrowed", { status: 400 });
-    }
+    // Back already: nothing to remind anyone of
+    if (!book.borrowerId) return data({ reminderSent: false });
 
     const currentUser = await getUserById(userId);
     if (!currentUser) {

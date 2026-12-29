@@ -54,18 +54,19 @@ export async function importBooks(
   const [existing, wishes, noted] = await Promise.all([
     prisma.book.findMany({
       where: { userId: { in: await shelfIds(userId) } },
-      select: { title: true, openLibraryKey: true, isbn: true },
+      select: { title: true, author: true, openLibraryKey: true, isbn: true },
     }),
     prisma.wantToRead.findMany({
       where: { userId },
-      select: { title: true, openLibraryKey: true, isbn: true },
+      select: { title: true, author: true, openLibraryKey: true, isbn: true },
     }),
     prisma.workNote.findMany({
       where: { userId },
-      select: { id: true, title: true, workKey: true, loved: true, body: true, readAt: true },
+      select: { id: true, title: true, author: true, workKey: true, loved: true, body: true, readAt: true },
     }),
   ]);
-  const seen = new Set<string>();
+  // Earlier in the file, by title
+  const seen = new Map<string, ImportRow[]>();
   const have = [...existing, ...wishes];
   // Their Also read list, as works to compare against
   const notedWorks = noted.map((note) => ({
@@ -80,11 +81,12 @@ export async function importBooks(
   let skipped = 0;
   for (const row of rows) {
     const key = normalizeTitle(row.title);
-    if (seen.has(key) || have.some((book) => sameWork(book, row))) {
+    const earlier = seen.get(key) ?? [];
+    if (earlier.some((other) => sameWork(other, row)) || have.some((book) => sameWork(book, row))) {
       skipped++;
       continue;
     }
-    seen.add(key);
+    seen.set(key, [...earlier, row]);
     if (goesOnShelf(row, shelf)) toShelf.push(row);
     else if (alsoRead && goesOnAlsoRead(row, shelf)) {
       if (notedWorks.some((note) => sameWork(note, row))) skipped++;
@@ -121,7 +123,7 @@ export async function importBooks(
           readAt: readDate(row),
           createdAt: row.addedAt ?? new Date(now - (toShelf.length - index) * 1000),
         },
-        select: { id: true, title: true, openLibraryKey: true, isbn: true },
+        select: { id: true, title: true, author: true, openLibraryKey: true, isbn: true },
       }),
     ),
   );

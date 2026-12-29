@@ -48,12 +48,12 @@ export async function addBookByIsbn(
   // copies may have neither ISBN nor work key, so titles count too)
   const shelf = await prisma.book.findMany({
     where: { userId: { in: await shelfIds(userId) } },
-    select: { title: true, isbn: true, openLibraryKey: true },
+    select: { title: true, author: true, isbn: true, openLibraryKey: true },
   });
   const existing = shelf.find(
     (book) =>
       book.isbn === isbn ||
-      sameWork(book, { title: found.title ?? "", openLibraryKey: found.key, isbn: found.isbn }),
+      sameWork(book, { title: found.title ?? "", author: found.author, openLibraryKey: found.key, isbn: found.isbn }),
   );
   if (existing) return { status: 200, result: { alreadyExists: true, title: existing.title } };
 

@@ -109,8 +109,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const title = formData.get("title");
   const author = formData.get("author");
   const coverId = formData.get("cover");
-  const cover =
-    "https://covers.openlibrary.org/b/id/" + (coverId ?? "") + "-L.jpg";
+  // None when Open Library has none, so a later look-up can find one
+  const cover = coverId ? `https://covers.openlibrary.org/b/id/${coverId}-L.jpg` : "";
   const datePublished = formData.get("datePublished");
   const pageCount = formData.get("pageCount");
   const subjects = formData.get("subjects");
@@ -122,7 +122,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await addWantToRead(userId, {
       title: typeof title === "string" ? title : "",
       author: typeof author === "string" ? author : "",
-      cover: coverId ? cover : "",
+      cover,
       openLibraryKey:
         typeof openLibraryKey === "string" ? openLibraryKey : null,
     });
@@ -148,7 +148,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       key: openLibraryKey,
       title: typeof title === "string" ? title : "",
       author: typeof author === "string" ? author : "",
-      cover: coverId ? cover : "",
+      cover,
     };
     await saveWorkNote(userId, work, { read: true, readAt: parseReadDate(formData.get("readAt")) });
     await removeWantedWork(userId, { title: work.title, openLibraryKey });

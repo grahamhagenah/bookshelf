@@ -5,7 +5,7 @@ import { tidyTitle } from "~/utils";
 import type { Work } from "~/works";
 import { normalizeTitle, sameWork } from "~/works";
 
-import { createBook } from "./book.server";
+import { createBook, deleteBook } from "./book.server";
 import { circleBooks, circleOf } from "./circle.server";
 import { withSharedCover } from "./shared-cover.server";
 import { saveWorkNote } from "./work-note.server";
@@ -23,7 +23,7 @@ const person = {
 export async function getWantToReadWorks(userId: User["id"]) {
   return prisma.wantToRead.findMany({
     where: { userId },
-    select: { title: true, openLibraryKey: true, isbn: true },
+    select: { title: true, author: true, openLibraryKey: true, isbn: true },
   });
 }
 
@@ -137,6 +137,10 @@ export function setWishWork(
   });
 }
 
+// The stand-in key an import gives a book it couldn't place
+const standInKey = (book: { title: string; author: string; isbn: string | null }) =>
+  `import:${book.isbn ? `isbn:${book.isbn}` : `title:${normalizeTitle(book.title)}|${normalizeTitle(book.author)}`}`;
+
 // You read it: off your list and onto Also read, marked read on the day
 // you say (today otherwise). It goes under its Open Library work when
 // that's known, or a friend's copy knows it; otherwise under the same
@@ -147,7 +151,7 @@ export async function finishWish(id: string, userId: User["id"], at?: Date | nul
   const key =
     (wish.openLibraryKey?.startsWith("/works/") ? wish.openLibraryKey : null) ??
     (await workKeyFromFriends(userId, wish)) ??
-    `import:${wish.isbn ? `isbn:${wish.isbn}` : `title:${normalizeTitle(wish.title)}|${normalizeTitle(wish.author)}`}`;
+    standInKey(wish);
   await saveWorkNote(
     userId,
     { key, title: wish.title, author: wish.author, cover: wish.cover },
@@ -196,15 +200,16 @@ export async function moveToWantToRead(
     isbn: book.isbn,
   });
   const mine = book.readerNotes[0];
-  const read = Boolean(book.readAt ?? mine?.readAt);
-  if (book.openLibraryKey?.startsWith("/works/") && (read || mine?.loved || mine?.body)) {
+  const readAt = mine?.readAt ?? book.readAt;
+  if (readAt || mine?.loved || mine?.body) {
+    const key = book.openLibraryKey?.startsWith("/works/") ? book.openLibraryKey : standInKey(book);
     await saveWorkNote(
       userId,
-      { key: book.openLibraryKey, title: book.title, author: book.author, cover: book.cover },
-      { loved: mine?.loved ?? false, body: mine?.body ?? null, read },
+      { key, title: book.title, author: book.author, cover: book.cover },
+      { loved: mine?.loved ?? false, body: mine?.body ?? null, read: Boolean(readAt), readAt },
     );
   }
-  await prisma.book.delete({ where: { id: book.id } });
+  await deleteBook(book.id);
   return { ok: true };
 }
 

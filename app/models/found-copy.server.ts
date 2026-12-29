@@ -365,10 +365,9 @@ export async function passOn(
   if (holder.bookId) {
     const book = await prisma.book.findUnique({
       where: { id: holder.bookId },
-      select: { borrowerId: true },
+      select: { userId: true, borrowerId: true },
     });
-    if (book && !book.borrowerId)
-      await deleteBook({ id: holder.bookId, userId });
+    if (book?.userId === userId && !book.borrowerId) await deleteBook(holder.bookId);
   }
   await prisma.foundCopyEvent.create({
     data: { kind: "passed", place, copyId: copy.id, userId },

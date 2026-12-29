@@ -87,7 +87,7 @@ export async function lendByEmail(
     if (!(await canInteract(lenderId, existing.id))) {
       return { ok: false, error: "That address can't borrow from you." };
     }
-    await lendToFriend(book.id, lenderId, existing.id, weeks);
+    await lendToFriend(book.id, existing.id, weeks);
     await createBookApprovedNotification(
       lenderId,
       existing.id,
@@ -129,7 +129,7 @@ export async function lendByEmail(
       },
       select: { id: true, invitedAt: true },
     }));
-  await lendToFriend(book.id, lenderId, person.id, weeks);
+  await lendToFriend(book.id, person.id, weeks);
   await createBookApprovedNotification(
     lenderId,
     person.id,
@@ -269,7 +269,7 @@ export async function lendByName(
 ): Promise<LendResult> {
   const person = await findOrAddName(lenderId, name);
   if (!person) return { ok: false, error: "Add their name." };
-  await lendToFriend(book.id, lenderId, person.id, weeks);
+  await lendToFriend(book.id, person.id, weeks);
   return { ok: true, borrowerId: person.id, invited: false };
 }
 

@@ -7,6 +7,7 @@ import { fillInBook, PATIENT_MS } from "~/models/openlibrary.server";
 import { shareCover } from "~/models/shared-cover.server";
 import { moveToWantToRead } from "~/models/wish.server";
 import { ADD_YOURS_COOKIE, dismissCookie } from "~/share-prompt.server";
+import { isLatin } from "~/utils";
 
 import type { BookAction } from "./context";
 
@@ -34,11 +35,11 @@ export async function shelfActions({
   }
 
   if (intent === "delete") {
-    // Verify ownership before deleting
+    // Anyone sharing the shelf, whoever added the book
     if (!managerIds.includes(book.userId)) {
       throw new Response("Unauthorized", { status: 403 });
     }
-    await deleteBook({ id: bookId, userId });
+    await deleteBook(bookId);
     return redirect("/books");
   }
 
@@ -97,23 +98,38 @@ export async function shelfActions({
       throw new Response("Unauthorized", { status: 403 });
     }
 
-    const title = formData.get("title");
-    const author = formData.get("author");
-    const cover = formData.get("cover");
-    const body = formData.get("body");
-    const datePublished = formData.get("datePublished");
-    const pageCount = formData.get("pageCount");
-    const publisher = formData.get("publisher");
-    const subjects = formData.get("subjects");
+    // What the form showed when it was opened. Only what's been changed
+    // since is saved, so details a look-up filled in behind the open form
+    // aren't wiped by its blanks.
+    const was = formData.get("was");
+    const shown: Record<string, unknown> = {
+      ...book,
+      ...(typeof was === "string" ? readShown(was) : {}),
+    };
+    const typed = (name: string) => {
+      const value = formData.get(name);
+      if (typeof value !== "string") return undefined;
+      const text = value.replace(/\r\n?/g, "\n").trim();
+      return text === String(shown[name] ?? "").trim() ? undefined : text;
+    };
+    const title = typed("title");
+    const author = typed("author");
+    if (title === "" || author === "") {
+      return data({ edited: false, editError: "A book needs a title and an author." });
+    }
+    const pages = typed("pageCount");
+    if (pages && !(/^\d{1,5}$/.test(pages) && Number(pages) > 0)) {
+      return data({ edited: false, editError: "Pages should be a number, like 320." });
+    }
 
     // A cover pasted from another site is fetched once and kept here, so
     // it's served like any other and doesn't depend on that site. The one
     // it already has comes back with every edit, and is left alone: an old
     // link that no longer works mustn't stop a new title being saved.
-    const newCover = typeof cover === "string" ? cover.trim() : "";
-    let coverToSave = newCover && newCover !== book.cover ? newCover : undefined;
-    if (coverToSave && !coverToSave.startsWith("/covers/") && !isOpenLibraryCover(coverToSave)) {
-      const local = await importCover(coverToSave);
+    // Emptied, the cover comes off.
+    let cover = typed("cover");
+    if (cover && !cover.startsWith("/covers/") && !isOpenLibraryCover(cover)) {
+      const local = await importCover(cover);
       if (!local) {
         return data({
           edited: false,
@@ -121,41 +137,49 @@ export async function shelfActions({
             "That cover couldn't be fetched. Use an image link from Open Library, Amazon, Goodreads, Google Books, Bookshop.org, Wikipedia or the Internet Archive, under 5 MB.",
         });
       }
-      coverToSave = local;
+      cover = local;
     }
 
-    const coverChanged = !!coverToSave && coverToSave !== book.cover;
+    const coverChanged = cover !== undefined && cover !== book.cover;
+    // Undefined leaves a detail as it is; emptied, it's cleared
+    const detail = (name: string) => {
+      const text = typed(name);
+      return text === undefined ? undefined : text || null;
+    };
     await updateBookMetadata(book.id, {
-      title: typeof title === "string" ? title : undefined,
-      ...(typeof title === "string" && title !== book.title
-        ? { titleKept: true }
-        : {}),
-      author: typeof author === "string" ? author : undefined,
-      cover: coverToSave,
+      title,
+      ...(title !== undefined ? { titleKept: true } : {}),
+      author,
+      // A name put in another alphabet on purpose isn't swapped for Open
+      // Library's English one when the book's next opened
+      ...(author && !isLatin(author) ? { authorKey: null } : {}),
       // Theirs now: someone else's shared cover won't replace it
-      ...(coverChanged ? { coverPicked: true } : {}),
-      body: typeof body === "string" ? body : undefined,
-      datePublished:
-        typeof datePublished === "string" && datePublished
-          ? datePublished
-          : null,
-      pageCount:
-        typeof pageCount === "string" && pageCount
-          ? parseInt(pageCount, 10)
-          : null,
-      publisher: typeof publisher === "string" && publisher ? publisher : null,
-      subjects: typeof subjects === "string" && subjects ? subjects : null,
+      ...(coverChanged ? { cover, coverPicked: true } : {}),
+      body: typed("body"),
+      datePublished: detail("datePublished"),
+      pageCount: pages === undefined ? undefined : Number(pages) || null,
+      publisher: detail("publisher"),
+      subjects: detail("subjects"),
     });
     // A cover picked by hand goes to every other copy of the book whose
     // owner hasn't picked their own
-    if (coverToSave && coverChanged) {
-      await shareCover(book.id, coverToSave, userId);
+    if (cover && coverChanged) {
+      await shareCover(book.id, cover, userId);
     }
 
     return data({ edited: true, message: "Saved." });
   }
 
   return undefined;
+}
+
+function readShown(json: string): Record<string, unknown> {
+  try {
+    const shown: unknown = JSON.parse(json);
+    return shown && typeof shown === "object" ? { ...shown } : {};
+  } catch {
+    return {};
+  }
 }
 
 // The details a look-up can fill in, and what to call them

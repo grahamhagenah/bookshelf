@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useSearchParams } from "react-router";
 
 import { coverSizeOf, coverSrc, useOptionalUser } from "~/utils";
+import { matchesSearch } from "~/works";
 
 import BookCover from "./book-cover";
 import EmptyList from "./empty-list";
@@ -237,15 +238,10 @@ export default function Library({
         value === "all" || (count > 0 && count < bookListItems.length),
     );
 
-  const term = query.trim().toLowerCase();
+  const term = query.trim();
   const visibleBooks = bookListItems
     .filter(STATUS_TESTS[status])
-    .filter(
-      (book) =>
-        !term ||
-        book.title.toLowerCase().includes(term) ||
-        (book.author ?? "").toLowerCase().includes(term),
-    );
+    .filter((book) => matchesSearch(term, book));
   const isFiltered = Boolean(term) || status !== "all";
   // Browsing, the books above don't come round again, unless they're all
   // there is

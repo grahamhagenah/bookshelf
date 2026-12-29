@@ -336,6 +336,8 @@ export default function BookDetailsPage() {
     reminderSent?: boolean;
     // The pasted cover link couldn't be fetched
     coverError?: string;
+    // Why nothing else saved
+    editError?: string;
     edited?: boolean;
     message?: string;
   } | null;
@@ -398,7 +400,12 @@ export default function BookDetailsPage() {
   }, [lookingUp]);
   // The cover field is controlled so the picker below it can fill it in
   const [cover, setCover] = useState(data.book.cover);
+  // What the form opened with, sent back with it: only what's changed
+  // from this is saved
+  const [shown, setShown] = useState("");
   const startEditing = (part: "book" | "cover" | "details") => {
+    const { title, author, cover, body, datePublished, pageCount, publisher, subjects } = data.book;
+    setShown(JSON.stringify({ title, author, cover, body, datePublished, pageCount, publisher, subjects }));
     // A cover picked and then canceled isn't still picked
     setCover(data.book.cover);
     setEditing(part);
@@ -767,6 +774,7 @@ export default function BookDetailsPage() {
               </h2>
               <Form method="post" className="space-y-5">
                 <input type="hidden" name="intent" value="edit" />
+                <input type="hidden" name="was" value={shown} />
 
                 <div>
                   <label htmlFor="title" className={labelClass}>
@@ -886,7 +894,11 @@ export default function BookDetailsPage() {
                           Pages
                         </label>
                         <input
-                          type="number"
+                          // Not a number field: the browser would refuse
+                          // a bad one while this is closed, and Save
+                          // would do nothing
+                          type="text"
+                          inputMode="numeric"
                           id="pageCount"
                           name="pageCount"
                           defaultValue={data.book.pageCount || ""}
@@ -925,6 +937,11 @@ export default function BookDetailsPage() {
                   </div>
                 </details>
 
+                {actionData?.editError ? (
+                  <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+                    {actionData.editError}
+                  </p>
+                ) : null}
                 <div className="flex items-center gap-2 pt-2">
                   <button
                     type="submit"
@@ -1001,8 +1018,14 @@ export default function BookDetailsPage() {
                     method="post"
                     className="flex-shrink-0"
                     onSubmit={(event) => {
+                      const { title, borrower } = data.book;
+                      // Lent out, it goes from the borrower's side too
                       if (
-                        !confirm(`Delete ${data.book.title} from your shelf?`)
+                        !confirm(
+                          borrower
+                            ? `Delete ${title} from your shelf? ${borrower.firstname} still has it, and you'll lose track of the loan.`
+                            : `Delete ${title} from your shelf?`,
+                        )
                       ) {
                         event.preventDefault();
                       }
