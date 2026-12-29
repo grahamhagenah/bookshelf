@@ -29,6 +29,18 @@
   --color-warn-900: #533509;
   --color-warn-950: #2f1f07;
 
+  /* Book cloth: the muted colors of the Stats page's charts and spines,
+     and nowhere else. The dark one of each carries white type; the light
+     one is its bars on a dark page. Forest is the green one. */
+  --color-cloth-blue: #3f6c94;
+  --color-cloth-blue-light: #7ba6cd;
+  --color-cloth-clay: #a5583a;
+  --color-cloth-clay-light: #d0876a;
+  --color-cloth-plum: #7a5688;
+  --color-cloth-plum-light: #b08fbe;
+  --color-cloth-ochre: #8a681f;
+  --color-cloth-ochre-light: #c7a354;
+
   /* The one shadow for floating things: menus, cards */
   --shadow-soft: 0 4px 12px -2px rgb(28 25 23 / 0.06);
   --font-sans: 'Source Sans 3', system-ui, sans-serif;

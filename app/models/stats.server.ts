@@ -3,6 +3,7 @@ import type { User } from "~/generated/prisma/client";
 import { readAtFor } from "~/models/book.server";
 import { shelfIds } from "~/models/household.server";
 import { getWantToRead } from "~/models/wish.server";
+import { cleanSubjects } from "~/utils";
 
 // Numbers about your shelf and your lending. A few headline ones for
 // everyone; the rest, with their charts, on Stacks Plus.
@@ -24,6 +25,29 @@ export async function getHeadlineStats(userId: User["id"]) {
   ]);
   return { books, pages: pages._sum.pageCount ?? 0, lent, borrowed };
 }
+
+// The shelf as one stack of books: the pages it comes to, with books that
+// don't say counted as an average one, and the thickest to draw it with
+export async function getStack(userId: User["id"]) {
+  const books = await prisma.book.findMany({
+    where: { userId: { in: await shelfIds(userId) } },
+    select: { id: true, title: true, pageCount: true },
+  });
+  const known = books
+    .map((book) => ({ id: book.id, title: book.title, pages: book.pageCount ?? 0 }))
+    .filter((book) => book.pages > 0)
+    .sort((a, b) => b.pages - a.pages || a.title.localeCompare(b.title));
+  // Too few to guess from
+  if (known.length < 3) return null;
+  const pages = known.reduce((sum, book) => sum + book.pages, 0);
+  return {
+    books: books.length,
+    pages: Math.round((pages / known.length) * books.length),
+    thickest: known.slice(0, 8),
+  };
+}
+
+export type Stack = NonNullable<Awaited<ReturnType<typeof getStack>>>;
 
 // The year in a publication date as Open Library gives it: "1965",
 // "March 3, 2005", "c1999"
@@ -73,6 +97,7 @@ export async function getShelfStats(userId: User["id"], now = new Date()) {
         id: true,
         title: true,
         author: true,
+        cover: true,
         pageCount: true,
         subjects: true,
         datePublished: true,
@@ -89,15 +114,15 @@ export async function getShelfStats(userId: User["id"], now = new Date()) {
         borrowedAt: true,
         returnedAt: true,
         dueDate: true,
-        book: { select: { id: true, title: true, author: true } },
-        borrower: { select: { id: true, firstname: true, surname: true } },
+        book: { select: { id: true, title: true, author: true, cover: true } },
+        borrower: { select: { id: true, firstname: true, surname: true, profileEmoji: true } },
       },
     }),
     prisma.lendingHistory.findMany({
       where: { borrowerId: userId },
       select: {
         borrowedAt: true,
-        book: { select: { user: { select: { id: true, firstname: true, surname: true } } } },
+        book: { select: { user: { select: { id: true, firstname: true, surname: true, profileEmoji: true } } } },
       },
     }),
     prisma.book.count({ where: { userId: { in: shelf }, borrowerId: { not: null } } }),
@@ -161,18 +186,23 @@ export async function getShelfStats(userId: User["id"], now = new Date()) {
   const withDue = returned.filter((loan) => loan.dueDate);
   const onTime = withDue.filter((loan) => (loan.returnedAt as Date) <= (loan.dueDate as Date));
 
-  const mostLentCounts = new Map<string, { id: string; title: string; author: string; count: number }>();
+  const mostLentCounts = new Map<string, { id: string; title: string; author: string; cover: string; count: number }>();
   for (const loan of lentLoans) {
     const entry = mostLentCounts.get(loan.book.id);
     if (entry) entry.count += 1;
     else mostLentCounts.set(loan.book.id, { ...loan.book, count: 1 });
   }
-  const people = <T extends { id: string; firstname: string; surname: string }>(list: T[]) => {
-    const counts = new Map<string, { id: string; name: string; count: number }>();
+  const people = <T extends { id: string; firstname: string; surname: string; profileEmoji: string | null }>(
+    list: T[],
+  ) => {
+    const counts = new Map<string, Omit<T, "profileEmoji"> & { icon: string | null; name: string; count: number }>();
     for (const person of list) {
       const entry = counts.get(person.id);
       if (entry) entry.count += 1;
-      else counts.set(person.id, { id: person.id, name: fullName(person), count: 1 });
+      else {
+        const { profileEmoji: icon, ...who } = person;
+        counts.set(person.id, { ...who, icon, name: fullName(person), count: 1 });
+      }
     }
     return [...counts.values()]
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
@@ -188,11 +218,24 @@ export async function getShelfStats(userId: User["id"], now = new Date()) {
       addedByMonth: months.map((month) => ({ month, count: added.get(month) ?? 0 })),
       topAuthors: topCounts(books.map((book) => book.author), 5),
       topSubjects: topCounts(
-        books.flatMap((book) => book.subjects?.split(",") ?? []),
+        books.flatMap((book) => cleanSubjects(book.subjects)),
         6,
       ),
       decades,
-      oldest: oldest ? { id: oldest.book.id, title: oldest.book.title, year: oldest.year } : null,
+      oldest: oldest
+        ? {
+            id: oldest.book.id,
+            title: oldest.book.title,
+            author: oldest.book.author,
+            cover: oldest.book.cover,
+            year: oldest.year,
+          }
+        : null,
+      // Half the shelf came out that year or later; too few say nothing
+      halfSince:
+        dated.length >= 5
+          ? dated.map((entry) => entry.year).sort((a, b) => b - a)[Math.ceil(dated.length / 2) - 1]
+          : null,
       longest: longest
         ? { id: longest.id, title: longest.title, pages: longest.pageCount ?? 0 }
         : null,
@@ -318,6 +361,10 @@ export async function getReadingStats(userId: User["id"], now = new Date()) {
     readThisYear: thisYear.length,
     pagesThisYear: sumPages(thisYear),
     readAllTime: readings.length,
+    // The pace lately, for how long the unread ones might take
+    readLastTwelveMonths: readings.filter(
+      (reading) => reading.readAt.getTime() > now.getTime() - 365 * DAY && reading.readAt <= now,
+    ).length,
     // The latest few read this year, newest first, for the way into the
     // year in review
     recent: thisYear
@@ -329,6 +376,10 @@ export async function getReadingStats(userId: User["id"], now = new Date()) {
     byMonth: Array.from({ length: 12 }, (_, month) => ({
       month: `${year}-${String(month + 1).padStart(2, "0")}`,
       count: thisYear.filter((reading) => reading.readAt.getUTCMonth() === month).length,
+      // First finished first, to draw the month with
+      books: thisYear
+        .filter((reading) => reading.readAt.getUTCMonth() === month)
+        .map(({ key, bookId, title, author, cover }) => ({ key, bookId, title, author, cover })),
     })),
     byYear,
     topAuthors: topCounts(readings.map((reading) => reading.author), 5),

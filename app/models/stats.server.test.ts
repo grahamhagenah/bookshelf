@@ -5,6 +5,7 @@ import { setRead } from "./book.server";
 import { createHouseholdInvite, joinHousehold } from "./household.server";
 import {
   getHeadlineStats,
+  getStack,
   getReadingStats,
   getReadings,
   getShelfStats,
@@ -131,8 +132,9 @@ test("readings: own marks, borrowed books and books read elsewhere, each once", 
 
   const stats = await getReadingStats(me.id, now);
   expect(stats).toMatchObject({ year: 2026, readThisYear: 3, pagesThisYear: 400, readAllTime: 4 });
-  expect(stats.byMonth[1]).toEqual({ month: "2026-02", count: 1 });
-  expect(stats.byMonth[3]).toEqual({ month: "2026-04", count: 2 });
+  expect(stats.byMonth[1]).toMatchObject({ month: "2026-02", count: 1, books: [{ title: "Mine" }] });
+  expect(stats.byMonth[3]).toMatchObject({ month: "2026-04", count: 2 });
+  expect(stats.byMonth[3].books).toHaveLength(2);
   expect(stats.byYear).toEqual([{ year: 2025, count: 1 }, { year: 2026, count: 3 }]);
   expect(stats.topAuthors).toEqual([
     { name: "Someone", count: 2 },
@@ -196,4 +198,17 @@ test("the year in review", async () => {
     mostLent: { name: "Long", count: 2 },
     topBorrower: { name: "Ana Reader", count: 2 },
   });
+});
+
+test("the shelf as one stack, books without pages counted as average ones", async () => {
+  const me = await makeUser("Me");
+  await book(me.id, { title: "Thin", pageCount: 100 });
+  await book(me.id, { title: "Thick", pageCount: 900 });
+  // Two aren't enough to guess the rest from
+  expect(await getStack(me.id)).toBeNull();
+  await book(me.id, { title: "Middling", pageCount: 200 });
+  await book(me.id, { title: "Doesn't say", pageCount: null });
+  const stack = await getStack(me.id);
+  expect(stack).toMatchObject({ books: 4, pages: 1600 });
+  expect(stack?.thickest.map((entry) => entry.title)).toEqual(["Thick", "Middling", "Thin"]);
 });
