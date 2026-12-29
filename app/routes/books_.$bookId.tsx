@@ -441,6 +441,14 @@ export default function BookDetailsPage() {
     }
   }, [actionData?.edited, navigation.state]);
 
+  // A cover that was turned down is why nothing saved: show the reason,
+  // which is a way up from the Save button
+  useEffect(() => {
+    if (actionData?.coverError && navigation.state === "idle") {
+      document.getElementById("cover-error")?.scrollIntoView({ block: "center" });
+    }
+  }, [actionData, navigation.state]);
+
   // Its owner isn't lending it for now: no asking, no waiting
   const notLending = isNotLending(data.book.notLendingUntil);
   const canRequestBook =
@@ -804,7 +812,13 @@ export default function BookDetailsPage() {
                       Or paste a link to a cover
                     </summary>
                     <input
-                      type="url"
+                      // Not a url field: a cover kept here is a path
+                      // (/covers/…), which the browser would turn down,
+                      // and Save would do nothing while this is closed
+                      type="text"
+                      inputMode="url"
+                      autoCapitalize="off"
+                      spellCheck={false}
                       id="cover"
                       name="cover"
                       aria-label="Cover image link"
@@ -821,6 +835,7 @@ export default function BookDetailsPage() {
                     </p>
                     {actionData?.coverError ? (
                       <p
+                        id="cover-error"
                         role="alert"
                         className="mt-1.5 text-sm text-danger-700 dark:text-danger-400"
                       >
