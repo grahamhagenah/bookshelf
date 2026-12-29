@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   data,
   Form,
@@ -422,14 +422,16 @@ export default function BookDetailsPage() {
   const isSubmitting =
     navigation.state === "submitting" &&
     navigation.formData?.get("intent") === "request";
+  // These two last until the page has the result, not just until it's
+  // sent: the button going back to how it was in between looks like a glitch
   const isRefreshing =
-    navigation.state === "submitting" &&
+    navigation.state !== "idle" &&
     navigation.formData?.get("intent") === "refresh";
   const isSendingFriendRequest =
     navigation.state === "submitting" &&
     navigation.formData?.get("intent") === "friendRequest";
   const isSaving =
-    navigation.state === "submitting" &&
+    navigation.state !== "idle" &&
     navigation.formData?.get("intent") === "edit";
   // Just now, or before: the request is still waiting on the owner
   const requestSent = actionData?.success === true || data.requestPending;
@@ -439,10 +441,13 @@ export default function BookDetailsPage() {
   const friendRequestSent = actionData?.friendRequestSent === true;
   const refreshResult = actionData?.refreshed !== undefined ? actionData : null;
 
-  // Close edit mode after successful save
-  useEffect(() => {
+  // Close edit mode after successful save, before the form is painted
+  // again with its button back. What changed fades in.
+  const [justSaved, setJustSaved] = useState(false);
+  useLayoutEffect(() => {
     if (actionData?.edited && navigation.state === "idle") {
       setEditing(null);
+      setJustSaved(true);
       // Back up to the title and cover, where the change shows
       window.scrollTo({ top: 0 });
     }
@@ -948,7 +953,11 @@ export default function BookDetailsPage() {
                     disabled={isSaving}
                     className={`${primaryButton("lg")} ${isSaving ? "opacity-60 cursor-wait" : ""}`}
                   >
-                    {isSaving ? "Saving…" : "Save changes"}
+                    {/* One on top of the other, so the button keeps its size */}
+                    <span className="grid justify-items-center">
+                      <span className={`col-start-1 row-start-1 ${isSaving ? "invisible" : ""}`}>Save changes</span>
+                      <span className={`col-start-1 row-start-1 ${isSaving ? "" : "invisible"}`}>Saving…</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1072,7 +1081,7 @@ export default function BookDetailsPage() {
           {!isEditing && !lookingUp ? (
             <div
               className={
-                waitedForDetails ? "motion-safe:animate-fade-in" : undefined
+                waitedForDetails || justSaved ? "motion-safe:animate-fade-in" : undefined
               }
             >
               <div className="mt-8">
