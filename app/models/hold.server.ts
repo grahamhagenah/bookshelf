@@ -166,7 +166,7 @@ export async function passStraightOn(bookId: Book["id"], borrowerId: User["id"])
   const to = `${next.user.firstname} ${next.user.surname}`.trim();
   await prisma.hold.delete({ where: { id: next.id } });
   await returnBook(bookId);
-  await lendToFriend(bookId, book.userId, next.user.id, DEFAULT_LOAN_WEEKS);
+  await lendToFriend(bookId, next.user.id, DEFAULT_LOAN_WEEKS);
   await prisma.notification.createMany({
     data: [
       // To the one who has it now: who it's from, and whose it is

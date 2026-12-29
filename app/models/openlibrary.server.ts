@@ -1,7 +1,7 @@
 
 import { editionCoverId, isbnCoverParts, isOpenLibraryCover } from "~/covers.server";
 import { prisma } from "~/db.server";
-import type { Book } from "~/generated/prisma/client";
+import type { Book, Prisma } from "~/generated/prisma/client";
 import { isbnForms } from "~/isbn";
 import {
   cleanSubjects,
@@ -470,6 +470,7 @@ export async function fillInBook(
       title: true,
       author: true,
       cover: true,
+      coverPicked: true,
       body: true,
       isbn: true,
       openLibraryKey: true,
@@ -480,6 +481,20 @@ export async function fillInBook(
     },
   });
   if (!book) return;
+  // A look-up can take a while, and its owner may be editing meanwhile:
+  // what's found goes in only where nothing has changed since
+  const save = async (found: Partial<typeof book>, rest: Prisma.BookUpdateInput = {}) => {
+    const now = await prisma.book.findUnique({ where: { id: book.id } });
+    if (!now) return false;
+    const unchanged = Object.entries(found).filter(
+      ([field]) => now[field as keyof typeof found] === book[field as keyof typeof found],
+    );
+    await prisma.book.update({
+      where: { id: book.id },
+      data: { ...Object.fromEntries(unchanged), ...rest },
+    });
+    return true;
+  };
 
   try {
     const copy = fresh ? null : await lookedUpCopy(book);
@@ -516,15 +531,16 @@ export async function fillInBook(
       cover = found.cover;
     }
     // Its edition or work only now known: a cover someone picked for it
-    // takes over from Open Library's
-    cover = await withSharedCover(cover, {
-      isbn: book.isbn ?? found?.isbn,
-      openLibraryKey: key,
-    });
+    // takes over from Open Library's, unless its owner chose that one
+    if (!cover || !book.coverPicked) {
+      cover = await withSharedCover(cover, {
+        isbn: book.isbn ?? found?.isbn,
+        openLibraryKey: key,
+      });
+    }
 
-    await prisma.book.update({
-      where: { id: book.id },
-      data: {
+    const saved = await save(
+      {
         cover,
         body: book.body || description || google?.description || "",
         openLibraryKey: key,
@@ -533,11 +549,14 @@ export async function fillInBook(
         pageCount: book.pageCount ?? found?.pageCount ?? null,
         subjects: subjects ?? google?.subjects ?? null,
         publisher: book.publisher ?? found?.publisher ?? null,
+      },
+      {
         firstSentence: found?.firstSentence ?? null,
         authorKey: found?.authorKey ?? null,
         detailsFetchedAt: new Date(),
       },
-    });
+    );
+    if (!saved) return;
     // Its work only now known: marks made on it elsewhere come along
     if (key && key !== book.openLibraryKey) await adoptWorkNotes(book.id);
   } catch {
@@ -549,12 +568,9 @@ export async function fillInBook(
       timeoutMs,
     );
     if (!google?.description && !google?.subjects) return;
-    await prisma.book.update({
-      where: { id: book.id },
-      data: {
-        body: book.body || google.description || "",
-        subjects: book.subjects ?? google.subjects ?? null,
-      },
+    await save({
+      body: book.body || google.description || "",
+      subjects: book.subjects ?? google.subjects ?? null,
     });
   }
 }

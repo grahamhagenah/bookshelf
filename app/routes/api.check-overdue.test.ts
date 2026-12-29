@@ -19,7 +19,7 @@ test("a late book lent by name reminds its owner; one lent to a friend reminds t
   const circe = await makeBook(walt.id, "Circe");
   const lent = await lendByName(walt.id, dove, { name: "Bob Next Door", weeks: 1 });
   if (!lent.ok) throw new Error("not lent");
-  await lendToFriend(circe.id, walt.id, maya.id, 1);
+  await lendToFriend(circe.id, maya.id, 1);
   // Both a week late
   await prisma.book.updateMany({
     where: { id: { in: [dove.id, circe.id] } },

@@ -1,6 +1,7 @@
 import { prisma } from "~/db.server";
 import type { User } from "~/generated/prisma/client";
 import { isbnForms } from "~/isbn";
+import { matchesSearch } from "~/works";
 
 import { lendToFriend, returnBook } from "./book.server";
 import { canInteract } from "./demo.server";
@@ -53,24 +54,14 @@ export async function findOnShelf(userId: User["id"], query: string) {
   }
 
   // Each word on its own, in the title or the author, so "hobbit tolkien"
-  // finds The Hobbit; apostrophes and other marks split words, so a
-  // curly ’ and a straight ' match the same
-  const words = query
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
-    .slice(0, 8);
-  if (words.join("").length < 2) return [];
-  return prisma.book.findMany({
-    where: {
-      userId: { in: shelf },
-      AND: words.map((word) => ({
-        OR: [{ title: { contains: word } }, { author: { contains: word } }],
-      })),
-    },
+  // finds The Hobbit
+  if (query.replace(/[^\p{L}\p{N}]+/gu, "").length < 2) return [];
+  const books = await prisma.book.findMany({
+    where: { userId: { in: shelf } },
     select: copy,
     orderBy: [{ title: "asc" }, { createdAt: "asc" }],
-    take: 30,
   });
+  return books.filter((book) => matchesSearch(query, book)).slice(0, 30);
 }
 
 // Everything out from your shelf, whoever has it, soonest due first
@@ -149,13 +140,13 @@ export async function checkOut(
   if (!book) return { ok: false, error: NOT_HERE };
   const listed = names.find((name) => name.id === personId);
   if (listed) {
-    const lent = await lendToFriend(book.id, userId, listed.id, weeks);
+    const lent = await lendToFriend(book.id, listed.id, weeks);
     return { ok: true, title: book.title, person: listed, dueDate: lent.dueDate, told: false };
   }
   const friend = (await deskFriends(userId)).find((person) => person.id === personId);
   if (friend && (await canInteract(userId, friend.id))) {
     const lender = await prisma.user.findUnique({ where: { id: userId }, select: { firstname: true, surname: true } });
-    const lent = await lendToFriend(book.id, userId, friend.id, weeks);
+    const lent = await lendToFriend(book.id, friend.id, weeks);
     await createBookApprovedNotification(
       userId,
       friend.id,

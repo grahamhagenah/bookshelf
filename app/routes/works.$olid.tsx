@@ -276,6 +276,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 
   const ownCopy = await findOwnCopy(await shelfIds(userId), {
     title: work.title,
+    author: work.author,
     openLibraryKey: key,
   });
   if (ownCopy)

@@ -1,7 +1,7 @@
 import { prisma } from "~/db.server";
 import type { User } from "~/generated/prisma/client";
 import { isNotLending } from "~/lending";
-import { normalizeTitle, sameWork } from "~/works";
+import { matchesSearch, normalizeTitle, sameWork } from "~/works";
 
 // Many people's shelves as one: a group's, or all your friends'. Every
 // copy of a book is one entry, listing everyone who has it, and the
@@ -144,16 +144,13 @@ export async function searchPool(
   { q = "", who = null, status = "all", sort = "newest", shown = POOL_PAGE, exclude = [], groupOnly = [] }: PoolSearch,
 ) {
   const ids = who ? openIds.filter((id) => id === who) : openIds;
-  const term = q.trim();
-  const books = await prisma.book.findMany({
-    where: {
-      ...ownersWhere(ids, groupOnly),
-      ...(term ? { AND: { OR: [{ title: { contains: term } }, { author: { contains: term } }] } } : {}),
-    },
+  const found = await prisma.book.findMany({
+    where: ownersWhere(ids, groupOnly),
     select: shelfBook,
     orderBy: { createdAt: "desc" },
-    take: SEARCH_LIMIT,
+    ...(q.trim() ? {} : { take: SEARCH_LIMIT }),
   });
+  const books = found.filter((book) => matchesSearch(q, book)).slice(0, SEARCH_LIMIT);
   const all = asWorks(books);
   const counts = { all: all.length, available: all.filter(isFree).length, lent: all.filter(isOut).length };
   const left = new Set(exclude);
