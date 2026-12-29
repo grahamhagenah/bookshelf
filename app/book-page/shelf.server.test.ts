@@ -75,3 +75,26 @@ test("titles settled together leave other people's books alone", async () => {
   expect((await saved(mine.book.id)).title).toBe("Piranesi");
   expect(await saved(theirs.book.id)).toEqual({ title: "Piranesi [Paperback]", titleKept: false });
 });
+
+test("the cover a book already has never stops its title being saved", async () => {
+  const { owner, book } = await cluttered();
+  const edit = { intent: "edit", author: "Susanna Clarke", body: "" };
+  const asked = vi.fn(async () => new Response("", { status: 404 }));
+  vi.stubGlobal("fetch", asked);
+  // One kept here, and an old link that no longer works
+  for (const cover of ["/covers/custom/abc-L.jpg", "https://m.media-amazon.com/gone.jpg"]) {
+    await prisma.book.update({ where: { id: book.id }, data: { cover } });
+    await send(book.id, [owner.id], { ...edit, title: `Piranesi, ${cover.length}`, cover });
+    expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({
+      title: `Piranesi, ${cover.length}`,
+      cover,
+      coverPicked: false,
+    });
+  }
+  expect(asked).not.toHaveBeenCalled();
+  // A new one that isn't a link we take is still turned down, and says so
+  const result = await send(book.id, [owner.id], { ...edit, title: "Nope", cover: "not a link" });
+  expect(result).toMatchObject({ data: { edited: false, coverError: expect.stringContaining("couldn't be fetched") } });
+  expect((await saved(book.id)).title).not.toBe("Nope");
+  vi.unstubAllGlobals();
+});

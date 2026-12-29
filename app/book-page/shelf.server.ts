@@ -107,13 +107,12 @@ export async function shelfActions({
     const subjects = formData.get("subjects");
 
     // A cover pasted from another site is fetched once and kept here, so
-    // it's served like any other and doesn't depend on that site
-    let coverToSave = typeof cover === "string" && cover ? cover : undefined;
-    if (
-      coverToSave &&
-      /^https?:/.test(coverToSave) &&
-      !isOpenLibraryCover(coverToSave)
-    ) {
+    // it's served like any other and doesn't depend on that site. The one
+    // it already has comes back with every edit, and is left alone: an old
+    // link that no longer works mustn't stop a new title being saved.
+    const newCover = typeof cover === "string" ? cover.trim() : "";
+    let coverToSave = newCover && newCover !== book.cover ? newCover : undefined;
+    if (coverToSave && !coverToSave.startsWith("/covers/") && !isOpenLibraryCover(coverToSave)) {
       const local = await importCover(coverToSave);
       if (!local) {
         return data({
