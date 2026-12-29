@@ -6,7 +6,6 @@ import type { getHomeBooks } from "~/models/book.server";
 
 import BookCover from "./book-cover";
 import FriendActivityItem from "./friend-activity";
-import { BorrowedIcon, LentIcon } from "./icons";
 import { InviteButtons } from "./invite-message";
 import ShareShelfOffer from "./share-shelf-offer";
 import { AddLink } from "./shelf-tabs";
@@ -65,9 +64,44 @@ function dueLabel(
   };
 }
 
-// Each section's heading is the way to all of it
-const headingLink =
-  "underline-offset-4 decoration-stone-300 dark:decoration-stone-600 hover:underline";
+// Each section's heading is the way to all of it, with how many there are
+// and a chevron to say it opens
+function HeadingLink({ to, count, children }: { to: string; count?: number; children: string }) {
+  return (
+    <Link
+      to={to}
+      // Room for a thumb, without moving the lines around it
+      className="group -my-2 inline-flex items-center gap-2 whitespace-nowrap py-2"
+    >
+      <span className="underline-offset-4 decoration-stone-300 group-hover:underline dark:decoration-stone-600">
+        {children}
+      </span>
+      {count === undefined ? null : <Count>{count}</Count>}
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="-ml-0.5 text-stone-400 transition-transform group-hover:translate-x-0.5 dark:text-stone-500"
+      >
+        <path d="M9 5l7 7-7 7" />
+      </svg>
+    </Link>
+  );
+}
+
+function Count({ children }: { children: number }) {
+  return (
+    <span className="text-base font-normal tabular-nums text-stone-500 dark:text-stone-400">
+      {children.toLocaleString("en-US")}
+    </span>
+  );
+}
 
 // The most pressing few loans each way (late and due soon come first); the
 // headings link to the rest on your shelf
@@ -142,13 +176,10 @@ export function LoanList({
   personLabel,
   empty,
   to,
-  icon,
   children,
 }: {
   id: string;
   title: string;
-  // The mark the shelf uses for these: borrowed, or lent out
-  icon?: React.ReactNode;
   // Where all of them are, which the heading links to
   to?: string;
   books: LoanEntry[];
@@ -167,18 +198,15 @@ export function LoanList({
         className={`${sectionHeading} mb-2 flex items-baseline gap-2`}
       >
         {to && books.length > 0 ? (
-          <Link to={to} className={headingLink}>
+          <HeadingLink to={to} count={total ?? books.length}>
             {title}
-          </Link>
+          </HeadingLink>
         ) : (
-          title
+          <>
+            {title}
+            <Count>{total ?? books.length}</Count>
+          </>
         )}
-        {/* The count with its mark beside it, as the shelf's badges show
-            them */}
-        <span className="inline-flex items-center gap-1 self-center text-base font-normal text-stone-500 dark:text-stone-400">
-          {icon}
-          {total ?? books.length}
-        </span>
       </h2>
       {books.length === 0 ? (
         <p className="py-2 text-sm text-stone-500 dark:text-stone-400">
@@ -474,9 +502,7 @@ function PopularChart({
       className={`mt-8 border-t border-stone-200 dark:border-stone-800 pt-6 ${className}`}
     >
       <h2 id="popular" className={`${sectionHeading} mb-2`}>
-        <Link to={POPULAR_PATH} className={headingLink}>
-          Most borrowed
-        </Link>
+        <HeadingLink to={POPULAR_PATH}>Most borrowed</HeadingLink>
       </h2>
       <ol className="divide-y divide-stone-100 dark:divide-stone-900">
         {popular.map((book) => {
@@ -578,7 +604,7 @@ function CoverRow({
     cover: string;
     to: string;
   }[];
-  caption: (index: number) => React.ReactNode;
+  caption?: (index: number) => React.ReactNode;
 }) {
   return (
     <ul className="grid grid-cols-4 gap-3 sm:grid-cols-5">
@@ -598,10 +624,9 @@ function CoverRow({
               author={item.author}
               className="w-full aspect-[2/3]" stands
             />
-            <span className="mt-1.5 block truncate text-xs text-stone-600 dark:text-stone-300">
-              {item.title}
-            </span>
-            {caption(index)}
+            {/* The cover, or its stand-in, already shows it */}
+            <span className="sr-only">{item.title}</span>
+            {caption?.(index)}
           </Link>
         </li>
       ))}
@@ -692,7 +717,7 @@ export default function Home({
         {showMain ? (
           // min-w-0, so a long line truncates instead of widening the page
           <div className={`min-w-0 ${showFeed ? "lg:pr-10" : ""}`}>
-            {/* By rank: your recent books first, as the section most
+            {/* By rank: your shelf first, by its newest books, as the section most
                 likely to have something in it, then want-to-read when a
                 friend has one of them, then loans, then the rest of
                 want-to-read. Loans go to the top when one is late or due
@@ -728,54 +753,58 @@ export default function Home({
                     aria-label="Loans"
                     className={first ? undefined : divided}
                   >
+                    {/* Only the way there's something: an empty list beside
+                        a full one says nothing */}
                     <div className="grid gap-8 sm:grid-cols-2 sm:gap-10">
-                      <LoanList
-                        id="borrowing"
-                        title="Borrowing"
-                        icon={<BorrowedIcon size={14} />}
-                        to="/books?status=borrowed"
-                        books={books.borrowed
-                          .slice(0, LOANS_SHOWN)
-                          .map((book) => ({
-                            book,
-                            person: book.owner,
-                            // The cue to hand it on when you're done
-                            note: book.nextInLine
-                              ? `${book.nextInLine} is waiting for it`
-                              : null,
-                          }))}
-                        total={books.borrowed.length}
-                        personLabel="From"
-                        empty="Nothing borrowed right now."
-                      >
-                        {waiting.length > 0 ? (
-                          <>
-                            <h3 className="mt-4 mb-1 text-sm font-semibold text-stone-500 dark:text-stone-400">
-                              In line for
-                            </h3>
-                            <LoanRows
-                              personLabel="From"
-                              entries={waiting.slice(0, LOANS_SHOWN).map(({ book, owner, place }) => ({
-                                book,
-                                person: owner,
-                                line: `${owner.firstname}'s copy · ${place === 1 ? "you're next" : `${ordinal(place)} in line`}`,
-                              }))}
-                            />
-                          </>
-                        ) : null}
-                      </LoanList>
-                      <LoanList
-                        id="lent-out"
-                        title="Lent out"
-                        icon={<LentIcon size={14} />}
-                        to="/books?status=lent"
-                        books={books.lent
-                          .slice(0, LOANS_SHOWN)
-                          .map((book) => ({ book, person: book.borrower }))}
-                        total={books.lent.length}
-                        personLabel="To"
-                        empty="Everything's on your shelf."
-                      />
+                      {books.borrowed.length + waiting.length > 0 ? (
+                        <LoanList
+                          id="borrowing"
+                          title="Borrowing"
+                          to="/books?status=borrowed"
+                          books={books.borrowed
+                            .slice(0, LOANS_SHOWN)
+                            .map((book) => ({
+                              book,
+                              person: book.owner,
+                              // The cue to hand it on when you're done
+                              note: book.nextInLine
+                                ? `${book.nextInLine} is waiting for it`
+                                : null,
+                            }))}
+                          total={books.borrowed.length}
+                          personLabel="From"
+                          empty="Nothing borrowed right now."
+                        >
+                          {waiting.length > 0 ? (
+                            <>
+                              <h3 className="mt-4 mb-1 text-sm font-semibold text-stone-500 dark:text-stone-400">
+                                In line for
+                              </h3>
+                              <LoanRows
+                                personLabel="From"
+                                entries={waiting.slice(0, LOANS_SHOWN).map(({ book, owner, place }) => ({
+                                  book,
+                                  person: owner,
+                                  line: `${owner.firstname}'s copy · ${place === 1 ? "you're next" : `${ordinal(place)} in line`}`,
+                                }))}
+                              />
+                            </>
+                          ) : null}
+                        </LoanList>
+                      ) : null}
+                      {books.lent.length > 0 ? (
+                        <LoanList
+                          id="lent-out"
+                          title="Lent out"
+                          to="/books?status=lent"
+                          books={books.lent
+                            .slice(0, LOANS_SHOWN)
+                            .map((book) => ({ book, person: book.borrower }))}
+                          total={books.lent.length}
+                          personLabel="To"
+                          empty="Everything's on your shelf."
+                        />
+                      ) : null}
                     </div>
                   </section>
                   ),
@@ -799,9 +828,7 @@ export default function Home({
                         id="want-to-read"
                         className={`${sectionHeading} whitespace-nowrap`}
                       >
-                        <Link to="/want-to-read" className={headingLink}>
-                          Want to read
-                        </Link>
+                        <HeadingLink to="/want-to-read">Want to read</HeadingLink>
                       </h2>
                       <AddLink to="/search?for=want" search>
                         Find books
@@ -812,7 +839,7 @@ export default function Home({
                         items={wanted}
                         caption={(index) => (
                           // Two lines, so "Maya and Sam have it" isn't cut short
-                          <span className="line-clamp-2 text-xs text-stone-500 dark:text-stone-400">
+                          <span className="mt-1.5 line-clamp-2 text-xs text-stone-500 dark:text-stone-400">
                             {wanted[index].owners ?? "\u00a0"}
                           </span>
                         )}
@@ -833,21 +860,23 @@ export default function Home({
                 rank: books.recent.length > 0 ? 1 : 12,
                 render: (first: boolean) => (
                   <section
-                    aria-labelledby="recently-added"
+                    aria-labelledby="my-shelf"
                     className={first ? undefined : divided}
                   >
                     <div className="mb-3 flex items-center justify-between gap-3">
                       <h2
-                        id="recently-added"
+                        id="my-shelf"
                         className={`${sectionHeading} whitespace-nowrap`}
                       >
-                        <Link to="/books" className={headingLink}>
-                          Recently added
-                        </Link>
+                        {/* Named as the tab is, so it's clear where it
+                            leads; its newest books stand for the rest */}
+                        <HeadingLink to="/books" count={ownCount || undefined}>
+                          My shelf
+                        </HeadingLink>
                       </h2>
                       {/* Until there's one, the empty slot below is the way to add */}
                       {books.recent.length > 0 ? (
-                        <AddLink to="/search">Add books</AddLink>
+                          <AddLink to="/search">Add books</AddLink>
                       ) : null}
                     </div>
                     {books.recent.length > 0 ? (
@@ -856,7 +885,6 @@ export default function Home({
                           ...book,
                           to: `/books/${book.id}`,
                         }))}
-                        caption={() => null}
                       />
                     ) : (
                       // A blank, book-shaped slot where the first cover will go
@@ -916,9 +944,7 @@ export default function Home({
             {/* The latest few, like the loans beside them, and the way to the rest */}
             <div className={showMain ? "lg:pl-8" : undefined}>
               <h2 id="friend-activity" className={`${sectionHeading} mb-2`}>
-                <Link to="/feed" className={headingLink}>
-                  Friend activity
-                </Link>
+                <HeadingLink to="/feed">Friend activity</HeadingLink>
               </h2>
               {activity.length > 0 ? (
                 <ul className="divide-y divide-stone-100 dark:divide-stone-800">
